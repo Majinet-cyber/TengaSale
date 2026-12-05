@@ -91,6 +91,8 @@ ADMIN_ALERT_EMAIL = os.environ.get("ADMIN_ALERT_EMAIL", "admin@tengasale.com")
 # ──────────────────────────────────────────────────────────────────────────────
 
 MOCK_PAYMENTS = os.environ.get("MOCK_PAYMENTS", "false").lower() == "true"
+# Mock PayChangu verification must never credit customers in production.
+PAYCHANGU_WEBHOOK_ALLOW_MOCK = False
 PAYCHANGU_PUBLIC_KEY = os.environ.get("PAYCHANGU_PUBLIC_KEY", "")
 PAYCHANGU_SECRET_KEY = os.environ.get("PAYCHANGU_SECRET_KEY", "")
 PAYCHANGU_WEBHOOK_SECRET = os.environ.get("PAYCHANGU_WEBHOOK_SECRET", "")
