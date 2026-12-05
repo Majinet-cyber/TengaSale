@@ -103,6 +103,7 @@ INSTALLED_APPS = [
     "payments.apps.PaymentsConfig",
     "recommerce.apps.RecommerceConfig",
     "protect.apps.ProtectConfig",
+    "upya_sync.apps.UpyaSyncConfig",
 ]
 
 MIDDLEWARE = [
@@ -291,6 +292,8 @@ UPYA_PAYMENT_GATEWAY_PASSWORD = os.environ.get("UPYA_PAYMENT_GATEWAY_PASSWORD", 
 UPYA_PAYMENT_GATEWAY_CLIENT_IDENTIFIER = os.environ.get("UPYA_PAYMENT_GATEWAY_CLIENT_IDENTIFIER", "")
 UPYA_WEBHOOK_API_KEY = os.environ.get("UPYA_WEBHOOK_API_KEY", "")
 UPYA_WEBHOOK_API_KEY_HEADER = os.environ.get("UPYA_WEBHOOK_API_KEY_HEADER", "api-key")
+UPYA_WEBHOOK_BASIC_USER = os.environ.get("UPYA_WEBHOOK_BASIC_USER", "")
+UPYA_WEBHOOK_BASIC_PASSWORD = os.environ.get("UPYA_WEBHOOK_BASIC_PASSWORD", "")
 UPYA_CONNECT_TIMEOUT = float(os.environ.get("UPYA_CONNECT_TIMEOUT", "5"))
 UPYA_READ_TIMEOUT = float(os.environ.get("UPYA_READ_TIMEOUT", "10"))
 USSD_ENABLED = os.environ.get("USSD_ENABLED", "false").lower() in ("true", "1", "yes", "on")
@@ -317,6 +320,9 @@ PAYCHANGU_WEBHOOK_URL = os.environ.get("PAYCHANGU_WEBHOOK_URL", "")
 PAYCHANGU_ENVIRONMENT = os.environ.get("PAYCHANGU_ENVIRONMENT", "sandbox")
 PAYCHANGU_DEFAULT_CURRENCY = os.environ.get("PAYCHANGU_DEFAULT_CURRENCY", "MWK")
 PAYCHANGU_WEBHOOK_DEBUG = os.environ.get("PAYCHANGU_WEBHOOK_DEBUG", "False").lower() in ("true", "1", "yes")
+# Mock verification may only credit customers where explicitly allowed (local demos).
+# Never enable in production: without PayChangu keys it would accept any webhook.
+PAYCHANGU_WEBHOOK_ALLOW_MOCK = os.environ.get("PAYCHANGU_WEBHOOK_ALLOW_MOCK", "False").lower() in ("true", "1", "yes")
 
 # Operator ref_id overrides (optional; auto-resolved from API if not set)
 PAYCHANGU_AIRTEL_REF_ID = os.environ.get("PAYCHANGU_AIRTEL_REF_ID", "")

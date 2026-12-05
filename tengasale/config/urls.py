@@ -20,6 +20,7 @@ urlpatterns = [
     path("sales/", include("sales.urls")),
     path("pay/", include("portal.urls")),
 
+    path("", include("upya_sync.urls")),
     path("", include("dashboard.urls")),
     path("accounts/", include("accounts.urls")),
     path("applications/", include("applications.urls")),

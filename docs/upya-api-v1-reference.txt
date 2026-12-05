@@ -1,0 +1,3381 @@
+Title: UPYA API v1 Documentation
+URL: https://developer.upya.io/
+Source element: <body>
+---
+Upya API v1
+Legacy API: v0 documentation →
+UPYA API (v1)
+
+Download OpenAPI specification:Download
+
+This documentation describes the v1 API: all the methods available to programmatically interact with your Upya database and access your Upya platform.
+
+It is separated in 3 sections:
+
+Upya Manage: covering the REST APIs for handling your clients, contracts, field operators, web users and all other Upya collections.
+
+Webhooks: covering how to subscribe to events happening to your different Upya collections
+
+Upya Payment Gateway: covering the REST APIs for interacting with Mobile Money Operators and to post payments.
+
+The Upya API is an HTTP REST API. The API uses resource-oriented URLs, returns JSON from all requests, and uses standard HTTP response codes.
+
+About
+
+This documentation describes the v1 API: all the methods available to programmatically interact with your Upya database and access your Upya platform.
+
+It is separated in 3 sections:
+
+Upya Manage: covering the REST APIs for handling your clients, contracts, field operators, web users and other Upya collections.
+Webhooks: covering how to subscribe to events happening to your different Upya collections.
+Payment Gateway: covering the REST APIs for interacting with Mobile Money Operators and to post payments.
+
+The Upya API is an HTTP REST API. The API uses resource-oriented URLs, returns JSON from all requests, and uses standard HTTP response codes.
+
+Introduction
+
+Introduction
+
+Endpoints for interacting with your different collections from the Upya Manage platform. Including:
+
+clients
+contracts
+mobile app users (sometimes referred to as "agents")
+assets
+payments
+web users
+products
+deals
+forms
+tasks
+tickets
+messages
+events
+dueDates (payment schedule)
+commissions
+
+Base URL
+
+https://data.upya.io/api/v1
+
+Authentication
+
+Upya supports Basic authentication. This allows you to protect your data so that only you and Upya can access them. In order to authenticate, you will use the same credentials than the ones you use to log in to the web platform.
+
+Depending on your level of permission, you will be able to access all or none of the APIs. These permissions can be set on the Upya Manage web platform by your manager. Each endpoint lists the permission it requires.
+
+Conventions
+
+	
+Methods	GET reads one resource · POST creates, searches or performs an action · PATCH changes some fields of a resource
+Identifiers	Resources are addressed by their business number in the path: clientNumber, contractNumber, serialNumber, agentNumber, userNumber, productReference, dealNumber, sliceNumber
+Success	200 with the resource or the result · 201 + Location header on creation · 202 when a message was accepted for delivery
+Errors	always { "error": { "code", "message", "details"? }, "requestId" } — see the table below
+Dates	ISO 8601, UTC, in and out
+Empty values	a field without a value is either absent or null; so is a reference to a record that no longer exists
+Headers	every response carries X-Request-Id (echoed if you send one): quote it when contacting support
+
+Error codes
+
+HTTP	error.code	Meaning
+400	VALIDATION	The request is malformed: details lists every invalid field
+401	AUTHENTICATION	Invalid credentials, or API access not enabled for the account
+403	PERMISSION	The user lacks the permission of the endpoint
+404	NOT_FOUND	No such resource in your account
+409	DUPLICATE	The resource already exists (number, reference, email…)
+409	CONFLICT	The resource is not in a state that allows the action
+500	INTERNAL	Unexpected error, or the operation did not answer in time
+
+Searching
+
+Search endpoints take a MongoDb-like filter in the query attribute of the request body. All standard MongoDb operators ($gte, $lte, $in, $regex, ...) are accepted. See MongoDb documentation for more details.
+
+Example: to retrieve all clients updated after the 2018 World Cup final, send the following body:
+
+{
+    "query": {
+        "updatedAt": {
+            "$gte": "5 July 2018"
+        }
+    }
+}
+
+Results are always paged: pass page (from 1) and perPage (default 500, maximum 5000), and read paging in the answer:
+
+{
+    "data": [ ... ],
+    "paging": { "page": 1, "perPage": 500, "total": 1234, "pages": 3 }
+}
+
+select (space-separated fields) and sort are accepted where the collection supports them. If your user is restricted to some entities, searches only return what belongs to those entities.
+
+Batches
+
+Every creation endpoint has a /batch variant taking an array (up to 1,000 items) and answering 200 with one outcome per item, in order, plus a summary. One invalid item never prevents the others from being processed.
+
+Clients
+
+Endpoints relating to your clients collection. Your clients are organized according to their
+
+status: "Pending", "Approved", "Signed", "Rejected" or "Validated"
+category: customizable list (in settings)
+stage: customizable list (in settings), representing the client's "progress stage"
+
+Each one of your clients can have multiple contracts (see contracts section) and multiple forms (see forms section).
+
+Categories allow you to filter what pricing terms, forms (etc) will be available to any particular client.
+
+Progress stages allow you to trigger actions based on changes in the stage at which a client is.
+
+Search clients
+
+Endpoint to search your clients collection. Pass through MongoDb-like queries in the body of your request in the query attribute.
+
+Example: to retrieve all clients updated after the 2018 World Cup final, send the following body:
+
+{
+    "query": {
+        "updatedAt": {
+            "$gte": "5 July 2018"
+         }
+    }
+}
+
+You can also use the following MongoDb options: sort, limit and select to optimize your request. See MongoDb documentation for more details.
+
+Example: to get the clientNumbers of the 3 most recently clients send the following request:
+
+{
+    "query": {},
+    "limit": 3,
+    "select": "clientNumber",
+    "sort": "updatedAt"
+}
+
+Finally, to paginate your answer, you can use the MongoDb skip option by adding the following attributes to your query: paginate, pageNumber and nPerPage. The skip option overrides any sort value for answer stability reasons.
+
+{
+    "query": {
+        "profile.lastName": {"$regex":"idane"}
+    },
+    "paginate": true,
+    "pageNumber": 2,
+    "nPerPage": 1000
+}
+
+Results are always paged: see Searching in the Introduction.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+optional
+query
+object
+
+MongoDb-like query object. Supports all standard MongoDb query operators ($gte, $lte, $in, $regex, etc.)
+
+select
+string
+
+Space-separated list of fields to return. Omit to return the default fields
+
+sort
+string
+
+Field to sort by, prefixed with - for descending order. Ignored when paging (results are always ordered by _id for stability)
+
+page
+integer >= 1
+Default: 1
+
+Page number, starting at 1
+
+perPage
+integer [ 1 .. 5000 ]
+Default: 500
+
+Number of results per page
+
+nestedQueries
+any
+
+Passed through to the underlying search
+
+includeCreditScores
+any
+
+Passed through to the underlying search
+
+Responses
+200 
+
+OK
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/clients/search
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"query": { },
+"page": 1,
+"perPage": 100
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"data": 
+[
+{},
+{}
+],
+"paging": 
+{
+"page": 1,
+"perPage": 500,
+"total": 2,
+"pages": 1
+}
+}
+Count clients
+
+Endpoint to count the clients matching a given query. Pass through MongoDb-like queries in the body of the request.
+
+See the "Search clients" section for more details.
+
+{
+    "query": {
+        "updatedAt": {
+            "$gte": "5 July 2018",
+            "$lte": "6 July 2018"
+         }
+    }
+}
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+optional
+query
+object
+
+MongoDb-like query object
+
+Responses
+200 
+
+OK
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/clients/count
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"query": { }
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+{
+"count": 123
+}
+Create client
+
+Endpoint to create a new client by API call.
+
+"ClientNumber" is an optional field in the body but is a mandatory and unique field in the sytem. If you don't specify one, a clientNumber will be automatically generated and assigned to the new client. You can select the rule to generate clientNumbers in your Settings (incremental rule, random with a chosen prefix, etc).
+
+See the client schema (in Schema section) to see the full list of contact numbers, dates and geographic/administrative fields that you can specify.
+
+Creates one client. To create several at once, use POST /clients/batch.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+clientNumber
+string
+
+Unique identifier. System generated if not specified
+
+status
+string
+Enum: "Pending" "Qualifying" "Approved" "Signed" "Rejected" "Validated"
+
+Onboarding status. Defaults to "Pending". Accepted values: "Qualifying", "Approved", "Signed", "Rejected", "Validated"
+
+stage
+string
+
+Onboarding stage. Can take any value reflecting your own funnel terminology
+
+profile
+required
+object
+
+Identity and address of the client
+
+contact
+object
+
+Phone numbers and email of the client
+
+entryDate
+string <date-time>
+
+Date of entry in mobile app
+
+submissionDate
+string <date-time>
+
+Date of entry in cloud-based database
+
+creditDecisionDate
+string <date-time>
+
+Date of credit decision (approve or reject)
+
+signingDate
+string <date-time>
+
+Signing date
+
+lastStageUpdate
+string <date-time>
+
+Date of last stage change
+
+lastStatusUpdate
+string <date-time>
+
+Date of last status change
+
+category
+string
+
+Client category
+
+externalId
+string
+
+Foreign key
+
+respAgent
+string
+
+Unique identifier of app user in charge of client
+
+agentReference
+string
+
+Unique reference assigned by the recording agent. Used for duplicate detection
+
+referredBy
+string
+
+Identifier of the referrer (agent or client)
+
+adminAgent
+string
+
+Identifier of the administrative agent
+
+secondAgent
+string
+
+Identifier of a secondary agent
+
+managedBy
+string
+
+Identifier of the managing agent or user
+
+tags
+Array of strings
+
+List of tags to categorize the client
+
+attachedAppUser
+string
+
+Identifier of the attached mobile app user
+
+entityNumber
+string
+
+Unique identifier of entity of new client
+
+Responses
+201 
+
+Created
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/clients
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"clientNumber": "string",
+"status": "Pending",
+"stage": "string",
+"profile": 
+{
+"firstName": "string",
+"lastName": "string",
+"gender": "string",
+"birthday": "2019-08-24T14:15:22Z",
+"gps": 
+{}
+},
+"contact": 
+{
+"countryCode": null,
+"mobile": null,
+"email": "string"
+},
+"entryDate": "2019-08-24T14:15:22Z",
+"submissionDate": "2019-08-24T14:15:22Z",
+"creditDecisionDate": "2019-08-24T14:15:22Z",
+"signingDate": "2019-08-24T14:15:22Z",
+"lastStageUpdate": "2019-08-24T14:15:22Z",
+"lastStatusUpdate": "2019-08-24T14:15:22Z",
+"category": "string",
+"externalId": "string",
+"respAgent": "string",
+"agentReference": "string",
+"referredBy": "string",
+"adminAgent": "string",
+"secondAgent": "string",
+"managedBy": "string",
+"tags": 
+[
+"string"
+],
+"attachedAppUser": "string",
+"entityNumber": "string"
+}
+Response samples
+201400401403409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"clientNumber": "C4759813",
+"profile": 
+{
+"firstName": "John",
+"middleName": "A.",
+"lastName": "Lennon",
+"nickName": "JD",
+"gender": "Male",
+"languages": "en",
+"gvtId": "GVT-000123",
+"isCorporate": false,
+"gps": 
+{},
+"village": "Koko",
+"district": "Ntchisi",
+"county": "Sc chilooko",
+"region": "Central region",
+"country": "Malawi",
+"birthday": "2025-03-01T08:00:00.000Z"
+},
+"contact": 
+{
+"countryCode": "+265",
+"mobile": "123456768",
+"hasWhatsapp": false,
+"fullNumber": "265123456768",
+"mobiles": [ ],
+"email": "john.lennon@gmail.com"
+},
+"status": "Pending",
+"stage": "Customer",
+"category": "SHS",
+"entryDate": "2023-09-03T21:57:52.500Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"respAgent": "US020676",
+"agent": 
+{
+"agentNumber": "US020676"
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"contracts": 
+[
+{}
+],
+"tags": 
+[
+"VIP"
+],
+"externalId": "EXT-000123",
+"createdAt": "2025-01-15T09:30:00.000Z",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"_id": "64f5016082bcc10019a6d013"
+}
+Create clients (batch)
+
+Creates up to 1,000 clients in one call. Each item is validated and created independently: the response lists one outcome per item, in order.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+Array ([ 1 .. 1000 ] items)
+clientNumber
+string
+
+Unique identifier. System generated if not specified
+
+status
+string
+Enum: "Pending" "Qualifying" "Approved" "Signed" "Rejected" "Validated"
+
+Onboarding status. Defaults to "Pending". Accepted values: "Qualifying", "Approved", "Signed", "Rejected", "Validated"
+
+stage
+string
+
+Onboarding stage. Can take any value reflecting your own funnel terminology
+
+profile
+required
+object
+
+Identity and address of the client
+
+contact
+object
+
+Phone numbers and email of the client
+
+entryDate
+string <date-time>
+
+Date of entry in mobile app
+
+submissionDate
+string <date-time>
+
+Date of entry in cloud-based database
+
+creditDecisionDate
+string <date-time>
+
+Date of credit decision (approve or reject)
+
+signingDate
+string <date-time>
+
+Signing date
+
+lastStageUpdate
+string <date-time>
+
+Date of last stage change
+
+lastStatusUpdate
+string <date-time>
+
+Date of last status change
+
+category
+string
+
+Client category
+
+externalId
+string
+
+Foreign key
+
+respAgent
+string
+
+Unique identifier of app user in charge of client
+
+agentReference
+string
+
+Unique reference assigned by the recording agent. Used for duplicate detection
+
+referredBy
+string
+
+Identifier of the referrer (agent or client)
+
+adminAgent
+string
+
+Identifier of the administrative agent
+
+secondAgent
+string
+
+Identifier of a secondary agent
+
+managedBy
+string
+
+Identifier of the managing agent or user
+
+tags
+Array of strings
+
+List of tags to categorize the client
+
+attachedAppUser
+string
+
+Identifier of the attached mobile app user
+
+entityNumber
+string
+
+Unique identifier of entity of new client
+
+Responses
+200 
+
+Processed: one outcome per item, see summary
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/clients/batch
+Request samples
+Payload
+Content type
+application/json
+Copy
+[
+null
+]
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"results": 
+[
+{},
+{}
+],
+"summary": 
+{
+"total": 2,
+"ok": 1,
+"failed": 1
+}
+}
+Get client
+
+Endpoint to retrieve information regarding one client, specified by its clientNumber as a path variable.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+clientNumber
+required
+string
+
+Unique identifier of the client
+
+Responses
+200 
+
+OK
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+GET
+/clients/{clientNumber}
+Response samples
+200400401403404500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"clientNumber": "C4759813",
+"profile": 
+{
+"firstName": "John",
+"middleName": "A.",
+"lastName": "Lennon",
+"nickName": "JD",
+"gender": "Male",
+"languages": "en",
+"gvtId": "GVT-000123",
+"isCorporate": false,
+"gps": 
+{},
+"village": "Koko",
+"district": "Ntchisi",
+"county": "Sc chilooko",
+"region": "Central region",
+"country": "Malawi",
+"birthday": "2025-03-01T08:00:00.000Z"
+},
+"contact": 
+{
+"countryCode": "+265",
+"mobile": "123456768",
+"hasWhatsapp": false,
+"fullNumber": "265123456768",
+"mobiles": [ ],
+"email": "john.lennon@gmail.com"
+},
+"status": "Pending",
+"stage": "Customer",
+"category": "SHS",
+"entryDate": "2023-09-03T21:57:52.500Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"respAgent": "US020676",
+"agent": 
+{
+"agentNumber": "US020676"
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"contracts": 
+[
+{}
+],
+"tags": 
+[
+"VIP"
+],
+"externalId": "EXT-000123",
+"createdAt": "2025-01-15T09:30:00.000Z",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"_id": "64f5016082bcc10019a6d013"
+}
+Edit client
+
+Endpoint to edit an existing client specified by its clientNumber as a path variable.
+
+Only the fields sent are changed. profile and contact are merged field by field.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+clientNumber
+required
+string
+
+Unique identifier of the client
+
+REQUEST BODY SCHEMA: application/json
+required
+profile
+object
+
+Profile fields to update
+
+contact
+object
+
+Contact fields to update
+
+category
+string
+
+Client category
+
+stage
+string
+
+Client stage
+
+entityNumber
+string
+
+Unique identifier of the entity (branch) the client belongs to
+
+respAgent
+string
+
+agentNumber of the mobile app user in charge of the client
+
+newClientNumber
+string
+
+New unique identifier to give the client
+
+lastCategoryUpdate
+string <date-time>
+
+Date of the category change (defaults to now)
+
+lastStageUpdate
+string <date-time>
+
+Date of the stage change (defaults to now)
+
+Responses
+200 
+
+OK: the resource after the change
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+PATCH
+/clients/{clientNumber}
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"profile": 
+{
+"firstName": "Taylor",
+"lastName": "Swift"
+},
+"contact": 
+{
+"mobile": "12345"
+}
+}
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"clientNumber": "C4759813",
+"profile": 
+{
+"firstName": "John",
+"middleName": "A.",
+"lastName": "Lennon",
+"nickName": "JD",
+"gender": "Male",
+"languages": "en",
+"gvtId": "GVT-000123",
+"isCorporate": false,
+"gps": 
+{},
+"village": "Koko",
+"district": "Ntchisi",
+"county": "Sc chilooko",
+"region": "Central region",
+"country": "Malawi",
+"birthday": "2025-03-01T08:00:00.000Z"
+},
+"contact": 
+{
+"countryCode": "+265",
+"mobile": "123456768",
+"hasWhatsapp": false,
+"fullNumber": "265123456768",
+"mobiles": [ ],
+"email": "john.lennon@gmail.com"
+},
+"status": "Pending",
+"stage": "Customer",
+"category": "SHS",
+"entryDate": "2023-09-03T21:57:52.500Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"respAgent": "US020676",
+"agent": 
+{
+"agentNumber": "US020676"
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"contracts": 
+[
+{}
+],
+"tags": 
+[
+"VIP"
+],
+"externalId": "EXT-000123",
+"createdAt": "2025-01-15T09:30:00.000Z",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"_id": "64f5016082bcc10019a6d013"
+}
+Contracts
+
+Use these endpoints to interact with your contracts collection.
+
+Contracts are organized according to their:
+
+onboardingStatus: "Pending", "Approved", "Rejected" or "Signed
+
+status: "LOCKED", "ENABLED", "REPOSSESSED", "PAIDOFF" or "WRITEOFF"
+
+categories: a customizable list that you can define in your settings.
+
+flag: a customizable list that you can define in your settings
+
+Categories allow you to filter what units is available to each contract..
+
+Flags allow you to trigger actions based on changes in the stage at which a contract is.
+
+Your contracts can be linked to one or several serialized units or to one or several non-serialized items. But only to one serialized lockable unit.
+
+Each contract is associated to a deal. A deal summarizes the pricing structure of the contract, along with its onboarding process (approval needed or not, questions asked during onboarding, etc...).
+
+Contracts can be of the following types (attribute inherited from their deal):
+
+FULL: full upfront pricing structure (cash sale)
+
+PAYG: lease-to-own pricing structure with pre-set monthly instalment (lockable units)
+
+INSTALMENT: lease-to-own pricing structure with pre-set monthly instalment (non-lockable units)
+
+SUBSCRIPTION: subscription pricing structure with weekly, monthly, quaterly or annual payments and a duration but no totalCost
+
+TOPUP: prepaid pricing structure
+
+PERPETUITY: lease pricing structure, with pre-set monthly instalment
+
+Search contracts
+
+Endpoint to search your contracts collection. Pass through MongoDb-like queries in the body of your request in the query attribute.
+
+Example: to retrieve all contracts updated after the 1998 World Cup final, send the following body:
+
+{
+    "query": {
+        "updatedAt": {
+            "$gte": "12 July 2018"
+         }
+    }
+}
+
+You can also use the following MongoDb options: sort, limit and select to optimize your request. See MongoDb documentation for more details.
+
+Example: to get the contractNumbers of the 3 most recently clients send the following request:
+
+{
+    "query": {},
+    "limit": 3,
+    "select": "contractNumber",
+    "sort": "updatedAt"
+}
+
+Finally, to paginate your answer, you can use the MongoDb skip option by adding the following attributes to your query: paginate, pageNumber and nPerPage. The skip option overrides any sort value for answer stability reasons.
+
+{
+    "query": {
+        "totalpaid": {"$gte":1000}
+    },
+    "paginate": true,
+    "pageNumber": 2,
+    "nPerPage": 1000
+}
+
+Results are always paged: see Searching in the Introduction.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+optional
+query
+object
+
+MongoDb-like query object. Supports all standard MongoDb query operators ($gte, $lte, $in, $regex, etc.)
+
+select
+string
+
+Space-separated list of fields to return. Omit to return the default fields
+
+sort
+string
+
+Field to sort by, prefixed with - for descending order. Ignored when paging (results are always ordered by _id for stability)
+
+page
+integer >= 1
+Default: 1
+
+Page number, starting at 1
+
+perPage
+integer [ 1 .. 5000 ]
+Default: 500
+
+Number of results per page
+
+nestedQueries
+any
+
+Passed through to the underlying search
+
+includeCreditScores
+any
+
+Passed through to the underlying search
+
+includeBoQ
+any
+
+Passed through to the underlying search
+
+includeFinancialInfo
+any
+
+Passed through to the underlying search
+
+selection
+any
+
+Passed through to the underlying search
+
+Responses
+200 
+
+OK
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/search
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"query": 
+{
+"totalPaid": 
+{},
+"onboardingStatus": "Signed"
+},
+"paginate": true,
+"pageNumber": 1,
+"select": "totalPaid nextStatusUpdate",
+"nPerPage": 10
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"data": 
+[
+{},
+{}
+],
+"paging": 
+{
+"page": 1,
+"perPage": 500,
+"total": 2,
+"pages": 1
+}
+}
+Count contracts
+
+Endpoint to count the contracts matching a given query. Pass through MongoDb-like queries in the body of the request
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+optional
+query
+object
+
+MongoDb-like query object
+
+Responses
+200 
+
+OK
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/count
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"query": 
+{
+"contractNumber": "<string>",
+"clientNumber": "<string>",
+"paygNumber": "<string>",
+"dealName": "<string>",
+"status": "<string>",
+"onboardingStatus": "<string>",
+"signingDate": "<string>",
+"nextStatusUpdate": "<string>",
+"lastStatusUpdate": "<string>",
+"respAgent": "<string>",
+"recorder": "<string>",
+"singingDate": "<string>"
+}
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+{
+"count": 123
+}
+Create contract
+
+Endpoint to add one new contract to an existing client specified by its clientNumber
+
+One of dealNumber or dealName is required. The response is the full contract document (abridged in the example).
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+clientNumber
+required
+string
+
+Client you want to add a contract to
+
+dealNumber
+string
+
+Deal (pricing terms) of the contract you want to add. Can be replaced by "dealName"
+
+dealName
+string
+
+Name of the deal (pricing terms). Alternative to dealNumber
+
+dealVersion
+integer >= 1
+
+Specify a dealVersion if you want to create a contract with an old deal version (defaults to the currently active version)
+
+entryDate
+string <date-time>
+
+Date at which application for the contract was made on the ground
+
+respAgent
+string
+
+AgentNumber of the mobile app user responsible for the contract
+
+recorder
+string
+
+AgentNumber of the mobile app user having collected the application (defaults to respAgent if not specified)
+
+totalPaid
+number >= 0
+
+0 by default, specify number otherwise
+
+flag
+string
+
+Informational
+
+origin
+string
+
+Informational
+
+externalId
+string
+
+Foreign key
+
+channel
+string
+
+Informational
+
+costCenter
+string
+
+Informational
+
+signed
+boolean
+
+Set to TRUE if contract is already signed
+
+signingDate
+string <date-time>
+
+Informational
+
+serialNumber
+string
+
+Required if signed is TRUE and if the underlying product is serialized
+
+Responses
+201 
+
+Created
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"clientNumber": "CL2030617",
+"dealName": "New"
+}
+Response samples
+201400401403409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Get contract
+
+Endpoint to retrieve information regarding one contract, specified by its contractNumber
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+Responses
+200 
+
+OK
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+GET
+/contracts/{contractNumber}
+Response samples
+200400401403404500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Update contract
+
+Endpoint to "manually" update a contract. Equivalent to the "hard reset" button on the Upya Manage platform.
+
+Updates made via this endpoint override the specified contract object without being linked to any payment.
+
+All updates are tracked with the creations of "contract events".
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+REQUEST BODY SCHEMA: application/json
+required
+categoriesToAdd
+Array of strings
+
+New categories to add
+
+categoriesToRemove
+Array of strings
+
+Categories to remove
+
+flag
+string
+
+New flag (will override any previous flag)
+
+newEntityNumber
+string
+
+Unique identifier of the entity (branch) to move the contract to
+
+newContractNumber
+string
+
+New unique identifier to give the contract
+
+sliceToAdd
+string
+
+New slice to add, specified by its sliceNumber
+
+sliceToRemove
+string
+
+Slice to remove, specified by its sliceNumber
+
+externalId
+string
+
+ExternalId of contract
+
+externalData
+Array of objects
+
+Array of external data: [{ label, data }]
+
+externalRawData
+any
+
+Stringified external data
+
+localPaid
+number >= 0
+
+Total paid in the secondary (local) currency
+
+totalPaid
+number >= 0
+
+New totalPaid
+
+status
+string
+Enum: "LOCKED" "ENABLED" "REPOSSESSED" "PAIDOFF" "WRITEOFF"
+
+New status
+
+nextStatusUpdate
+string <date-time>
+
+New nextStatusUpdate
+
+unUsedBalance
+number
+
+New unUsedBalance
+
+unAllocatedBalance
+number
+
+Amount paid but not yet allocated to the payment schedule
+
+Responses
+200 
+
+OK: the resource after the change
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+PATCH
+/contracts/{contractNumber}
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"contractNumber": "AC2029652",
+"totalPaid": "3000",
+"flag": "Interested",
+"categoriesToAdd": "Under warranty"
+}
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Edit terms
+
+Endpoint to edit any of the terms of an existing contract (totalCost, monthly payment, frequency of payments, min payment), without affecting the others.
+
+Use this action to modify the economic terms of a given contrat without actually changing the deal of the contract.
+
+Equivalent to the Edit terms button of the Upya Manage platform.
+
+Send only the terms to change. For several contracts at once, use POST /contracts/batch/edit-terms.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+REQUEST BODY SCHEMA: application/json
+required
+totalCost
+number >= 0
+
+New total cost
+
+pricingSchedule
+object
+
+Recurring payment terms
+
+Responses
+200 
+
+OK: the resource after the change
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+PATCH
+/contracts/{contractNumber}/terms
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"totalCost": 120000,
+"pricingSchedule": 
+{
+"freq": 15,
+"recurrentPayment": 1000
+}
+}
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Change deal
+
+Endpoint to change the deal (pricing terms) of an existing contract. The request will update the pricingSchedule, totalCost and remainingDebt of the contract.
+
+Equivalent to the Change deal button of the Upya Manage platform.
+
+Warning: the new deal and the old one need to share the same underlying product
+
+One of dealNumber, dealName or externalId (the external mapping of the deal) is required. For several contracts at once, use POST /contracts/batch/change-deal.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+REQUEST BODY SCHEMA: application/json
+optional
+dealNumber
+string
+
+Deal the contract is being moved to
+
+dealName
+string
+
+Name of the deal (pricing terms). Alternative to dealNumber
+
+externalId
+string
+
+Foreign key: your own identifier of the contract
+
+Responses
+200 
+
+OK: the resource after the action
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/{contractNumber}/change-deal
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"dealNumber": "X5WX0"
+}
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Approve contract
+
+Endpoint to approve a contract, specified by its contractNumber
+
+Equivalant to the Approve button on the Upya Manage platform.
+
+The contract must be Pending; otherwise the call answers 409 CONFLICT. For several contracts at once, use POST /contracts/batch/approve.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+Responses
+200 
+
+OK: the resource after the action
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/{contractNumber}/approve
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Reject contract
+
+Endpoint to reject a contract, specified by its contractNumber
+
+Equivalant to the Reject button on the Upya Manage platform.
+
+You can add a note that will be sent as a pop up notification to the field agent in charge of the client by using the field "noteToAgent"
+
+A Signed or already Rejected contract cannot be rejected (409 CONFLICT).
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+REQUEST BODY SCHEMA: application/json
+optional
+rejectClient
+required
+boolean
+
+Option to also reject the client linked to contract
+
+noteToAgent
+string
+
+Notification sent to app user
+
+Responses
+200 
+
+OK: the resource after the action
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/{contractNumber}/reject
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"rejectClient": false,
+"noteToAgent": "Income too low"
+}
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Pay off contract
+
+Endpoint to pay off a contract. The following changes are applied to the contract:
+
+contract status moved to "PAIDOFF"
+
+paidOffDate set to today
+
+nextStatusUpdate removed
+
+remainingDebt set to 0
+
+An unlock code is sent to each client if the "sendCodeToClients" flag is set to true
+
+The contract must be Signed and not already paid off. The unlock message generated for the unit is returned in unlockMessage. For several contracts at once, use POST /contracts/batch/pay-off.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+REQUEST BODY SCHEMA: application/json
+optional
+sendCodeToClient
+boolean
+
+Send the unlock code to the client by text message
+
+Responses
+200 
+
+OK: the resource after the action
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/{contractNumber}/pay-off
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"sendCodeToClient": true
+}
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "PAIDOFF",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z",
+"unlockMessage": "Your unlock code is 1234 5678"
+}
+Write off contract
+
+Endpoint to write off a contract.
+
+The following rules apply:
+
+if its status is "ENABLED" or "LOCKED", both the contract and the attached unit(s) are written-off
+
+if its status is "REPOSSESSED", only the contract is written-off
+
+f its status is "PAIDOFF", the action fails
+
+if its status is "WRITEOFF", the contract is un-writtenoff and the unit is restored (unless the contract was repossessed).
+
+Writes the contract off. A contract that is already written off answers 409 CONFLICT; to reverse a write-off, use POST /contracts/{contractNumber}/undo-write-off.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+Responses
+200 
+
+OK: the resource after the action
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/{contractNumber}/write-off
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "WRITEOFF",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Undo write-off
+
+Reverses a write-off: the contract goes back to LOCKED, its unit to DEPLOYED and its schedule is recreated. A contract that is not written off answers 409 CONFLICT.
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+Responses
+200 
+
+OK: the resource after the action
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/{contractNumber}/undo-write-off
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"contractNumber": "A84375415",
+"paygNumber": "12345678",
+"dealName": "New",
+"type": "PAYG",
+"status": "LOCKED",
+"onboardingStatus": "Approved",
+"entryDate": "2023-09-04T16:09:14.144Z",
+"signingDate": "2025-01-16T11:00:00.000Z",
+"totalCost": 1025,
+"totalPaid": 0,
+"remainingDebt": 100000,
+"debt": 100000,
+"ccy": "KES",
+"pricingSchedule": 
+{
+"upfrontPayment": 570,
+"upfrontDays": 30,
+"recurrentPayment": 500,
+"minPayment": 500,
+"freq": 30
+},
+"client": 
+{
+"clientNumber": "C4759813",
+"profile": 
+{},
+"contact": { },
+"externalId": "EXT-000123"
+},
+"product": 
+{
+"name": "620 Plus",
+"manufacturer": "Acme",
+"category": "SHS",
+"productReference": "SKH200-001"
+},
+"asset": 
+{
+"paygNumber": "12345678",
+"serialNumber": "SN-000123",
+"assetNumber": "AS00012345",
+"bookValue": 5000
+},
+"agent": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"agentNumber": "US020676",
+"profile": 
+{}
+},
+"entity": 
+{
+"_id": "64f5016082bcc10019a6d0aa",
+"name": "Nairobi branch",
+"entityNumber": "E0001"
+},
+"nextDueDate": "2025-03-01T08:00:00.000Z",
+"totalDaysActivated": 120,
+"flag": "Standard",
+"externalId": "EXT-000123",
+"updatedAt": "2025-06-14T10:00:00.000Z",
+"lastStatusUpdate": "2023-09-04T16:09:14.152Z"
+}
+Send bonus days
+
+Use this endpoint to send bonus days for a given contract.
+
+This action will generate an activation code and will update the "nextStatusUpdate" field of the contract. It will however not change the economics of the contract (totalPaid, totalCost, ...).
+
+An event will be logged in the contract history
+
+AUTHORIZATIONS:
+basicAuth
+PATH PARAMETERS
+contractNumber
+required
+string
+
+Unique identifier of the contract
+
+REQUEST BODY SCHEMA: application/json
+optional
+numberOfDays
+required
+integer >= 1
+
+Numbe of days given
+
+Responses
+200 
+
+OK: the resource after the action
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+404 
+
+No such resource in your account
+
+409 
+
+Duplicate (DUPLICATE) or the resource is not in a state that allows the action (CONFLICT)
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/{contractNumber}/bonus
+Request samples
+Payload
+Content type
+application/json
+Copy
+{
+"numberOfDays": 7
+}
+Response samples
+200400401403404409500
+Content type
+application/json
+Copy
+{
+"contractNumber": "A84375415",
+"numberOfDays": 7,
+"activationCode": "123 456 789"
+}
+Approve contracts (batch)
+
+Same as POST /contracts/{contractNumber}/approve, for up to 1,000 contracts: one outcome per contract.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+contractNumbers
+required
+Array of strings [ 1 .. 1000 ] items
+
+List of contractNumbers being approved. Example: ["A98034333", "A123564"]
+
+Responses
+200 
+
+Processed: one outcome per item, see summary
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/batch/approve
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"contractNumbers": 
+[
+"A98034333",
+"A123564"
+]
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"results": 
+[
+{},
+{}
+],
+"summary": 
+{
+"total": 2,
+"ok": 1,
+"failed": 1
+}
+}
+Pay off contracts (batch)
+
+Same as POST /contracts/{contractNumber}/pay-off, for up to 1,000 contracts. sendCodeToClient applies to all of them.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+contractNumbers
+required
+Array of strings [ 1 .. 1000 ] items
+
+List of contractNumbers being targeted
+
+Responses
+200 
+
+Processed: one outcome per item, see summary
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/batch/pay-off
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"contractNumbers": 
+[
+"A98034333",
+"A123564"
+],
+"sendCodeToClient": true
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"results": 
+[
+{},
+{}
+],
+"summary": 
+{
+"total": 2,
+"ok": 1,
+"failed": 1
+}
+}
+Write off contracts (batch)
+
+Same as POST /contracts/{contractNumber}/write-off, for up to 1,000 contracts.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+contractNumbers
+required
+Array of strings [ 1 .. 1000 ] items
+
+List of contractNumbers being targeted
+
+Responses
+200 
+
+Processed: one outcome per item, see summary
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/batch/write-off
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"contractNumbers": 
+[
+"A98034333",
+"A123564"
+]
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"results": 
+[
+{},
+{}
+],
+"summary": 
+{
+"total": 2,
+"ok": 1,
+"failed": 1
+}
+}
+Undo write-offs (batch)
+
+Same as POST /contracts/{contractNumber}/undo-write-off, for up to 1,000 contracts.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+contractNumbers
+required
+Array of strings [ 1 .. 1000 ] items
+
+Unique identifiers of the contracts to process
+
+Responses
+200 
+
+Processed: one outcome per item, see summary
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/batch/undo-write-off
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"contractNumbers": 
+[
+"A98034333"
+]
+}
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"results": 
+[
+{},
+{}
+],
+"summary": 
+{
+"total": 2,
+"ok": 1,
+"failed": 1
+}
+}
+Change deals (batch)
+
+Same as POST /contracts/{contractNumber}/change-deal, for up to 1,000 contracts: each item carries its contractNumber.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+Array ([ 1 .. 1000 ] items)
+contractNumber
+required
+string
+
+Contract being targeted
+
+dealNumber
+string
+
+Deal the contract is being moved to
+
+dealName
+string
+
+Name of the deal (pricing terms). Alternative to dealNumber
+
+externalId
+string
+
+Foreign key: your own identifier of the contract
+
+Responses
+200 
+
+Processed: one outcome per item, see summary
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/batch/change-deal
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+[
+{
+"contractNumber": "AC2029652",
+"dealNumber": "X5WX0"
+}
+]
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"results": 
+[
+{},
+{}
+],
+"summary": 
+{
+"total": 2,
+"ok": 1,
+"failed": 1
+}
+}
+Edit terms (batch)
+
+Same as PATCH /contracts/{contractNumber}/terms, for up to 1,000 contracts: each item carries its contractNumber and the terms to change.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+required
+Array ([ 1 .. 1000 ] items)
+contractNumber
+required
+string
+
+Contract being targeted
+
+totalCost
+number >= 0
+
+New total cost
+
+pricingSchedule
+object
+
+Recurring payment terms
+
+Responses
+200 
+
+Processed: one outcome per item, see summary
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500 
+
+Unexpected error, or the underlying operation did not answer in time
+
+POST
+/contracts/batch/edit-terms
+Request samples
+Payload
+Content type
+application/json
+Copy
+Expand allCollapse all
+[
+{
+"contractNumber": "AC2029652",
+"totalCost": 120000,
+"pricingSchedule": 
+{}
+}
+]
+Response samples
+200400401403500
+Content type
+application/json
+Copy
+Expand allCollapse all
+{
+"results": 
+[
+{},
+{}
+],
+"summary": 
+{
+"total": 2,
+"ok": 1,
+"failed": 1
+}
+}
+Assets
+
+Endpoints related to your assets collection. Your assets are organized according to their status.
+
+Available status are:
+
+DEPLOYED: unit has been sold
+
+INSTOCK: unit is in stock and physically with an agent (or warehouse)
+
+PENDING: unit is on its way from the manufacturer. Unit cannot be scanned or sold yet
+
+DEFECTIVE: unit is defective and cannot as it stands be sold again
+
+Search units
+
+Endpoint to search your asset collection. Pass through MongoDb-like queries in the body of your request in the query attribute.
+
+You can also use the following MongoDb options: sort, limit and select to optimize your request. See MongoDb documentation for more details.
+
+Finally, to paginate your answer, you can use the MongoDb skip option by adding the following attributes to your query: paginate, pageNumber and nPerPage. The skip option overrides any sort value for answer stability reasons.
+
+{
+    "query": {
+        "status": "INSTOCK"
+    },
+    "paginate": true,
+    "pageNumber": 2,
+    "nPerPage": 1000
+}
+
+Results are always paged: see Searching in the Introduction.
+
+AUTHORIZATIONS:
+basicAuth
+REQUEST BODY SCHEMA: application/json
+optional
+query
+object
+
+MongoDb-like query object. Supports all standard MongoDb query operators ($gte, $lte, $in, $regex, etc.)
+
+select
+string
+
+Space-separated list of fields to return. Omit to return the default fields
+
+sort
+string
+
+Field to sort by, prefixed with - for descending order. Ignored when paging (results are always ordered by _id for stability)
+
+page
+integer >= 1
+Default: 1
+
+Page number, starting at 1
+
+perPage
+integer [ 1 .. 5000 ]
+Default: 500
+
+Number of results per page
+
+additionalQueries
+any
+
+Passed through to the underlying search
+
+selection
+any
+
+Passed through to the underlying search
+
+light
+any
+
+Passed through to the underlying search
+
+Responses
+200 
+
+OK
+
+400 
+
+The request is invalid: see details
+
+401 
+
+Invalid credentials, or API access not enabled for the account
+
+403 
+
+The user lacks the permission of this endpoint
+
+500
+
+[truncated to 60000 chars]
+
+
+Tab Context:
+- Executed on tabId: tab-2
+- Available tabs:
+  • tabId tab-2: "UPYA API v1 Documentation" ("https://developer.upya.io/")

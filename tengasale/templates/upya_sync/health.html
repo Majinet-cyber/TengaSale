@@ -1,0 +1,122 @@
+{% extends "base/base.html" %}
+{% load static ts_filters humanize %}
+
+{% block page_title %}Upya connection — Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-ledger.css' %}">{% endblock %}
+
+{% block content %}
+<main class="tl-page" data-testid="upya-health">
+  <div class="tl-top">
+    <a class="tl-back" href="{% url 'hq_dashboard' %}" aria-label="Back to HQ">&larr;</a>
+    <div style="flex:1;min-width:0">
+      <h1 class="tl-title">Upya connection</h1>
+      <p class="tl-sub">Upya holds the official contracts, payments and balances. Tenga keeps a fast copy.</p>
+    </div>
+  </div>
+
+  {% if not configured %}
+    <div class="tl-banner tl-banner--warn" data-testid="upya-not-configured">
+      <strong>Upya isn't connected yet.</strong> Add <code>UPYA_MANAGE_USERNAME</code> and <code>UPYA_MANAGE_PASSWORD</code>
+      (an Upya web user with API access) to the server settings. Until then, figures on this page are empty rather than estimated.
+    </div>
+  {% elif fresh.last_failed %}
+    <div class="tl-banner tl-banner--bad" data-testid="upya-last-failed">
+      The last refresh didn't finish. You're seeing data from
+      {% if fresh.last_success %}{{ fresh.last_success.finished_at|naturaltime }}{% else %}no successful refresh yet{% endif %}.
+    </div>
+  {% elif fresh.is_stale %}
+    <div class="tl-banner tl-banner--warn" data-testid="upya-stale">
+      Data is {% if fresh.last_success %}{{ fresh.last_success.finished_at|naturaltime }} old{% else %}not loaded yet{% endif %}. Refresh to see the latest.
+    </div>
+  {% else %}
+    <div class="tl-banner tl-banner--ok" data-testid="upya-fresh">Up to date — refreshed {{ fresh.last_success.finished_at|naturaltime }}.</div>
+  {% endif %}
+
+  <div class="tl-grid tl-grid--2" style="margin-top:12px">
+    <div class="tl-grid">
+      <section class="tl-kpis" aria-label="Records copied from Upya">
+        <div class="tl-kpi"><div class="tl-kpi-label">Customers</div><div class="tl-kpi-value" data-testid="count-clients">{{ counts.clients|intcomma }}</div></div>
+        <div class="tl-kpi"><div class="tl-kpi-label">Contracts</div><div class="tl-kpi-value" data-testid="count-contracts">{{ counts.contracts|intcomma }}</div></div>
+        <div class="tl-kpi"><div class="tl-kpi-label">Payments</div><div class="tl-kpi-value" data-testid="count-payments">{{ counts.payments|intcomma }}</div></div>
+        <div class="tl-kpi"><div class="tl-kpi-label">Devices</div><div class="tl-kpi-value" data-testid="count-assets">{{ counts.assets|intcomma }}</div></div>
+      </section>
+
+      <section class="tl-card">
+        <h2>Refresh history</h2>
+        {% if runs %}
+        <ul class="tl-ledger">
+          {% for run in runs %}
+          <li>
+            <div style="min-width:0">
+              <div class="tl-when">{{ run.started_at|date:"j M Y, H:i" }}</div>
+              <div class="tl-what">{{ run.get_mode_display }} · {{ run.trigger|default:"—" }}{% if run.triggered_by %} by {{ run.triggered_by.get_full_name|default:run.triggered_by.username }}{% endif %}{% if run.duration_seconds is not None %} · {{ run.duration_seconds }}s{% endif %}</div>
+              {% for err in run.errors %}<div class="tl-what" style="color:var(--tenga-danger)">{{ err }}</div>{% endfor %}
+            </div>
+            <div>
+              {% if run.status == "success" %}<span class="tl-chip tl-chip--ok">Done</span>
+              {% elif run.status == "running" %}<span class="tl-chip tl-chip--muted">Running</span>
+              {% elif run.status == "partial" %}<span class="tl-chip tl-chip--warn">Partly failed</span>
+              {% else %}<span class="tl-chip tl-chip--bad">Failed</span>{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+          <p class="tl-empty">No refresh has run yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="tl-card">
+        <h2>Tenga vs Upya</h2>
+        {% if discrepancies %}
+          <p class="tl-note">These local records disagree with Upya. Upya's figure is the official one; Tenga does not change either automatically.</p>
+          <ul class="tl-rows">
+            {% for d in discrepancies %}
+            <li><div class="tl-row"><div class="tl-row-main"><div class="tl-row-name">{{ d.local }}{% if d.upya %} ↔ {{ d.upya }}{% endif %}</div><div class="tl-row-meta">{{ d.issue }}</div></div></div></li>
+            {% endfor %}
+          </ul>
+        {% elif counts.contracts %}
+          <p class="tl-empty">Every local contract matches Upya.</p>
+        {% else %}
+          <p class="tl-empty">Comparison starts after the first refresh.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="tl-grid">
+      <section class="tl-card">
+        <h2>Refresh</h2>
+        <ul class="tl-figures">
+          <li><span>Last successful</span><span class="tl-amt">{% if fresh.last_success %}{{ fresh.last_success.finished_at|date:"j M, H:i" }}{% else %}Never{% endif %}</span></li>
+          <li><span>Last attempt</span><span class="tl-amt">{% if fresh.last_attempt %}{{ fresh.last_attempt.started_at|date:"j M, H:i" }}{% else %}Never{% endif %}</span></li>
+          <li><span>Connection</span><span class="tl-amt">{% if configured %}Credentials set{% else %}Not set{% endif %}</span></li>
+          <li><span>Live updates</span><span class="tl-amt">{% if webhook_secured %}Secured{% else %}Not set up{% endif %}</span></li>
+        </ul>
+        <form method="post" action="{% url 'upya_refresh' %}" class="tl-actions" style="margin-top:14px" data-single-submit>
+          {% csrf_token %}
+          <button class="tl-btn tl-btn--primary" type="submit" name="mode" value="incremental" {% if not configured %}disabled{% endif %} data-testid="refresh-now">Refresh now</button>
+          <button class="tl-btn tl-btn--quiet" type="submit" name="mode" value="full" {% if not configured %}disabled{% endif %}>Reload everything</button>
+        </form>
+        <p class="tl-note" style="margin-top:10px">Refreshing only reads from Upya. It never changes payments, contracts or devices there.</p>
+      </section>
+
+      <section class="tl-card">
+        <h2>Live updates from Upya</h2>
+        {% if webhook_secured %}
+          <p class="tl-note">In Upya: Settings › Webhooks, destination <code style="overflow-wrap:anywhere">{{ webhook_url }}</code>, scopes <code>contracts.all</code>, <code>payments.all</code>, <code>assets.all</code>, with the API-key authentication configured on the server.</p>
+        {% else %}
+          <p class="tl-note">Set <code>UPYA_WEBHOOK_API_KEY</code> on the server, then add <code style="overflow-wrap:anywhere">{{ webhook_url }}</code> in Upya under Settings › Webhooks with the same key. Until then, Tenga refuses webhook calls and relies on scheduled refreshes.</p>
+        {% endif %}
+        {% if deliveries %}
+          <ul class="tl-ledger" style="margin-top:8px">
+            {% for d in deliveries %}
+              <li><div><div class="tl-when">{{ d.action|default:d.event_type }} {{ d.contract_number }}</div><div class="tl-what">{{ d.received_at|date:"j M, H:i" }} · {{ d.outcome|default:"received" }}{% if d.error %} — {{ d.error }}{% endif %}</div></div></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
