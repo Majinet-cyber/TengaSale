@@ -971,8 +971,42 @@ def sales_confirm_approve(request, app_id):
     fraud_check = run_fraud_check(app, checked_by=request.user)
     approval_guard = can_approve_application(app, requesting_user=request.user)
     recording_gate = _call_recording_gate(app)
+    from applications.kyc_gates import apply_manual_kyc_override, check_didit_approval_gate
+    kyc_gate = check_didit_approval_gate(app, request.user)
+
+    def _render_confirm():
+        return render(request, "sales/confirm_approve.html", {
+            "app": app,
+            "page_heading": "Confirm Approve",
+            "fraud_check": fraud_check,
+            "approval_guard": approval_guard,
+            "recording_gate": recording_gate,
+            "kyc_gate": kyc_gate,
+        })
 
     if request.method == "POST":
+        # Identity verification gate. Previously only the retired approvals
+        # view enforced it, so this live screen approved without KYC.
+        if kyc_gate["blocked"]:
+            override_reason = (request.POST.get("kyc_override_reason") or "").strip()
+            if not kyc_gate["can_override"]:
+                messages.error(request, kyc_gate["warning"])
+                return _render_confirm()
+            if not override_reason:
+                messages.error(request, "A written HQ override reason is required to approve without identity verification.")
+                return _render_confirm()
+            apply_manual_kyc_override(app, override_reason, request.user)
+            app.save(update_fields=[
+                "didit_manual_override", "didit_manual_override_reason", "didit_manual_override_by",
+                "didit_manual_override_at", "kyc_status", "didit_status", "didit_verified_at",
+            ])
+            _audit(request.user, AuditLog.ACTION_KYC_CHANGE, "FinancingApplication", app.id,
+                   {"event": "kyc_override", "reason": override_reason}, request)
+            kyc_gate = check_didit_approval_gate(app, request.user)
+            if kyc_gate["blocked"]:
+                messages.error(request, kyc_gate["warning"])
+                return _render_confirm()
+
         if not recording_gate["can_approve"]:
             messages.error(request, recording_gate["blocked_reason"])
             return render(request, "sales/confirm_approve.html", {
@@ -1050,6 +1084,7 @@ def sales_confirm_approve(request, app_id):
         })
     return render(request, "sales/confirm_approve.html", {
         "app": app,
+        "kyc_gate": kyc_gate,
         "page_heading": "Confirm Approve",
         "fraud_check": fraud_check,
         "approval_guard": approval_guard,

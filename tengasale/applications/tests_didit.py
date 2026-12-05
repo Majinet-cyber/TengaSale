@@ -350,7 +350,8 @@ class DiditApprovalGateTests(TestCase):
     def test_approval_warning_when_kyc_not_required(self):
         gate = check_didit_approval_gate(self.app, self.underwriter)
         self.assertFalse(gate["blocked"])
-        self.assertIn("REQUIRE_DIDIT_KYC_BEFORE_APPROVAL", gate["warning"])
+        self.assertIn("not mandatory", gate["warning"])
+        self.assertNotIn("REQUIRE_DIDIT", gate["warning"])  # no developer jargon in UI
 
     @override_settings(REQUIRE_DIDIT_KYC_BEFORE_APPROVAL=True)
     def test_confirm_approve_blocked_without_kyc(self):
@@ -364,7 +365,8 @@ class DiditApprovalGateTests(TestCase):
     def test_confirm_approve_shows_warning_when_kyc_not_approved(self):
         self.client.login(username="uw-didit", password="test-pass-123")
         response = self.client.get(reverse("underwriter_confirm_approve", args=[self.app.id]))
-        self.assertContains(response, "REQUIRE_DIDIT_KYC_BEFORE_APPROVAL")
+        self.assertContains(response, "Identity verification is not complete yet")
+        self.assertNotContains(response, "REQUIRE_DIDIT_KYC_BEFORE_APPROVAL")
 
     @override_settings(REQUIRE_DIDIT_KYC_BEFORE_APPROVAL=True)
     @patch("applications.kyc_gates.is_hq", return_value=True)

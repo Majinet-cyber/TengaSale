@@ -52,11 +52,27 @@
           - {{ fraud_check.get_recommended_action_display }}
         </div>
       {% endif %}
-      <form method="post">
+      {% if kyc_gate.warning %}
+        <div class="alert {% if kyc_gate.blocked %}alert-danger{% else %}alert-warning{% endif %} mt-3" role="alert" data-testid="kyc-gate">
+          <strong>Identity verification</strong><br>{{ kyc_gate.warning }}
+        </div>
+      {% endif %}
+      {% if kyc_gate.blocked and not kyc_gate.can_override %}
+        <p class="small mt-2">Ask HQ to review this application if verification cannot be completed.</p>
+        {% url 'sales_final_review' app.id as back_url %}
+        {% include "sales/_bottom_action_bar.html" with back_url=back_url back_label="Back" %}
+      {% else %}
+      <form method="post" data-single-submit>
         {% csrf_token %}
+        {% if kyc_gate.blocked and kyc_gate.can_override %}
+          <label for="kyc_override_reason" class="form-label mt-3"><strong>HQ override reason</strong> (required)</label>
+          <textarea name="kyc_override_reason" id="kyc_override_reason" rows="3" class="form-control" required
+                    placeholder="Why is this application being approved without identity verification?"></textarea>
+        {% endif %}
         {% url 'sales_final_review' app.id as back_url %}
         {% include "sales/_bottom_action_bar.html" with back_url=back_url back_label="Cancel" primary_label="Approve" primary_variant="green" %}
       </form>
+      {% endif %}
     {% endif %}
   </div>
 
