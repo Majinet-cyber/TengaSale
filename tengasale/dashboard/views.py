@@ -3098,7 +3098,7 @@ def hq_repossession_resale(request):
                 # Reassignment Base Value = Original Total Loan Cost - Total Paid by Old Customer
                 # New Deposit = 13% × Reassignment Base Value
                 # No refund to old customer
-                total_paid = contract.amount_paid or Decimal("0")
+                total_paid = contract.total_received
                 total_loan = contract.total_amount or Decimal("0")
                 reassignment_base = max(total_loan - total_paid, Decimal("0"))
                 new_deposit = (reassignment_base * NEW_DEPOSIT_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -3247,7 +3247,7 @@ def hq_repossession_resale(request):
     ready_for_resale_qs = list(contracts.filter(status=PaymentContract.STATUS_READY_FOR_RESALE)[:25])
     for c in ready_for_resale_qs:
         total_loan = c.total_amount or Decimal("0")
-        total_paid = c.amount_paid or Decimal("0")
+        total_paid = c.total_received
         base = max(total_loan - total_paid, Decimal("0"))
         c.reassignment_base_value = base
         c.new_deposit_13pct = (base * NEW_DEPOSIT_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

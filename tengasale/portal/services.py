@@ -135,9 +135,21 @@ def calculate_thirty_day_price(total_amount: Decimal, term_months: int) -> Decim
     return monthly.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
 
+def contract_total_received(contract) -> Decimal:
+    """Confirmed money received toward the contract total: repayments + deposit.
+
+    The deposit is part of total_amount (core.commercial: deposit = % of the
+    contract total; Upya's totalCost likewise includes the upfront payment),
+    but it is credited to deposit_paid, not amount_paid. Counting only
+    amount_paid made every customer owe their deposit twice.
+    """
+    deposit = min(Decimal(str(contract.deposit_paid or 0)), Decimal(str(contract.deposit_required or 0)) or Decimal(str(contract.deposit_paid or 0)))
+    return Decimal(str(contract.amount_paid or 0)) + max(deposit, Decimal("0"))
+
+
 def calculate_remaining_amount(contract) -> Decimal:
-    """Remaining = total_amount - amount_paid (floor at 0)."""
-    remaining = contract.total_amount - contract.amount_paid
+    """Remaining = total_amount - (repayments + confirmed deposit), floor at 0."""
+    remaining = Decimal(str(contract.total_amount or 0)) - contract_total_received(contract)
     return max(remaining, Decimal("0"))
 
 
@@ -466,7 +478,7 @@ def calculate_early_settlement_options(contract) -> list[dict]:
         if discount_percent > 0:
             discounted_remaining = remaining * (1 - discount_percent / 100)
             discounted_remaining = discounted_remaining.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-            total_cost = contract.amount_paid + discounted_remaining
+            total_cost = contract_total_received(contract) + discounted_remaining
         else:
             discounted_remaining = remaining
             total_cost = full_term_total
@@ -982,9 +994,10 @@ def apply_payment_to_contract(
     # Update contract financials
     contract.amount_paid += applied
 
-    # Safety: never exceed total_amount
-    if contract.amount_paid > contract.total_amount:
-        contract.amount_paid = contract.total_amount
+    # Safety: repayments + deposit never exceed total_amount
+    repayment_ceiling = max(contract.total_amount - (contract_total_received(contract) - contract.amount_paid), Decimal("0"))
+    if contract.amount_paid > repayment_ceiling:
+        contract.amount_paid = repayment_ceiling
 
     # Extend exact access timestamp. If the customer still has active access,
     # extend from the current expiry; if expired, extend from this payment time.
@@ -1003,7 +1016,7 @@ def apply_payment_to_contract(
         contract.lock_date = new_access_expiry.date()
 
     # Update status
-    if contract.amount_paid >= contract.total_amount:
+    if calculate_remaining_amount(contract) <= Decimal("0"):
         contract.status = "completed"
     elif new_access_expiry and new_access_expiry <= timezone.now():
         contract.status = "overdue"
@@ -1012,12 +1025,14 @@ def apply_payment_to_contract(
     elif contract.deposit_complete:
         contract.status = "active"
 
-    # Recalculate pricing on remaining balance for next period
+    # The contracted instalment is fixed for the life of the contract.
+    # It was previously recalculated here as remaining / full term after every
+    # repayment, which shrank the instalment each time: a customer paying exactly
+    # the amount shown never finished (a 12-month MWK 360,000 contract had only
+    # MWK 227,745 collected after 12 months) while every smaller payment still
+    # bought full access days. See docs/FINANCIAL_INTEGRITY.md.
     remaining_after = calculate_remaining_amount(contract)
-    if remaining_after > Decimal("0") and contract.status != "completed":
-        contract.daily_price = calculate_daily_price(remaining_after, max(contract.term_months, 1))
-        contract.thirty_day_price = calculate_thirty_day_price(remaining_after, max(contract.term_months, 1))
-    elif contract.status == "completed":
+    if contract.status == "completed":
         contract.daily_price = Decimal("0")
         contract.thirty_day_price = Decimal("0")
 

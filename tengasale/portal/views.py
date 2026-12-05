@@ -256,7 +256,7 @@ def portal_contract(request, contract_number):
         return format_mwk(value) or "—"
 
     fin_items = [
-        {"label": "Paid", "value": _mwk(contract.amount_paid) if pricing_complete else "—", "tone": "success"},
+        {"label": "Paid", "value": _mwk(contract.total_received) if pricing_complete else "—", "tone": "success"},
         {
             "label": "Remaining",
             "value": _mwk(remaining) if pricing_complete else "—",
@@ -481,7 +481,7 @@ def portal_device_status(request, contract_number):
 
     fin_items = [
         {"label": "Outstanding", "value": _mwk(remaining), "tone": "danger" if status in {"overdue", "warning"} else "brand", "emphasis": True},
-        {"label": "Paid", "value": _mwk(contract.amount_paid), "tone": "success"},
+        {"label": "Paid", "value": _mwk(contract.total_received), "tone": "success"},
         {"label": "Daily rate", "value": _mwk(contract.daily_price) if contract.daily_price else "—"},
     ]
 
