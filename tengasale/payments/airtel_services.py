@@ -1121,7 +1121,21 @@ class AirtelCallbackService:
         airtel_tx.partial_credit_balance = result.get("partial_credit", Decimal("0"))
         airtel_tx.processing_note = f"Applied to contract {contract.contract_number}; days_extended={result.get('days_extended', 0)}"
         airtel_tx.save(update_fields=["payment_transaction", "processed_success_at", "completed_at", "repayment_posted", "full_repayment_days_covered", "partial_credit_balance", "processing_note", "updated_at"])
+        # Receipt to the customer only once the credit is committed: a rolled
+        # back posting must never produce a "payment received" message.
+        transaction.on_commit(lambda: _notify_customer_of_confirmed_payment(portal_tx.pk))
         return airtel_tx
+
+
+def _notify_customer_of_confirmed_payment(payment_transaction_id):
+    try:
+        from portal.views import _send_payment_notifications
+
+        tx = PaymentTransaction.objects.select_related("payment_contract").get(pk=payment_transaction_id)
+        if tx.status == PaymentTransaction.STATUS_PAID:
+            _send_payment_notifications(tx, tx.payment_contract)
+    except Exception:
+        logger.exception("Airtel payment receipt notification failed for payment %s", payment_transaction_id)
 
 
 class AirtelDisbursementService:

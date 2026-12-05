@@ -253,6 +253,19 @@ def _migrations_applied() -> bool:
         return False
 
 
+def _callback_url_valid(url: str) -> bool:
+    """HTTPS, the exact callback path, and the expected host when one is pinned."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme != "https" or not parsed.netloc or parsed.path != "/api/payments/airtel/callback/":
+        return False
+    if parsed.query or parsed.fragment:
+        return False
+    expected_host = str(getattr(settings, "AIRTEL_CALLBACK_EXPECTED_HOST", "") or "").strip().lower()
+    return not expected_host or parsed.hostname == expected_host
+
+
 def airtel_readiness_status() -> tuple[dict, int]:
     missing = []
     try:
@@ -290,8 +303,7 @@ def airtel_readiness_status() -> tuple[dict, int]:
         "merchant_code_configured": bool(config.merchant_code),
         "allowed_test_numbers_configured": bool(config.allowed_test_msisdns),
         "callback_configured": bool(getattr(settings, "AIRTEL_CALLBACK_URL", "")),
-        "callback_url_exact": getattr(settings, "AIRTEL_CALLBACK_URL", "").strip()
-        == "https://tengasale.onrender.com/api/payments/airtel/callback/",
+        "callback_url_exact": _callback_url_valid(getattr(settings, "AIRTEL_CALLBACK_URL", "")),
         "country_is_mw": config.country == "MW",
         "currency_is_mwk": config.currency == "MWK",
         "test_max_configured": bool(

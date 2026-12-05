@@ -96,7 +96,8 @@ class SMSDispatchTests(TestCase):
         self.assertIn("MWK8,000", log.message)
 
     @override_settings(SMS_ENABLED=False)
-    def test_payment_flow_creates_confirmation_sms_log(self):
+    def test_starting_a_payment_does_not_send_a_payment_received_sms(self):
+        """The payment form only asks Airtel to collect; no receipt before money arrives."""
         contract = PaymentContract.objects.create(
             customer_name="Portal Payment",
             customer_phone="0999123456",
@@ -107,19 +108,53 @@ class SMSDispatchTests(TestCase):
         client = Client(HTTP_HOST="127.0.0.1")
         response = client.post(
             reverse("portal_payment", args=[contract.contract_number]),
-            {
-                "provider": "mock",
-                "phone": "0999123456",
-                "amount": "1000",
-                "payment_type": "repayment",
-            },
+            {"provider": "mock", "phone": "0999123456", "amount": "1000", "payment_type": "repayment"},
         )
-
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(SMSLog.objects.filter(
-            purpose=SMSLog.PURPOSE_PAYMENT_CONFIRMATION,
-            payment_contract=contract,
+        self.assertFalse(SMSLog.objects.filter(
+            purpose=SMSLog.PURPOSE_PAYMENT_CONFIRMATION, payment_contract=contract,
         ).exists())
+
+    @override_settings(
+        SMS_ENABLED=False,
+        AIRTEL_ENVIRONMENT="staging",
+        AIRTEL_CALLBACK_AUTH_ENABLED=True,
+        AIRTEL_CALLBACK_HASH_KEY="testhash",
+        AIRTEL_CALLBACK_SECRET="",
+    )
+    def test_confirmed_airtel_payment_creates_one_confirmation_sms_log(self):
+        """Previously Airtel-confirmed payments (the live provider) sent no receipt at all."""
+        import hashlib
+        import hmac
+        import json
+
+        from payments.models import AirtelTransaction
+        from portal.models import generate_contract_number, generate_payg_number
+
+        contract = PaymentContract.objects.create(
+            contract_number=generate_contract_number(), payg_number=generate_payg_number(),
+            customer_name="Airtel Receipt", customer_phone="0999123456",
+            total_amount=Decimal("150000"), deposit_required=Decimal("15000"),
+            daily_price=Decimal("1000"), thirty_day_price=Decimal("30000"),
+        )
+        tx = AirtelTransaction.objects.create(
+            internal_reference="TENGA-AIRTEL-20261205-SMS00001", customer_msisdn="+265999123456",
+            amount=Decimal("15000"), purpose=AirtelTransaction.PURPOSE_DEPOSIT,
+            direction=AirtelTransaction.DIRECTION_COLLECTION, status=AirtelTransaction.STATUS_PENDING,
+            contract=contract,
+        )
+        body = {"transaction": {"reference_id": tx.internal_reference, "id": "ATX-SMS", "status_code": "TS",
+                                "airtel_money_id": "MP261205.0001.SMS01"}}
+        canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        body["hash"] = hmac.new(b"testhash", canonical, hashlib.sha256).hexdigest()
+        for _ in range(2):  # a duplicate callback must not send a second receipt
+            with self.captureOnCommitCallbacks(execute=True):
+                response = Client().post("/api/payments/airtel/callback/", data=json.dumps(body),
+                                         content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(SMSLog.objects.filter(
+            purpose=SMSLog.PURPOSE_PAYMENT_CONFIRMATION, payment_contract=contract,
+        ).count(), 1)
 
     @override_settings(SMS_ENABLED=False)
     def test_otp_generated_and_sent_and_verification_works(self):
