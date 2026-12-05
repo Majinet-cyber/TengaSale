@@ -1,4 +1,5 @@
 import csv
+import logging
 from datetime import timedelta
 from decimal import Decimal
 
@@ -80,6 +81,8 @@ from .portfolio_services import (
     portfolio_chart_data,
     portfolio_rows,
 )
+
+logger = logging.getLogger(__name__)
 
 MAX_ACTIVE_UNDERWRITER_REVIEWS = 5
 
@@ -2928,23 +2931,42 @@ def hq_devices(request):
                 msg = f"Unlock request for {contract.contract_number} was not sent. Configure a lock provider command before changing device state."
                 msg_type = "error"
             elif action == "release_device":
-                contract.device_enrollment_status = PaymentContract.ENROLLMENT_NONE
-                contract.device_lock_status = PaymentContract.LOCK_STATUS_UNLOCKED
-                contract.save(update_fields=["device_enrollment_status", "device_lock_status", "updated_at"])
-                AuditLog.objects.create(
-                    user=request.user,
-                    action="hq_device_release",
-                    object_type="PaymentContract",
-                    object_id=str(contract.pk),
-                    detail={"contract": contract.contract_number},
-                )
-                msg = f"Device released for {contract.contract_number}."
-                msg_type = "success"
+                from portal.services import calculate_remaining_amount
+
+                remaining = calculate_remaining_amount(contract)
+                if contract.status != PaymentContract.STATUS_COMPLETED or remaining > 0:
+                    AuditLog.objects.create(
+                        user=request.user,
+                        action="hq_device_release_refused",
+                        object_type="PaymentContract",
+                        object_id=str(contract.pk),
+                        detail={"contract": contract.contract_number, "status": contract.status, "remaining": str(remaining)},
+                    )
+                    msg = (f"{contract.contract_number} is not paid off (MWK {remaining:,.0f} left). "
+                           "A device can only be released after the contract is completed.")
+                    msg_type = "error"
+                else:
+                    # Tenga stops managing the device. The lock itself lives with
+                    # the lock provider; we never claim an unlock it hasn't confirmed.
+                    previous = {"enrollment": contract.device_enrollment_status, "lock": contract.device_lock_status}
+                    contract.device_enrollment_status = PaymentContract.ENROLLMENT_NONE
+                    contract.save(update_fields=["device_enrollment_status", "updated_at"])
+                    AuditLog.objects.create(
+                        user=request.user,
+                        action="hq_device_release",
+                        object_type="PaymentContract",
+                        object_id=str(contract.pk),
+                        detail={"contract": contract.contract_number, "before": previous, "provider_command_sent": False},
+                    )
+                    msg = (f"{contract.contract_number} is paid off and no longer managed by Tenga. "
+                           "Release the lock in the device provider; its status here updates once the provider confirms.")
+                    msg_type = "success"
         except PaymentContract.DoesNotExist:
             msg = "Contract not found."
             msg_type = "error"
-        except Exception as exc:
-            msg = f"Error: {exc}"
+        except Exception:
+            logger.exception("HQ device action failed")
+            msg = "That action couldn't be completed. Check the device list and try again."
             msg_type = "error"
 
     # Filters
@@ -3082,14 +3104,21 @@ def hq_repossession_resale(request):
                 contract.status = PaymentContract.STATUS_READY_FOR_RESALE
                 msg = f"Device marked ready for resale for {contract.contract_number}."
             elif action == "record_resale":
-                proceeds = Decimal(request.POST.get("resale_amount") or "0")
-                contract.amount_paid = min(
-                    contract.total_amount,
-                    (contract.amount_paid or Decimal("0")) + max(proceeds, Decimal("0")),
-                )
+                # Resale money is recovery income, not a customer payment: it is
+                # recorded in the audit trail and never added to amount_paid,
+                # so the customer's payment history stays exactly what they paid.
+                from decimal import InvalidOperation
+
+                try:
+                    proceeds = Decimal(str(request.POST.get("resale_amount") or "").replace(",", "").strip())
+                except (InvalidOperation, ValueError):
+                    proceeds = None
+                if proceeds is None or proceeds < 0:
+                    raise ValueError("Enter the resale amount in MWK (0 or more).")
                 contract.status = PaymentContract.STATUS_RESOLD
                 audit_detail["resale_amount"] = str(proceeds)
-                msg = f"Resale recorded for {contract.contract_number}."
+                audit_detail["customer_amount_paid_unchanged"] = str(contract.amount_paid)
+                msg = f"Resale of MWK {proceeds:,.0f} recorded for {contract.contract_number}. The customer's payments are unchanged."
             elif action == "write_off":
                 contract.status = PaymentContract.STATUS_WRITTEN_OFF
                 msg = f"Contract written off for {contract.contract_number}."
@@ -3223,7 +3252,7 @@ def hq_repossession_resale(request):
                 raise ValueError("Unknown recovery action.")
 
             if action not in ("initiate_reassignment",):
-                contract.save(update_fields=["status", "amount_paid", "updated_at"])
+                contract.save(update_fields=["status", "updated_at"])
             audit_detail["new_status"] = contract.status
             AuditLog.objects.create(
                 user=request.user,
