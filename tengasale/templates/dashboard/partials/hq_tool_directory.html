@@ -15,6 +15,8 @@
 <a href="{% url 'hq_auto_approval' %}" {% if current_url == 'hq_auto_approval' %}aria-current="page"{% endif %}>Auto approval</a>
 </section>
 <section class="hq-tool-group"><h3>Portfolio &amp; finance</h3>
+<a href="{% url 'upya_portfolio' %}" {% if current_url == 'upya_portfolio' %}aria-current="page"{% endif %}>Portfolio (from Upya)</a>
+<a href="{% url 'upya_health' %}" {% if current_url == 'upya_health' %}aria-current="page"{% endif %}>Upya connection</a>
 <a href="{% url 'hq_portfolio' %}" {% if current_url == 'hq_portfolio' %}aria-current="page"{% endif %}>Portfolio Management</a>
 <a href="{% url 'hq_payment_collections' %}" {% if current_url == 'hq_payment_collections' %}aria-current="page"{% endif %}>Payments / Collections</a>
 <a href="{% url 'hq_payment_collections' %}?status=active" {% if current_url == 'hq_payment_collections' %}aria-current="page"{% endif %}>Active Contracts</a>

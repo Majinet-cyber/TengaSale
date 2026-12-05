@@ -331,3 +331,13 @@ def test_manual_refresh_requires_post_and_hq():
         run.return_value = UpyaSyncRun.objects.create(mode="incremental", status="success")
         r = hq.post("/hq/integrations/upya/refresh/")
     assert r.status_code == 302 and run.called
+
+
+def test_empty_portfolio_page_shows_no_invented_numbers():
+    """Before any sync, the page must say there is no data, not show MWK 0."""
+    c = Client()
+    c.force_login(_user("hq"))
+    body = c.get("/hq/portfolio/upya/").content.decode()
+    assert 'data-testid="portfolio-empty"' in body
+    assert 'data-testid="collected-today"' not in body
+    assert "MWK 0" not in body

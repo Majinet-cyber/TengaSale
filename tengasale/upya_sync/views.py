@@ -130,6 +130,7 @@ def integration_health(request):
     deliveries = UpyaWebhookDelivery.objects.all()[:10]
     context = {
         "title": "Upya connection",
+        "page_heading": "Upya connection",
         "configured": manage_configured(),
         "webhook_secured": bool(getattr(settings, "UPYA_WEBHOOK_API_KEY", "") or getattr(settings, "UPYA_WEBHOOK_BASIC_USER", "")),
         "fresh": fresh,
@@ -175,4 +176,7 @@ def manual_refresh(request):
 @hq_required
 def portfolio(request):
     data = build_portfolio()
-    return render(request, "upya_sync/portfolio.html", {"title": "Portfolio", "p": data, "fresh": freshness()})
+    return render(request, "upya_sync/portfolio.html", {
+        "title": "Portfolio", "page_heading": "Portfolio", "p": data, "fresh": freshness(),
+        "configured": manage_configured(),
+    })

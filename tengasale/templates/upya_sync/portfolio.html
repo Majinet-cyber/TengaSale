@@ -18,7 +18,19 @@
     </div>
   </div>
 
-  {% if fresh.is_stale and fresh.has_data %}
+  {% if not fresh.has_data %}
+  <section class="tl-card tl-empty-state" data-testid="portfolio-empty">
+    <h2>No portfolio data yet</h2>
+    <p class="tl-note">
+      {% if configured %}Tenga is connected to Upya but hasn't copied any contracts yet. Refresh to load them.
+      {% else %}Connect Upya to see collections, balances and contracts here. Until then Tenga shows nothing rather than guessing.{% endif %}
+    </p>
+    <div class="tl-actions" style="margin-top:14px">
+      <a class="tl-btn tl-btn--primary" href="{% url 'upya_health' %}">{% if configured %}Refresh from Upya{% else %}Set up the Upya connection{% endif %}</a>
+    </div>
+  </section>
+  {% else %}
+  {% if fresh.is_stale %}
     <div class="tl-banner tl-banner--warn" style="margin-bottom:12px">These figures may be out of date. <a href="{% url 'upya_health' %}">Refresh from Upya</a>.</div>
   {% endif %}
   {% for note in p.limitations %}<div class="tl-banner tl-banner--warn" style="margin-bottom:12px" data-testid="limitation">{{ note }}</div>{% endfor %}
@@ -106,6 +118,7 @@
       </section>
     </div>
   </div>
+  {% endif %}
 </main>
 {% endwith %}
 {% endblock %}
