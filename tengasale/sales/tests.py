@@ -366,7 +366,8 @@ class ClaimToReviewFlowTest(TestCase):
         self.assertNotContains(res, "Queue Rules")
         self.assertNotContains(res, "Spin &amp; Win")
         self.assertNotContains(res, 'aria-label="Tools"')
-        self.assertContains(res, "Earnings & Wallet")
+        self.assertContains(res, 'aria-label="Earnings"')
+        self.assertRegex(res.content.decode(), r"Earnings (&amp;|&) wallet")
         applications = res.content.decode().split('aria-label="Applications"', 1)[1].split("</nav>", 1)[0]
         self.assertNotIn("My Active", applications)
 

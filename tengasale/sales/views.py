@@ -143,6 +143,15 @@ UNDERWRITER_READ_ONLY_STATUSES = {
 
 def _render_read_only_application(request, app, *, back_tab="completed"):
     _ensure_application_pricing(app)
+    if request.method == "GET":
+        from approvals.views import ALREADY_APPROVED_MSG
+
+        if app.status == "rejected":
+            messages.info(request, "This application was rejected and is no longer open for review.")
+        elif app.status == "cancelled":
+            messages.info(request, "This application was cancelled and is no longer open for review.")
+        else:
+            messages.info(request, ALREADY_APPROVED_MSG)
     return render(request, "applications/read_only_detail.html", {
         "page_heading": "Completed Application",
         "app": app,
@@ -312,10 +321,7 @@ def sales_home(request):
     )
 
     cooldown_remaining, can_claim, cooldown_expires_at = _cooldown_state(request.user)
-    application_tabs = [
-        {"key": key, "label": label, "href": f"?tab={key}"}
-        for key, label in (("active", "Active"), ("completed", "Completed"), ("rejected", "Rejected"), ("queue", "Queue"))
-    ]
+    application_tabs = _application_tabs()
     at_max_capacity = active_count >= rule.max_active_applications
     in_cooldown = cooldown_remaining > 0 and not at_max_capacity
 
@@ -424,6 +430,13 @@ def sales_claim_next(request):
 # Applications list
 # ---------------------------------------------------------------------------
 
+def _application_tabs():
+    return [
+        {"key": key, "label": label, "href": f"?tab={key}"}
+        for key, label in (("active", "Active"), ("completed", "Completed"), ("rejected", "Rejected"), ("queue", "Queue"))
+    ]
+
+
 @underwriter_required
 @safe_page("Underwriter applications")
 def sales_applications(request):
@@ -462,7 +475,7 @@ def sales_applications(request):
         "page_heading": "Applications",
         "apps": apps.select_related("deal", "deal__brand", "created_by", "contract")[:50],
         "tab": tab,
-        "application_tabs": application_tabs,
+        "application_tabs": _application_tabs(),
         "pending_count": pending_count,
         "active_count": active_count,
         "max_active": rule.max_active_applications,
@@ -533,14 +546,6 @@ def sales_review_summary(request, app_id):
                request)
 
     if request.method == "POST":
-        from earnings.security import audit, profile_for, verify_pin
-        security_profile = profile_for(request.user)
-        if security_profile.earnings_lock_enabled:
-            pin_ok, _ = verify_pin(security_profile, request.POST.get("earnings_pin", "").strip())
-            if not pin_ok:
-                messages.error(request, "Fresh Earnings PIN verification is required to request a payout.")
-                return redirect("sales_emergency_payout_request")
-            audit(request, "PAYOUT_REAUTHENTICATED")
         review.summary_clear = bool_from_post(request, "summary_clear")
         review.save(update_fields=["summary_clear", "updated_at"])
         return redirect("sales_identity_check", app_id=app.id)

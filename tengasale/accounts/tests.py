@@ -460,6 +460,7 @@ class UserProfileAdminTests(TestCase):
                 "can_approve_payouts": "",
                 "can_override_scores": "",
                 "avatar_initials": "",
+                "earnings_relock_minutes": "0",
             },
         )
 

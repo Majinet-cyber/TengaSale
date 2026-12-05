@@ -63,9 +63,9 @@ class EarningsPageTests(TestCase):
         self.assertContains(response, "MWK 10,000")
         self.assertContains(response, "Rewards")
         self.assertNotContains(response, "SPIN &amp; WIN")
-        self.assertNotContains(response, 'data-testid="topbar-whatsapp"')
-        self.assertContains(response, 'class="icon-button whatsapp-button"')
-        self.assertContains(response, 'aria-label="WhatsApp support"')
+        # One WhatsApp support entry, from the shared Tenga top bar.
+        self.assertContains(response, 'aria-label="WhatsApp support"', count=1)
+        self.assertContains(response, 'data-testid="topbar-whatsapp"', count=1)
         self.assertContains(response, "notification-button")
         self.assertContains(response, "logout-button")
 

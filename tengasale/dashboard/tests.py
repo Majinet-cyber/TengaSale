@@ -952,9 +952,14 @@ class HQPhase10ETests(TestCase):
             with self.subTest(url_name=url_name):
                 response = self.client.get(reverse(url_name))
                 self.assertEqual(response.status_code, 200)
+                # The persistent sidebar became a top navigation + "All tools"
+                # directory in the HQ redesign (d9ee50d). Same guarantee: every
+                # HQ subpage keeps the shell, primary nav and the tool directory.
                 self.assertContains(response, 'data-testid="hq-persistent-shell"')
-                self.assertContains(response, 'id="hq-shell-sidebar"')
+                self.assertContains(response, 'aria-label="HQ primary navigation"')
+                self.assertContains(response, 'id="hq-all-tools"')
                 self.assertContains(response, 'class="hq-content"')
+                self.assertContains(response, reverse("hq_deals"))
                 self.assertContains(response, "Deals Catalog")
 
     def test_hq_applications_exports_filtered_csv_and_pdf(self):
@@ -1873,7 +1878,8 @@ class LayoutRegressionTests(TestCase):
         self.client.login(username="reg_merchant", password="pass123")
         response = self.client.get(reverse("merchant_dashboard"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Earnings Summary")
+        self.assertContains(response, 'data-testid="merchant-row-earnings"')
+        self.assertRegex(response.content.decode(), r"Earnings (&amp;|&) wallet")
         self.assertContains(response, reverse("earnings_home"))
         self.assertNotContains(response, "Tools")
 

@@ -2348,8 +2348,15 @@ class ApplicationStabilityE2ETests(ApplicationTestCase):
 
     def test_pdf_json_error_not_raw_500_when_generation_fails(self):
         app = self.create_application()
+        deal = self.create_deal()
+        app.deal = deal
         app.status = "approved"
-        app.save(update_fields=["status"])
+        app.selected_cash_price = Decimal("350000.00")
+        app.calculated_total_loan = deal.total_12_month_price
+        app.calculated_deposit_amount = Decimal("113750.00")
+        app.calculated_monthly_payment = Decimal("72916.67")
+        app.calculated_daily_payment = Decimal("2430.56")
+        app.save()
         contract = Contract.from_application(app)[0]
         contract.initial_pdf = None
         contract.save(update_fields=["initial_pdf"])

@@ -111,11 +111,11 @@ class RecommerceWorkflowTests(TestCase):
 class PublicStrategySafetyTests(TestCase):
     def test_public_home_keeps_premium_sections_and_safe_marker(self):
         response = self.client.get("/")
-        self.assertContains(response, "A smartphone is")
-        self.assertContains(response, "not a luxury")
-        self.assertContains(response, "2× monthly income")
-        self.assertContains(response, "Your phone can")
-        self.assertContains(response, "take you further")
+        # Headline copy was rewritten for the PayGo strategy; keep the core
+        # promise visible: smartphone access, deposit, pay over time.
+        self.assertContains(response, "A smartphone connects you")
+        self.assertContains(response, "without paying the full cost upfront")
+        self.assertContains(response, "PayGo")
         self.assertContains(response, "TENGA_PUBLIC_STRATEGY_SAFE_V1")
         self.assertContains(response, 'id="lockUi"')
         self.assertContains(response, "support@tenga.africa")
