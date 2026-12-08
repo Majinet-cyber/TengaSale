@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Sum, Q, F
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -1434,6 +1434,20 @@ def staff_discipline_dispute(request, period_id):
     return redirect("staff_dashboard")
 
 
+def _hq_username_conflict(form, exclude_pk=None):
+    """Recognize a duplicate submitted after the form's uniqueness check."""
+    username = form.cleaned_data.get("username")
+    if not username:
+        return False
+    matches = get_user_model().objects.filter(username=username)
+    if exclude_pk is not None:
+        matches = matches.exclude(pk=exclude_pk)
+    if not matches.exists():
+        return False
+    form.add_error("username", "A user with that username already exists.")
+    return True
+
+
 @hq_required
 def hq_users(request):
     from core.models import AuditLog
@@ -1441,20 +1455,26 @@ def hq_users(request):
     if request.method == "POST":
         form = HQUserForm(request.POST, creating=True)
         if form.is_valid():
-            new_user = form.save()
-            AuditLog.objects.create(
-                user=request.user,
-                action="hq_user_create",
-                object_type="User",
-                object_id=str(new_user.pk),
-                detail={
-                    "username": new_user.username,
-                    "role": form.cleaned_data.get("role", ""),
-                    "created_by": request.user.username,
-                },
-            )
-            messages.success(request, f"User '{new_user.username}' created successfully.")
-            return redirect("hq_users")
+            try:
+                with transaction.atomic():
+                    new_user = form.save()
+                    AuditLog.objects.create(
+                        user=request.user,
+                        action="hq_user_create",
+                        object_type="User",
+                        object_id=str(new_user.pk),
+                        detail={
+                            "username": new_user.username,
+                            "role": form.cleaned_data.get("role", ""),
+                            "created_by": request.user.username,
+                        },
+                    )
+            except IntegrityError:
+                if not _hq_username_conflict(form):
+                    raise
+            else:
+                messages.success(request, f"User '{new_user.username}' created successfully.")
+                return redirect("hq_users")
     else:
         form = HQUserForm(creating=True)
 
@@ -1472,12 +1492,19 @@ def hq_user_edit(request, user_id):
         old_role = getattr(getattr(user_obj.profile, "staff_role", None), "code", "") or primary_role(user_obj) or ""
         form = HQUserForm(request.POST, instance=user_obj)
         if form.is_valid():
-            form.save()
-            new_role = form.cleaned_data.get("role", "")
-            if old_role != new_role:
-                AuditLog.objects.create(user=request.user, action="hq_user_role_change", object_type="User", object_id=str(user_obj.pk), old_value={"role": old_role}, new_value={"role": new_role})
-            messages.success(request, "User updated successfully.")
-            return redirect("hq_users")
+            try:
+                with transaction.atomic():
+                    form.save()
+                    new_role = form.cleaned_data.get("role", "")
+                    if old_role != new_role:
+                        AuditLog.objects.create(user=request.user, action="hq_user_role_change", object_type="User", object_id=str(user_obj.pk), old_value={"role": old_role}, new_value={"role": new_role})
+            except IntegrityError:
+                if not _hq_username_conflict(form, exclude_pk=user_id):
+                    raise
+                user_obj.refresh_from_db()
+            else:
+                messages.success(request, "User updated successfully.")
+                return redirect("hq_users")
     else:
         form = HQUserForm(instance=user_obj)
     return render(request, "dashboard/hq_user_edit.html", {"form": form, "user_obj": user_obj})
