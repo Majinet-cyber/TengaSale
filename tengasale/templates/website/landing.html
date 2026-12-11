@@ -9,7 +9,7 @@
   <meta property="og:description" content="Tenga provides flexible PayGo access to smartphones in Malawi, with solar home systems coming next." />
   <meta property="og:url" content="{{ request.build_absolute_uri }}" />
   <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/Tenga.png' %}?v=20260809c" />
-  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=8.0" />
+  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=8.1" />
 {% endblock %}
 {% block site_body_class %}tenga-landing-v4{% endblock %}
 {% block site_main_class %}tenga-landing-v4__main{% endblock %}
@@ -123,9 +123,9 @@
       <div class="shell">
         <div class="section-head split reveal compact-split">
           <div><p class="kicker">Tenga PayGo · Smartphones</p><h2>Choose your phone.</h2></div>
-          <p class="lead">Explore the deposit and switch between daily, weekly and monthly payments.</p>
+          <p class="lead">See the deposit and payment plan for each phone.</p>
         </div>
-        {% if public_phone_offers_are_demo %}<p class="catalogue-notice" id="catalogueNotice">Illustrative plans — final availability and pricing are confirmed during application.</p>{% endif %}
+        {% if not public_phone_offers %}<p class="catalogue-notice" id="catalogueEmpty" data-testid="catalogue-empty">Phones and prices are being updated. <a href="{% url 'new_application' %}">Start an application</a> or ask us what is available.</p>{% endif %}
         {{ public_phone_offers|json_script:"publicPhoneOffers" }}
         <div class="phone-grid" id="phoneGrid" data-static-prefix="{% get_static_prefix %}" data-application-url="{% url 'new_application' %}"></div>
         <noscript><p>Contact Tenga for available phones and payment plans, or <a href="{% url 'new_application' %}">start your application</a>.</p></noscript>
@@ -290,7 +290,7 @@
           </details>
           <details class="faq-item">
             <summary>How much is the deposit?</summary>
-            <p>Deposits and instalments depend on the phone and final assessment. Website prices are illustrative; Tenga confirms the exact amount before you commit.</p>
+            <p>Deposits and instalments depend on the phone and final assessment. The website shows Tenga's current published prices; we confirm the exact amount before you commit.</p>
           </details>
           <details class="faq-item">
             <summary>Can I pay daily, weekly or monthly?</summary>
@@ -406,5 +406,5 @@
 
 {% block site_scripts %}
   <div class="toast" id="toast" role="status" aria-live="polite"><span>✓</span><div><strong>Received</strong><small>We will be in touch.</small></div></div>
-  <script src="{% static 'js/tenga-landing-v4.js' %}?v=8.0" defer></script>
+  <script src="{% static 'js/tenga-landing-v4.js' %}?v=8.1" defer></script>
 {% endblock %}

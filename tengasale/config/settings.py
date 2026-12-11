@@ -302,6 +302,29 @@ USSD_SERVICE_CODE = os.environ.get("USSD_SERVICE_CODE", "")
 USSD_SESSION_TTL_MINUTES = int(os.environ.get("USSD_SESSION_TTL_MINUTES", "10"))
 USSD_LOOKUP_RATE_LIMIT = int(os.environ.get("USSD_LOOKUP_RATE_LIMIT", "20"))
 USSD_LOOKUP_RATE_WINDOW = int(os.environ.get("USSD_LOOKUP_RATE_WINDOW", "60"))
+USSD_BALANCE_RATE_LIMIT = int(os.environ.get("USSD_BALANCE_RATE_LIMIT", "5"))      # lookups per caller per hour
+USSD_REFERENCE_RATE_LIMIT = int(os.environ.get("USSD_REFERENCE_RATE_LIMIT", "10"))  # lookups per reference per hour
+USSD_FAILED_LOOKUP_LIMIT = int(os.environ.get("USSD_FAILED_LOOKUP_LIMIT", "3"))      # failed lookups per caller per hour
+# USSD payments stay off until the Airtel->Upya reference is confirmed (docs/upya-integration.md).
+USSD_PAYMENTS_ENABLED = os.environ.get("USSD_PAYMENTS_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+# Which Airtel request field Upya reads the account reference from. Empty = unknown = fail closed.
+UPYA_AIRTEL_REFERENCE_FIELD = os.environ.get("UPYA_AIRTEL_REFERENCE_FIELD", "").strip()
+USSD_PAYMENT_MIN_MWK = int(os.environ.get("USSD_PAYMENT_MIN_MWK", "100"))
+USSD_PAYMENT_MAX_MWK = int(os.environ.get("USSD_PAYMENT_MAX_MWK", "1000000"))
+USSD_INTENT_TTL_SECONDS = int(os.environ.get("USSD_INTENT_TTL_SECONDS", "180"))
+USSD_ALLOCATION_TIMEOUT_MINUTES = int(os.environ.get("USSD_ALLOCATION_TIMEOUT_MINUTES", "60"))
+USSD_BALANCE_SMS_ENABLED = os.environ.get("USSD_BALANCE_SMS_ENABLED", "true").lower() in ("true", "1", "yes", "on")
+
+# Africa's Talking (USSD + SMS). Secrets only from the environment.
+AFRICASTALKING_USERNAME = os.environ.get("AFRICASTALKING_USERNAME", "")
+AFRICASTALKING_API_KEY = os.environ.get("AFRICASTALKING_API_KEY", "")
+AFRICASTALKING_ENVIRONMENT = os.environ.get("AFRICASTALKING_ENVIRONMENT", "sandbox").strip().lower()
+AFRICASTALKING_SENDER_ID = os.environ.get("AFRICASTALKING_SENDER_ID", "")
+AFRICASTALKING_TIMEOUT_SECONDS = float(os.environ.get("AFRICASTALKING_TIMEOUT_SECONDS", "10"))
+# Africa's Talking does not sign callbacks. We use a secret token in the
+# callback URL query string (?token=...) and an optional source IP allowlist.
+AFRICASTALKING_CALLBACK_TOKEN = os.environ.get("AFRICASTALKING_CALLBACK_TOKEN", "")
+AFRICASTALKING_CALLBACK_IPS = [ip.strip() for ip in os.environ.get("AFRICASTALKING_CALLBACK_IPS", "").split(",") if ip.strip()]
 PAYMENT_PROVIDER_API_KEY = os.environ.get("PAYMENT_PROVIDER_API_KEY", "")
 PAYMENT_PROVIDER_API_URL = os.environ.get("PAYMENT_PROVIDER_API_URL", "")
 SMS_PROVIDER_API_KEY = os.environ.get("SMS_PROVIDER_API_KEY", "")
@@ -444,6 +467,10 @@ NUOVOPAY_API_URL = os.environ.get("NUOVOPAY_API_URL", "https://api.nuovopay.com"
 
 # Twilio SMS
 SMS_ENABLED = os.getenv("SMS_ENABLED", "False").lower() == "true"
+# "africastalking" (default) or "twilio". Anything else leaves messages pending_config.
+SMS_PROVIDER = os.getenv("SMS_PROVIDER", "africastalking").strip().lower()
+# Upya sends its own payment receipt when it allocates a payment; Tenga does
+# not add a second one for Upya-allocated payments.
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
 TWILIO_PHONE_NUMBER = os.environ.get("TWILIO_PHONE_NUMBER", "")

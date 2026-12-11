@@ -1,410 +1,251 @@
 {% extends "base/base.html" %}
-{% load static %}
+{% load static tenga_catalog %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/tengasale.css' %}">
-
-<div class="application-flow-page application-flow-page--desktop-workspace">
+<div class="application-flow-page application-flow-page--desktop-workspace tg-choose" data-testid="choose-device">
 {% include "applications/partials/stepper.html" with current_step=2 %}
 <p class="tenga-page-header__eyebrow t-type-section-label t-type-section-label--brand">Application {{ app.application_number|default:app.id }}</p>
-<h1 class="greeting">Select a Phone Deal</h1>
-<p class="text-muted small" style="margin-top:-8px;margin-bottom:18px;">Step 2 — Choose device &amp; financing terms</p>
+<h1 class="greeting">Choose a phone</h1>
+<p class="tg-muted" style="margin:-6px 0 14px;">Prices and plans are set by Tenga HQ. The customer sees the same offer.</p>
 
-{% if form_error %}
-    <div class="alert">{{ form_error }}</div>
+{% if form_error %}<div class="alert alert-error" role="alert">{{ form_error }}</div>{% endif %}
+{% if app.quote_is_stale %}
+<div class="tg-callout tg-callout--warn" role="status" data-testid="requote-notice">
+  <strong>HQ changed this phone's price.</strong>
+  <span>This draft was quoted {{ app.calculated_deposit_amount|mwk }} deposit and {{ app.calculated_daily_payment|mwk }} a day. Choose the phone again to give the customer the current offer before they agree to it.</span>
+</div>
 {% endif %}
 
 {% if deals %}
     {{ deal_options|json_script:"deal-options-data" }}
 
-    <form method="post" id="deal-form" class="deal-flow">
+    <form method="post" id="deal-form" class="deal-flow tg-form" data-single-submit data-quote-endpoint="{% url 'choose_device_quote' app.id %}">
         {% csrf_token %}
         <input type="hidden" name="deal_id" id="selected-deal-id">
         <input type="hidden" name="selected_cash_price" id="selected-cash-price">
         <input type="hidden" name="term_months" id="selected-term-months" value="12">
 
-        <section class="selection-section{% if 'selected_deal' in app.correction_fields %} has-correction{% endif %}">
-            <h2>Choose brand</h2>
-            <div class="brand-card-grid" role="list">
+        <section class="selection-section{% if 'selected_deal' in app.correction_fields %} has-correction{% endif %}" aria-labelledby="brand-heading">
+            <h2 id="brand-heading">Choose brand</h2>
+            <div class="tg-chips tg-chips--wrap" role="group" aria-label="Brand">
                 {% for card in brand_cards %}
-                    <button class="brand-card brand-card--{{ card.name|lower|cut:" "|cut:"/" }}" type="button" data-brand="{{ card.name }}" data-brand-component="official-deal-brand" role="listitem">
-                        <span class="brand-card-logo">
-                            {% if card.logo_url %}
-                                <img src="{{ card.logo_url }}" alt="{{ card.label }}" class="brand-card-logo-img" width="56" height="32" data-brand-logo>
-                                <span class="brand-card-logo-badge" data-brand-fallback hidden>{{ card.label }}</span>
-                            {% else %}
-                                <span class="brand-card-logo-badge">{{ card.label }}</span>
-                            {% endif %}
-                        </span>
-                        <span class="brand-card-name">{{ card.label }}</span>
-                        <small class="brand-card-meta">{{ card.deal_count }} model{{ card.deal_count|pluralize }}</small>
-                        <small class="brand-card-hint">View phones</small>
+                    <button class="tg-chip tg-chip--brand brand-card" type="button" data-brand="{{ card.name }}" aria-pressed="false" {% if not card.deal_count %}disabled{% endif %}>
+                        {% brand_mark card.name 18 %}<span class="tg-chip__count">{{ card.deal_count }}</span>
                     </button>
                 {% endfor %}
             </div>
         </section>
 
-        <section class="selection-section" data-model-section hidden>
-            <h2>Choose model</h2>
-            <select id="model-select" aria-label="Choose model">
-                <option value="">Select model</option>
-            </select>
+        <section class="selection-section" data-model-section hidden aria-labelledby="model-heading">
+            <h2 id="model-heading">Choose model</h2>
+            <label class="visually-hidden" for="model-filter">Find a model</label>
+            <input class="tg-search__input" id="model-filter" type="search" placeholder="Type to find a model" autocomplete="off" data-model-filter>
+            <div class="tg-offer-grid tg-offer-grid--models" id="model-options" role="list"></div>
         </section>
 
-        <section class="selection-section" data-spec-section hidden>
-            <h2>Choose specs</h2>
-            <div class="spec-card-grid" id="spec-options"></div>
+        <section class="selection-section" data-spec-section hidden aria-labelledby="spec-heading">
+            <h2 id="spec-heading">Choose specs <small>RAM and storage</small></h2>
+            <div class="tg-chips tg-chips--wrap" id="spec-options" role="group" aria-labelledby="spec-heading"></div>
         </section>
 
-        <section class="selection-section{% if 'selected_cash_price' in app.correction_fields or 'calculated_deposit_amount' in app.correction_fields %} has-correction{% endif %}" data-offer-section hidden>
-            <h2>Payment breakdown</h2>
-
-            <article class="deal-card selected-offer-card">
-                <div class="deal-header">
+        <section class="selection-section{% if 'selected_cash_price' in app.correction_fields or 'calculated_deposit_amount' in app.correction_fields %} has-correction{% endif %}" data-offer-section hidden aria-labelledby="offer-heading">
+            <h2 id="offer-heading">Customer offer</h2>
+            <article class="tg-panel selected-offer-card">
+                <div class="tg-offer-head">
+                    <span class="tg-device-photo tg-device-photo--card" data-offer-photo-frame><img data-offer-photo alt="" hidden><span class="tg-device-photo__missing" data-offer-photo-missing hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 15 5-5 4 4 3-3 6 6"/></svg><span>Photo pending</span></span></span>
                     <div>
-                        <div class="offer-brand-row"><p class="offer-kicker" data-offer-brand></p><img class="brand-logo brand-logo--device" data-offer-brand-logo alt="" hidden></div>
-                        <h2 data-offer-model></h2>
-                        <p class="text-muted" data-offer-specs></p>
-                    </div>
-                    <span class="status-pill"><span data-term-display>12</span> months</span>
-                </div>
-                <div class="deal-badge-row">
-                    <span class="deal-mini-badge" data-offer-condition>New</span>
-                    <span class="deal-mini-badge" data-offer-stock>Available</span>
-                    <span class="deal-mini-badge deal-mini-badge--lock" data-offer-lock>Lock-ready</span>
-                </div>
-
-                <div class="term-chip-row" style="margin-bottom:14px;">
-                    <span style="display:block;font-size:13px;color:#64748b;margin-bottom:8px;">Contract term</span>
-                    <div class="term-chips" role="group" aria-label="Contract term">
-                        <button type="button" class="term-chip" data-term-months="3">3 months</button>
-                        <button type="button" class="term-chip" data-term-months="6">6 months</button>
-                        <button type="button" class="term-chip term-chip--active" data-term-months="12">12 months</button>
+                        <img class="tg-brand-mark" data-offer-brand-logo alt="" height="16" hidden>
+                        <h3 data-offer-model></h3>
+                        <p class="tg-muted" data-offer-specs></p>
+                        <p class="tg-muted"><span data-offer-condition></span> · <span data-offer-stock></span></p>
                     </div>
                 </div>
 
-                <div class="price-row">
-                    <span>Selected cash price</span>
-                    <strong>MWK <span data-cash-output></span></strong>
-                </div>
-
-                <input
-                    type="range"
-                    id="cash-price-slider"
-                    step="1000"
-                    min="0"
-                    max="0"
-                    value="0"
-                    aria-label="Cash price"
-                >
-
-                <div class="range-meta">
-                    <span>Min MWK <span data-min-cash></span></span>
-                    <span>Max MWK <span data-max-cash></span></span>
-                </div>
-
-                <div class="pricing-grid offer-grid">
-                    <div>
-                        <span>Total contract value</span>
-                        <strong>MWK <span data-total-loan></span></strong>
-                    </div>
-                    <div>
-                        <span>Deposit</span>
-                        <strong class="deposit-inline"><span data-deposit-percent></span>% · MWK <span data-deposit></span></strong>
-                    </div>
-                    <div>
-                        <span><span data-term-copy>12</span> months price per 30 days</span>
-                        <strong>MWK <span data-monthly></span></strong>
-                    </div>
-                    <div>
-                        <span><span data-term-copy-daily>12</span> months price per day</span>
-                        <strong>MWK <span data-daily></span></strong>
-                    </div>
-                    <div>
-                        <span>Per week</span>
-                        <strong>MWK <span data-weekly></span></strong>
-                    </div>
-                    <div>
-                        <span>Per 2 weeks</span>
-                        <strong>MWK <span data-two-week></span></strong>
-                    </div>
-                    <div>
-                        <span>Per 2 months</span>
-                        <strong>MWK <span data-two-month></span></strong>
+                <div class="tg-field">
+                    <span class="tg-field__label" id="term-label">Duration</span>
+                    <div class="tg-chips" role="group" aria-labelledby="term-label">
+                        <button type="button" class="tg-chip term-chip" data-term-months="3" aria-pressed="false">3 months</button>
+                        <button type="button" class="tg-chip term-chip" data-term-months="6" aria-pressed="false">6 months</button>
+                        <button type="button" class="tg-chip term-chip is-selected" data-term-months="12" aria-pressed="true">12 months</button>
                     </div>
                 </div>
 
-                <p class="deal-lock-note">Deposit unlocks device for 7 days.</p>
-                <div class="early-pay-panel">
-                    <h3>Pay early, pay less</h3>
-                    <div class="early-pay-list">
-                        <div class="early-pay-row">
-                            <div>
-                                <strong>Pay over 3 months</strong>
-                                <span>25% discount</span>
-                            </div>
-                            <div>
-                                <span>MWK <b data-three-total></b> total</span>
-                                <small>MWK <b data-three-daily></b> every day</small>
-                                <small>MWK <b data-three-monthly></b> every 30 days</small>
-                            </div>
-                        </div>
-                        <div class="early-pay-row">
-                            <div>
-                                <strong>Pay over 6 months</strong>
-                                <span>15% discount</span>
-                            </div>
-                            <div>
-                                <span>MWK <b data-six-total></b> total</span>
-                                <small>MWK <b data-six-daily></b> every day</small>
-                                <small>MWK <b data-six-monthly></b> every 30 days</small>
-                            </div>
-                        </div>
-                    </div>
+                <div class="tg-field" data-range-field hidden>
+                    <label for="cash-price-slider">Cash price <strong>MWK <span data-cash-output></span></strong></label>
+                    <input type="range" id="cash-price-slider" step="1000" min="0" max="0" value="0">
+                    <small>HQ range MWK <span data-min-cash></span> – <span data-max-cash></span></small>
                 </div>
-                <p class="deal-lock-note">Ownership is retained by TengaSale until full repayment. The device may be locked if required payments are not made.</p>
+
+                <div class="tg-quote" data-quote aria-live="polite">
+                    <div class="tg-quote__headline"><span data-q-freq-label>Daily instalment</span><strong data-q-installment>—</strong><small><span data-q-count></span> payments over <span data-q-term></span> months</small></div>
+                    <dl class="tg-quote__rows">
+                        <div><dt>Cash price</dt><dd data-q-cash></dd></div>
+                        <div><dt>Deposit today <small>(<span data-q-deposit-pct></span>% of total)</small></dt><dd data-q-deposit></dd></div>
+                        <div><dt>Paid by instalments</dt><dd data-q-financed></dd></div>
+                        <div data-q-final-row hidden><dt>Final instalment <small>(rounding)</small></dt><dd data-q-final></dd></div>
+                        <div class="tg-quote__total"><dt>Total payable</dt><dd data-q-total></dd></div>
+                    </dl>
+                    <p class="tg-quote__note" data-q-early hidden></p>
+                    <div class="tg-early" data-early-panel>
+                        <strong>Pay early, pay less</strong>
+                        <p>On a <span data-term-display>12 months</span> plan, settling the whole balance early earns a discount on the total:</p>
+                        <ul>
+                            <li>Paid off within 6 months · 15% discount</li>
+                            <li>Paid off within 3 months · 25% discount</li>
+                        </ul>
+                        <small>The amounts for this phone are shown above when a discount applies.</small>
+                    </div>
+                    <p class="tg-quote__invalid" data-q-error hidden></p>
+                </div>
+                <p class="tg-quote__note">Deposit unlocks the phone for 7 days. Tenga owns the phone until it is fully paid; it may be locked if payments are missed.</p>
             </article>
 
-            <button class="new-application-button deal-continue-btn ts-button-primary primary-big-action" type="submit">Start Application</button>
+            <button class="tg-btn tg-btn--primary deal-continue-btn" type="submit" data-continue disabled>Continue with this phone</button>
         </section>
     </form>
-    <div class="card empty-state" data-deal-js-error hidden>
-        The deal selector did not finish loading. Refresh this page, then try again. Your customer details are already saved.
+    <div class="tg-callout tg-callout--danger" data-deal-js-error hidden>
+        The phone selector did not finish loading. Refresh this page and try again. Customer details are already saved.
     </div>
 {% else %}
-    <div class="card empty-state">
-        No deals available. Please ask management to add device deals.
+    <div class="tg-empty" data-testid="no-published-offers">
+        <strong>No deals available. Please ask management to add device deals.</strong>
+        <span>Customer details are saved. Once HQ publishes a priced phone you can continue this application.</span>
     </div>
 {% endif %}
+</div>
+{% endblock %}
 
+{% block extra_scripts %}
 <script>
+(function () {
+    var dataEl = document.getElementById("deal-options-data");
+    if (!dataEl) return;
     window.addEventListener("error", function () {
         var fallback = document.querySelector("[data-deal-js-error]");
         if (fallback) fallback.hidden = false;
     });
-    (function () {
-        const dataEl = document.getElementById("deal-options-data");
-        if (!dataEl) {
-            return;
-        }
+    var deals = JSON.parse(dataEl.textContent);
+    var fmt = new Intl.NumberFormat("en-MW", { maximumFractionDigits: 0 });
+    var $ = function (s) { return document.querySelector(s); };
+    var form = $("#deal-form"), endpoint = form.getAttribute("data-quote-endpoint");
+    var modelSection = $("[data-model-section]"), specSection = $("[data-spec-section]"), offerSection = $("[data-offer-section]");
+    var modelOptions = $("#model-options"), specOptions = $("#spec-options"), filter = $("[data-model-filter]");
+    var slider = $("#cash-price-slider"), hiddenDeal = $("#selected-deal-id"), hiddenPrice = $("#selected-cash-price"), hiddenTerm = $("#selected-term-months");
+    var continueBtn = $("[data-continue]");
+    var brand = "", model = "", deal = null, term = 12, seq = 0, timer = null;
+    function money(v) { return "MWK " + fmt.format(Math.round(Number(v))); }
+    function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+    function byBrand() { return deals.filter(function (d) { return d.brand === brand; }); }
 
-        const deals = JSON.parse(dataEl.textContent);
-        const formatter = new Intl.NumberFormat("en-MW", { maximumFractionDigits: 0 });
-        const brandButtons = document.querySelectorAll("[data-brand]");
-        const modelSection = document.querySelector("[data-model-section]");
-        const specSection = document.querySelector("[data-spec-section]");
-        const offerSection = document.querySelector("[data-offer-section]");
-        const modelSelect = document.getElementById("model-select");
-        const specOptions = document.getElementById("spec-options");
-        const slider = document.getElementById("cash-price-slider");
-        const hiddenDeal = document.getElementById("selected-deal-id");
-        const hiddenPrice = document.getElementById("selected-cash-price");
-        const hiddenTerm = document.getElementById("selected-term-months");
-        const form = document.getElementById("deal-form");
-        const termChips = document.querySelectorAll(".term-chip");
-        const termDisplay = document.querySelector("[data-term-display]");
+    function photo(d, size) {
+        var frame = el("span", "tg-device-photo tg-device-photo--" + size + (d.photo_url ? "" : " is-missing"));
+        if (d.photo_url) {
+            var img = el("img"); img.src = d.photo_url; img.srcset = d.photo_srcset; img.sizes = "(max-width: 600px) 44vw, 220px";
+            img.alt = d.photo_alt; img.width = d.photo_width; img.height = d.photo_height; img.loading = "lazy"; frame.appendChild(img);
+        } else { frame.appendChild(el("span", "tg-device-photo__missing", "Photo pending")); }
+        return frame;
+    }
+    function resetOffer() { deal = null; hiddenDeal.value = ""; hiddenPrice.value = ""; offerSection.hidden = true; continueBtn.disabled = true; }
 
-        document.querySelectorAll("[data-brand-logo]").forEach(function (img) {
-            img.addEventListener("error", function () {
-                const fallback = img.parentElement && img.parentElement.querySelector("[data-brand-fallback]");
-                img.hidden = true;
-                if (fallback) fallback.hidden = false;
-            });
+    function renderModels() {
+        var seen = {}, q = (filter.value || "").toLowerCase();
+        modelOptions.innerHTML = "";
+        byBrand().forEach(function (d) {
+            if (seen[d.model_name]) return; seen[d.model_name] = true;
+            if (q && d.display_name.toLowerCase().indexOf(q) === -1) return;
+            var b = el("button", "tg-offer-card model-card"); b.type = "button"; b.setAttribute("role", "listitem");
+            b.setAttribute("aria-pressed", String(d.model_name === model)); b.dataset.model = d.model_name;
+            b.appendChild(photo(d, "card"));
+            b.appendChild(el("h3", "", d.display_name));
+            b.appendChild(el("span", "tg-offer-card__spec", "From " + money(d.quote.installment) + "/" + d.quote.frequency_label));
+            b.addEventListener("click", function () { model = d.model_name; renderModels(); renderSpecs(); });
+            modelOptions.appendChild(b);
         });
-
-        let selectedBrand = "";
-        let selectedModel = "";
-        let selectedDeal = null;
-        let selectedTermMonths = 12;
-
-        function money(value) {
-            return formatter.format(Math.round(Number(value)));
-        }
-
-        function unique(values) {
-            return Array.from(new Set(values));
-        }
-
-        function byBrand() {
-            return deals.filter(function (deal) {
-                return deal.brand === selectedBrand;
+        if (!modelOptions.children.length) modelOptions.appendChild(el("p", "tg-muted", "No model matches."));
+        modelSection.hidden = false;
+    }
+    function renderSpecs() {
+        var list = byBrand().filter(function (d) { return d.model_name === model; });
+        specOptions.innerHTML = ""; specSection.hidden = !list.length; resetOffer();
+        list.forEach(function (d) {
+            var b = el("button", "tg-chip spec-card", d.spec_label || d.specs || "Standard"); b.type = "button";
+            b.dataset.dealId = d.id; b.setAttribute("aria-pressed", "false");
+            b.addEventListener("click", function () {
+                specOptions.querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-selected", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+                selectDeal(d);
             });
-        }
-
-        function byModel() {
-            return byBrand().filter(function (deal) {
-                return deal.model_name === selectedModel;
-            });
-        }
-
-        function resetOffer() {
-            selectedDeal = null;
-            hiddenDeal.value = "";
-            hiddenPrice.value = "";
-            offerSection.hidden = true;
-        }
-
-        function renderModels() {
-            const models = unique(byBrand().map(function (deal) {
-                return deal.model_name;
-            }));
-
-            modelSelect.innerHTML = '<option value="">Select model</option>';
-            models.forEach(function (modelName) {
-                const option = document.createElement("option");
-                option.value = modelName;
-                option.textContent = modelName;
-                modelSelect.appendChild(option);
-            });
-
-            modelSection.hidden = models.length === 0;
-            specSection.hidden = true;
-            specOptions.innerHTML = "";
-            selectedModel = "";
-            resetOffer();
-        }
-
-        function renderSpecs() {
-            const modelDeals = byModel();
-            specOptions.innerHTML = "";
-            specSection.hidden = modelDeals.length === 0;
-            resetOffer();
-
-            modelDeals.forEach(function (deal) {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "spec-card";
-                button.dataset.dealId = deal.id;
-                button.textContent = deal.specs;
-                button.addEventListener("click", function () {
-                    selectDeal(deal, button);
-                });
-                specOptions.appendChild(button);
-            });
-
-            if (modelDeals.length === 1) {
-                specOptions.querySelector("[data-deal-id]").click();
-            }
-        }
-
-        function selectDeal(deal, button) {
-            selectedDeal = deal;
-            document.querySelectorAll(".spec-card").forEach(function (item) {
-                item.classList.toggle("active", item === button);
-            });
-
-            slider.min = Math.round(Number(deal.min_cash_price));
-            slider.max = Math.round(Number(deal.max_cash_price));
-            slider.value = Math.round(Number(deal.default_cash_price));
-            document.querySelector("[data-offer-brand]").textContent = deal.brand;
-            const offerBrandLogo = document.querySelector("[data-offer-brand-logo]");
-            if (offerBrandLogo) {
-                offerBrandLogo.src = deal.brand_logo_url || "";
-                offerBrandLogo.alt = deal.brand_logo_url ? deal.brand + " logo" : "";
-                offerBrandLogo.hidden = !deal.brand_logo_url;
-            }
-            document.querySelector("[data-offer-model]").textContent = deal.model_name;
-            document.querySelector("[data-offer-specs]").textContent = deal.specs;
-            document.querySelector("[data-offer-condition]").textContent = deal.condition || "New";
-            document.querySelector("[data-offer-stock]").textContent = deal.stock_status || "Available";
-            document.querySelector("[data-offer-lock]").textContent = deal.is_lock_ready ? "Lock-ready" : "Lock pending";
-            selectedTermMonths = selectedTermMonths || 12;
-            document.querySelectorAll("[data-term-copy]").forEach(function (el) {
-                el.textContent = selectedTermMonths;
-            });
-            document.querySelectorAll("[data-term-copy-daily]").forEach(function (el) {
-                el.textContent = selectedTermMonths;
-            });
-            if (termDisplay) termDisplay.textContent = selectedTermMonths;
-            if (hiddenTerm) hiddenTerm.value = selectedTermMonths;
-            document.querySelector("[data-min-cash]").textContent = money(deal.min_cash_price);
-            document.querySelector("[data-max-cash]").textContent = money(deal.max_cash_price);
-            document.querySelector("[data-deposit-percent]").textContent = Math.round(Number(deal.deposit_percent));
-            offerSection.hidden = false;
-            updatePricing();
-        }
-
-        function updatePricing() {
-            if (!selectedDeal) {
-                return;
-            }
-
-            const cash = Number(slider.value);
-            const totalLoan = cash * Number(selectedDeal.loan_multiplier);
-            const deposit = totalLoan * Number(selectedDeal.deposit_percent) / 100;
-            const termMonths = Number(selectedTermMonths || 12);
-            const monthly = totalLoan / termMonths;
-            const daily = totalLoan / (termMonths * 30);
-            if (hiddenTerm) hiddenTerm.value = termMonths;
-            document.querySelectorAll("[data-term-copy]").forEach(function (el) {
-                el.textContent = termMonths;
-            });
-            document.querySelectorAll("[data-term-copy-daily]").forEach(function (el) {
-                el.textContent = termMonths;
-            });
-            if (termDisplay) termDisplay.textContent = termMonths;
-            const discounts = selectedDeal.term_discounts || {};
-            const sixTotal = totalLoan * (1 - Number(discounts["6"] || 0) / 100);
-            const threeTotal = totalLoan * (1 - Number(discounts["3"] || 0) / 100);
-
-            hiddenDeal.value = selectedDeal.id;
-            hiddenPrice.value = slider.value;
-            document.querySelector("[data-cash-output]").textContent = money(cash);
-            document.querySelector("[data-total-loan]").textContent = money(totalLoan);
-            document.querySelector("[data-deposit]").textContent = money(deposit);
-            document.querySelector("[data-monthly]").textContent = money(monthly);
-            document.querySelector("[data-daily]").textContent = money(daily);
-            document.querySelector("[data-weekly]").textContent = money(daily * 7);
-            document.querySelector("[data-two-week]").textContent = money(daily * 14);
-            document.querySelector("[data-two-month]").textContent = money(monthly * 2);
-            document.querySelector("[data-six-total]").textContent = money(sixTotal);
-            document.querySelector("[data-six-monthly]").textContent = money(sixTotal / 6);
-            document.querySelector("[data-six-daily]").textContent = money(sixTotal / 180);
-            document.querySelector("[data-three-total]").textContent = money(threeTotal);
-            document.querySelector("[data-three-monthly]").textContent = money(threeTotal / 3);
-            document.querySelector("[data-three-daily]").textContent = money(threeTotal / 90);
-        }
-
-        termChips.forEach(function (chip) {
-            chip.addEventListener("click", function () {
-                selectedTermMonths = Number(chip.dataset.termMonths || 12);
-                termChips.forEach(function (item) {
-                    item.classList.toggle("term-chip--active", item === chip);
-                });
-                updatePricing();
-            });
+            specOptions.appendChild(b);
         });
-
-        brandButtons.forEach(function (button) {
-            button.addEventListener("click", function () {
-                selectedBrand = button.dataset.brand;
-                brandButtons.forEach(function (item) {
-                    item.classList.toggle("active", item === button);
-                });
-                renderModels();
-            });
+        if (list.length === 1) specOptions.querySelector("button").click();
+    }
+    function selectDeal(d) {
+        deal = d;
+        var img = $("[data-offer-photo]"), missing = $("[data-offer-photo-missing]");
+        img.hidden = !d.photo_url; missing.hidden = !!d.photo_url;
+        if (d.photo_url) { img.src = d.photo_url; img.srcset = d.photo_srcset; img.alt = d.photo_alt; img.width = d.photo_width; img.height = d.photo_height; }
+        var logo = $("[data-offer-brand-logo]"); logo.src = d.brand_logo_url || ""; logo.alt = d.brand_display + " logo"; logo.hidden = !d.brand_logo_url;
+        $("[data-offer-model]").textContent = d.display_name;
+        $("[data-offer-specs]").textContent = d.spec_label || d.specs;
+        $("[data-offer-condition]").textContent = d.condition; $("[data-offer-stock]").textContent = d.stock_status;
+        var ranged = Number(d.min_cash_price) !== Number(d.max_cash_price);
+        $("[data-range-field]").hidden = !ranged;
+        slider.min = Math.round(Number(d.min_cash_price)); slider.max = Math.round(Number(d.max_cash_price)); slider.value = Math.round(Number(d.default_cash_price));
+        $("[data-min-cash]").textContent = fmt.format(slider.min); $("[data-max-cash]").textContent = fmt.format(slider.max);
+        hiddenDeal.value = d.id; hiddenPrice.value = d.default_cash_price;
+        offerSection.hidden = false; requestQuote();
+    }
+    function show(q) {
+        var labels = { daily: "Daily instalment", weekly: "Weekly instalment", monthly: "Monthly instalment" };
+        $("[data-q-freq-label]").textContent = labels[q.frequency] || "Instalment";
+        $("[data-q-installment]").textContent = money(q.installment);
+        $("[data-q-count]").textContent = q.installment_count; $("[data-q-term]").textContent = q.term_months;
+        $("[data-q-cash]").textContent = money(q.cash_price); $("[data-q-deposit]").textContent = money(q.deposit);
+        $("[data-q-deposit-pct]").textContent = Number(q.deposit_percent);
+        $("[data-q-financed]").textContent = money(q.amount_financed); $("[data-q-total]").textContent = money(q.total_payable);
+        var hasFinal = Number(q.final_installment) !== Number(q.installment);
+        $("[data-q-final-row]").hidden = !hasFinal; if (hasFinal) $("[data-q-final]").textContent = money(q.final_installment);
+        var early = Object.keys(q.early_payoff || {}).map(function (t) { return t + " months: " + money(q.early_payoff[t]); });
+        var termDisplay = document.querySelector("[data-term-display]");
+        if (termDisplay) termDisplay.textContent = q.term_months + " months";
+        $("[data-early-panel]").hidden = !early.length;
+        $("[data-q-early]").hidden = !early.length; $("[data-q-early]").textContent = early.length ? "Pay off early: " + early.join(" · ") : "";
+    }
+    function requestQuote() {
+        if (!deal) return;
+        var mine = ++seq; continueBtn.disabled = true; $("[data-q-error]").hidden = true;
+        $("[data-quote]").setAttribute("aria-busy", "true");
+        var url = endpoint + "?deal=" + encodeURIComponent(deal.id) + "&price=" + encodeURIComponent(hiddenPrice.value) + "&term=" + term;
+        fetch(url, { credentials: "same-origin" }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (res) {
+                if (mine !== seq) return;
+                if (!res.ok || !res.j.ok) throw new Error((res.j && res.j.error) || "Quote unavailable");
+                show(res.j.quote); continueBtn.disabled = false;
+            })
+            .catch(function (e) { if (mine === seq) { var x = $("[data-q-error]"); x.textContent = e.message + " Try again."; x.hidden = false; } })
+            .finally(function () { if (mine === seq) $("[data-quote]").removeAttribute("aria-busy"); });
+    }
+    document.querySelectorAll("[data-brand]").forEach(function (b) {
+        b.addEventListener("click", function () {
+            brand = b.dataset.brand; model = ""; filter.value = "";
+            document.querySelectorAll("[data-brand]").forEach(function (x) { x.classList.toggle("is-selected", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+            specSection.hidden = true; resetOffer(); renderModels();
         });
-
-        modelSelect.addEventListener("change", function () {
-            selectedModel = modelSelect.value;
-            if (selectedModel) {
-                renderSpecs();
-            } else {
-                specSection.hidden = true;
-                resetOffer();
-            }
+    });
+    filter.addEventListener("input", renderModels);
+    document.querySelectorAll(".term-chip").forEach(function (c) {
+        c.addEventListener("click", function () {
+            term = Number(c.dataset.termMonths); hiddenTerm.value = term;
+            document.querySelectorAll(".term-chip").forEach(function (x) { x.classList.toggle("is-selected", x === c); x.setAttribute("aria-pressed", String(x === c)); });
+            requestQuote();
         });
-
-        slider.addEventListener("input", updatePricing);
-
-        form.addEventListener("submit", function (event) {
-            if (!hiddenDeal.value || !hiddenPrice.value) {
-                event.preventDefault();
-                alert("Select a brand, model and specs before continuing.");
-            }
-        });
-    })();
+    });
+    slider.addEventListener("input", function () {
+        hiddenPrice.value = slider.value; $("[data-cash-output]").textContent = fmt.format(slider.value);
+        clearTimeout(timer); timer = setTimeout(requestQuote, 250);
+    });
+    form.addEventListener("submit", function (e) { if (!hiddenDeal.value || continueBtn.disabled) { e.preventDefault(); } });
+    var first = document.querySelector("[data-brand]:not([disabled])");
+    if (first && document.querySelectorAll("[data-brand]:not([disabled])").length === 1) first.click();
+})();
 </script>
-</div>
-
 {% endblock %}

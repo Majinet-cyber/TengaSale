@@ -8,7 +8,9 @@ Merges variant spellings:
   SAMSUNG / samsung               → Samsung
   INFINIX / Infinix               → Infinix
 
-Removes brands left with zero active deals.
+Also folds model-in-brand entries such as "Samsung A17" into Samsung
+(deals.brand_utils.canonical_brand). Deals are re-pointed before a merged
+duplicate brand row is removed, so no deal, application or contract loses its link.
 """
 
 from django.core.management.base import BaseCommand
@@ -61,8 +63,10 @@ class Command(BaseCommand):
             if brand.id in processed:
                 continue
 
-            canonical = CANONICAL.get(brand.name.strip().lower())
-            if canonical is None:
+            from deals.brand_utils import canonical_brand
+
+            canonical = CANONICAL.get(brand.name.strip().lower()) or canonical_brand(brand.name)
+            if not canonical:
                 # Brand name not in our alias list — keep as-is but check for
                 # exact duplicates (same name, different id)
                 canonical = brand.name

@@ -16,78 +16,46 @@ from .forms import WebsiteEnquiryForm
 logger = logging.getLogger(__name__)
 
 
-# Approved illustrative public plans from d33c5c6 (v4 landing catalogue).
-# These are marketing examples, never DeviceDeal records or contractual quotes.
-DEMO_PUBLIC_PHONE_OFFERS = (
-    {"brand": "Itel", "name": "itel A50C", "spec": "64GB · 6.6-inch display", "deposit": 120000,
-     "payments": {"daily": 2450, "weekly": 17150, "monthly": 73500}},
-    {"brand": "Tecno", "name": "Tecno Spark 50", "spec": "128GB · 6.78-inch display", "deposit": 175000,
-     "payments": {"daily": 3100, "weekly": 21700, "monthly": 93000}},
-    {"brand": "Samsung", "name": "Samsung Galaxy A15", "spec": "128GB · 6.5-inch AMOLED", "deposit": 220000,
-     "payments": {"daily": 4250, "weekly": 29750, "monthly": 127500}},
-)
+def _public_offer(deal):
+    """Landing JSON for one published offer, priced by the shared quote service."""
+    from decimal import Decimal
 
+    from deals.catalog import offer_payload
 
-def _demo_public_phone_offers():
-    from deals.brand_utils import get_brand_logo
-    return [
-        {**offer, "payments": dict(offer["payments"]), "id": None, "is_demo": True,
-         "status": "Illustrative plan", "logo": get_brand_logo(offer["brand"]),
-         "image": "images/phone-realistic.png",
-         "image_alt": "Generic smartphone illustration",
-         "image_note": "Device illustration; not a photograph of this model."}
-        for offer in DEMO_PUBLIC_PHONE_OFFERS
-    ]
+    payload = offer_payload(deal)
+    quote = payload["quote"]
+    installment = int(Decimal(quote["installment"]))
+    deposit = int(Decimal(quote["deposit"]))
+    return {
+        "id": deal.pk,
+        "is_demo": False,
+        "brand": payload["brand"],
+        "brand_display": payload["brand_display"],
+        "name": payload["display_name"],
+        "spec": payload["spec_label"] or payload["specs"],
+        "deposit": deposit,
+        # Only the plan's real schedule; no derived daily/weekly/monthly guesses.
+        "payments": {quote["frequency"]: installment} if installment > 0 else {},
+        "plan": f"{quote['term_months']} months · {quote['installment_count']} {quote['frequency']} payments",
+        "status": payload["stock_status"],
+        "logo": payload["brand_logo_url"],
+        "image": payload["photo_url"],
+        "image_srcset": payload["photo_srcset"],
+        "image_alt": payload["photo_alt"],
+        "image_note": "" if payload["photo_url"] else "Photo coming soon.",
+    }
 
 
 def _get_public_phone_offers():
-    """Prefer live public deals; fall back to disclosed historical illustrative plans."""
+    """Published, sellable offers from the shared catalogue. Never invented plans:
+    an empty catalogue shows an honest empty state instead."""
     try:
-        from deals.brand_utils import canonical_brand, get_brand_logo
-        from deals.models import DeviceDeal
+        from deals.catalog import public_offers
 
-        deals = (
-            DeviceDeal.objects.filter(is_active=True, brand__is_active=True)
-            .exclude(stock_status=DeviceDeal.STOCK_OUT)
-            .select_related("brand")
-            .order_by("-is_featured", "-popularity_score", "brand__name", "model_name")
-        )
-        offers = []
-        seen_brands = set()
-        for deal in deals:
-            brand = canonical_brand(deal.brand.name)
-            logo = get_brand_logo(brand)
-            if not logo:
-                continue
-            if brand in seen_brands:
-                continue
-            seen_brands.add(brand)
-            offers.append(
-                {
-                    "id": deal.pk,
-                    "is_demo": False,
-                    "brand": brand,
-                    "name": f"{brand} {deal.model_name}" if brand.lower() not in deal.model_name.lower() else deal.model_name,
-                    "spec": deal.specs,
-                    "deposit": int(round(deal.deposit_amount)),
-                    "payments": {
-                        "daily": int(round(deal.daily_payment)),
-                        "weekly": int(round(deal.weekly_payment)),
-                        "monthly": int(round(deal.monthly_payment)),
-                    },
-                    "status": deal.get_stock_status_display(),
-                    "logo": logo,
-                    "image": "images/phone-realistic.png",
-                    "image_alt": "Generic smartphone product illustration",
-                    "image_note": "Device illustration; model appearance may differ.",
-                }
-            )
-            if len(offers) == 6:
-                break
-        return offers or _demo_public_phone_offers()
+        return [_public_offer(deal) for deal in public_offers(limit=6)]
     except Exception:
         logger.exception("Could not load the public phone catalogue")
-        return _demo_public_phone_offers()
+        return []
 
 
 def _get_landing_stats():
@@ -157,7 +125,6 @@ def _landing_context(request, *, section="", support_form=None):
         "support_email": settings.TENGA_SUPPORT_EMAIL,
         "support_success": request.GET.get("support") == "sent",
         "public_phone_offers": offers,
-        "public_phone_offers_are_demo": bool(offers and all(offer.get("is_demo") for offer in offers)),
     }
 
 

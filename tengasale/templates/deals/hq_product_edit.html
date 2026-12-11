@@ -1,0 +1,137 @@
+{% extends "base/base.html" %}
+{% load static tenga_catalog %}
+{% block page_title %}{{ deal.display_name }} — Price — Tenga HQ{% endblock %}
+{% block topbar %}{% include "partials/tenga_topbar.html" with home_url="hq_dashboard" title="Edit price" %}{% endblock %}
+{% block content %}
+<div class="tg-page tg-editor" data-testid="hq-product-editor">
+  <a class="tg-back" href="{% url 'hq_products' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Products &amp; Pricing</a>
+
+  <section class="tg-product-head" aria-labelledby="product-title">
+    {% device_photo deal "hero" eager=True %}
+    <div class="tg-product-head__copy">
+      {% brand_mark deal.brand.name 18 %}
+      <h1 id="product-title">{{ deal.display_name }}</h1>
+      <p>{{ deal.spec_label|default:"Variant not set" }} · {{ deal.get_condition_display }}</p>
+      <p class="tg-product-head__status"><span class="tg-status tg-status--{{ deal.publication_status }}" data-testid="publication-status">{{ deal.get_publication_status_display }}</span> <span class="tg-muted">Version {{ deal.pricing_version }}{% if deal.price_effective_at %} · effective {{ deal.price_effective_at|date:"j M Y H:i" }}{% endif %}</span></p>
+    </div>
+  </section>
+
+  {% if conflict %}
+  <section class="tg-callout tg-callout--danger" role="alert" data-testid="price-conflict">
+    <strong>Newer saved version {{ deal.pricing_version }}</strong>
+    <p>Saved now: {{ conflict.cash_price|mwk }} cash, {{ conflict.deposit|mwk }} deposit, {{ conflict.installment|mwk }}/{{ conflict.frequency_label }}. Your edits below were not saved.</p>
+  </section>
+  {% endif %}
+  {% if blockers and deal.publication_status != "published" %}
+  <section class="tg-callout tg-callout--warn" id="publish-blockers" data-testid="publish-blockers"><strong>Before publishing</strong><ul>{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul></section>
+  {% elif blockers %}
+  <section class="tg-callout tg-callout--warn" data-testid="publish-blockers"><strong>Live offer needs attention</strong><ul>{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul></section>
+  {% endif %}
+  {% if warnings %}<section class="tg-callout tg-callout--warn" data-testid="pricing-warnings"><strong>Check this price</strong><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></section>{% endif %}
+
+  <form method="post" class="tg-form" id="price-form" data-single-submit data-quote-url="{% url 'hq_product_quote' deal.pk %}" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="pricing_version" value="{{ deal.pricing_version }}">
+
+    <section class="tg-panel" aria-labelledby="price-title">
+      <h2 id="price-title">Price and plan</h2>
+      <div class="tg-field {% if errors.cash_price %}has-error{% endif %}">
+        <label for="cash_price">Cash selling price (MWK)</label>
+        <input id="cash_price" name="cash_price" inputmode="decimal" autocomplete="off" required value="{% if raw %}{{ raw.cash_price }}{% elif deal.selling_price %}{{ deal.selling_price|floatformat:'-2' }}{% endif %}" aria-describedby="cash_price_help{% if errors.cash_price %} cash_price_err{% endif %}">
+        <small id="cash_price_help">What the merchant is settled for one handset.</small>
+        {% if errors.cash_price %}<small class="tg-field__error" id="cash_price_err">{{ errors.cash_price }}</small>{% endif %}
+      </div>
+      <div class="tg-field-row">
+        <div class="tg-field {% if errors.deposit_percent %}has-error{% endif %}">
+          <label for="deposit_percent">Deposit (% of total)</label>
+          <input id="deposit_percent" name="deposit_percent" inputmode="decimal" required value="{% if raw %}{{ raw.deposit_percent }}{% else %}{{ deal.deposit_percent|floatformat:'-2' }}{% endif %}" aria-describedby="deposit_help">
+          <small id="deposit_help">Policy: {{ deposit_min|floatformat:"-2" }}–{{ deposit_max|floatformat:"-2" }}%.</small>
+          {% if errors.deposit_percent %}<small class="tg-field__error">{{ errors.deposit_percent }}</small>{% endif %}
+        </div>
+        <div class="tg-field {% if errors.term_months %}has-error{% endif %}">
+          <label for="term_months">Duration</label>
+          <select id="term_months" name="term_months">{% for t in term_choices %}<option value="{{ t }}" {% if raw %}{% if raw.term_months == t|stringformat:"s" %}selected{% endif %}{% elif deal.term_months == t %}selected{% endif %}>{{ t }} months</option>{% endfor %}</select>
+          {% if errors.term_months %}<small class="tg-field__error">{{ errors.term_months }}</small>{% endif %}
+        </div>
+      </div>
+      <div class="tg-field-row">
+        <div class="tg-field {% if errors.installment_frequency %}has-error{% endif %}">
+          <label for="installment_frequency">Instalments</label>
+          <select id="installment_frequency" name="installment_frequency">{% for value, label in frequency_choices %}<option value="{{ value }}" {% if raw %}{% if raw.installment_frequency == value %}selected{% endif %}{% elif deal.installment_frequency == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </div>
+        <div class="tg-field {% if errors.loan_multiplier %}has-error{% endif %}">
+          <label for="loan_multiplier">Total ÷ cash price</label>
+          <input id="loan_multiplier" name="loan_multiplier" inputmode="decimal" required value="{% if raw %}{{ raw.loan_multiplier }}{% else %}{{ deal.loan_multiplier|floatformat:'-2' }}{% endif %}" aria-describedby="mult_help">
+          <small id="mult_help">Total payable = cash price × this.</small>
+          {% if errors.loan_multiplier %}<small class="tg-field__error">{{ errors.loan_multiplier }}</small>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="tg-panel tg-panel--quote" aria-labelledby="quote-title">
+      <h2 id="quote-title">Customer quote</h2>
+      <div data-quote-target>{% include "deals/partials/quote_breakdown.html" with offer=offer errors=errors show_internal=True %}</div>
+      <button type="submit" name="action" value="preview" class="tg-btn tg-btn--ghost tg-noscript-only">Update quote</button>
+    </section>
+
+    <details class="tg-disclosure" {% if errors.procurement_cost or errors.max_cash_price %}open{% endif %}>
+      <summary>Cost and merchant price range</summary>
+      <div class="tg-field {% if errors.procurement_cost %}has-error{% endif %}">
+        <label for="procurement_cost">Handset cost (MWK, HQ only)</label>
+        <input id="procurement_cost" name="procurement_cost" inputmode="decimal" value="{% if raw %}{{ raw.procurement_cost }}{% elif deal.procurement_cost is not None %}{{ deal.procurement_cost|floatformat:'-2' }}{% endif %}">
+        {% if errors.procurement_cost %}<small class="tg-field__error">{{ errors.procurement_cost }}</small>{% endif %}
+      </div>
+      <div class="tg-field-row">
+        <div class="tg-field"><label for="min_cash_price">Merchant range from</label><input id="min_cash_price" name="min_cash_price" inputmode="decimal" value="{% if raw %}{{ raw.min_cash_price }}{% elif deal.has_price_range %}{{ deal.min_cash_price|floatformat:'-2' }}{% endif %}"></div>
+        <div class="tg-field {% if errors.max_cash_price %}has-error{% endif %}"><label for="max_cash_price">to</label><input id="max_cash_price" name="max_cash_price" inputmode="decimal" value="{% if raw %}{{ raw.max_cash_price }}{% elif deal.has_price_range %}{{ deal.max_cash_price|floatformat:'-2' }}{% endif %}">
+        {% if errors.max_cash_price %}<small class="tg-field__error">{{ errors.max_cash_price }}</small>{% endif %}</div>
+      </div>
+      <p class="tg-help">Leave the range empty and merchants must use the fixed cash price.</p>
+    </details>
+
+    <details class="tg-disclosure" {% if errors.photo_key or errors.model_name or errors.stock_status %}open{% endif %}>
+      <summary>Model, photo and stock</summary>
+      <div class="tg-field {% if errors.model_name %}has-error{% endif %}"><label for="model_name">Model name</label><input id="model_name" name="model_name" maxlength="120" value="{% if raw %}{{ raw.model_name }}{% else %}{{ deal.model_name }}{% endif %}">{% if errors.model_name %}<small class="tg-field__error">{{ errors.model_name }}</small>{% endif %}</div>
+      <div class="tg-field-row">
+        <div class="tg-field"><label for="specs">RAM + storage</label><input id="specs" name="specs" maxlength="80" value="{% if raw %}{{ raw.specs }}{% else %}{{ deal.specs }}{% endif %}"></div>
+        <div class="tg-field"><label for="condition">Condition</label><select id="condition" name="condition">{% for value, label in condition_choices %}<option value="{{ value }}" {% if raw %}{% if raw.condition == value %}selected{% endif %}{% elif deal.condition == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="tg-field {% if errors.photo_key %}has-error{% endif %}">
+        <label for="photo_key">Verified photo</label>
+        <select id="photo_key" name="photo_key"><option value="">Match by model name{% if deal.photo %} (found: {{ deal.photo.alt }}){% else %} (none found){% endif %}</option>{% for p in photo_choices %}<option value="{{ p.key }}" {% if raw %}{% if raw.photo_key == p.key %}selected{% endif %}{% elif deal.photo_key == p.key %}selected{% endif %}>{{ p.alt }}</option>{% endfor %}</select>
+        <small>Only manufacturer photos of the exact model are listed. To add one, see docs/ASSET_MANIFEST.md.</small>
+        {% if errors.photo_key %}<small class="tg-field__error">{{ errors.photo_key }}</small>{% endif %}
+      </div>
+      <div class="tg-field-row">
+        <div class="tg-field"><label for="stock_status">Stock</label><select id="stock_status" name="stock_status">{% for value, label in stock_choices %}<option value="{{ value }}" {% if raw %}{% if raw.stock_status == value %}selected{% endif %}{% elif deal.stock_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <label class="tg-check"><input type="checkbox" name="is_featured" {% if raw %}{% if raw.is_featured %}checked{% endif %}{% elif deal.is_featured %}checked{% endif %}> Feature on the public site</label>
+      </div>
+    </details>
+
+    <p class="tg-help">Saving creates version {{ deal.pricing_version|add:1 }} for new quotes. {% if linked_applications %}{{ linked_applications }} existing application{{ linked_applications|pluralize }} keep the quote they were given; signed contracts never change.{% else %}No applications use this offer yet.{% endif %}</p>
+
+    <div class="tg-sticky-actions">
+      <button type="submit" name="action" value="save" class="tg-btn tg-btn--secondary" data-testid="save-price">Save</button>
+      {% if deal.publication_status == "published" %}
+        <button type="submit" name="action" value="unpublish" class="tg-btn tg-btn--ghost">Unpublish</button>
+      {% else %}
+        <button type="submit" name="action" value="publish" class="tg-btn tg-btn--primary" data-testid="publish-price" {% if blockers %}aria-describedby="publish-blockers"{% endif %}>Save &amp; publish</button>
+      {% endif %}
+    </div>
+  </form>
+
+  <section class="tg-panel" aria-labelledby="history-title">
+    <h2 id="history-title">Price history</h2>
+    {% if history %}
+    <ol class="tg-history">
+      {% for change in history %}
+      <li><strong>v{{ change.from_version }} → v{{ change.to_version }}</strong> <span>{{ change.changed_at|date:"j M Y H:i" }} · {{ change.changed_by.get_full_name|default:change.changed_by.username|default:"system" }}</span>
+        <small>{% for f in change.changed_fields %}{{ f|field_label }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if change.note %} · {{ change.note }}{% endif %}</small></li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="tg-muted">No changes recorded through this workspace yet.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block page_footer %}{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/tenga-forms.js' %}" defer></script>{% endblock %}

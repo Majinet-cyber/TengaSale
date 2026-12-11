@@ -13,21 +13,33 @@ def format_mwk(value):
 
 SMS_TEMPLATES = {
     "payment_confirmation": {
+        # Recorded facts only. No estimated days or "paid through" dates.
         "ny": (
             "Talandila ndalama MWK{amount_paid}.\n"
-            "Zalipira masiku pafupifupi {days_covered}.\n"
-            "Zalipira mpaka: {paid_through_date}.\n"
-            "Masiku otsala: {days_remaining}.\n"
             "Ngongole yotsala ndi MWK{balance_left}.\n"
+            "Ref: {reference}\n"
             "TengaSale. Thandizo: {support_number}."
         ),
         "en": (
             "Thank you for your MWK{amount_paid} payment.\n"
-            "It covers about {days_covered} day(s).\n"
-            "Paid through: {paid_through_date}.\n"
-            "Days remaining: {days_remaining}.\n"
             "Balance: MWK{balance_left}.\n"
+            "Ref: {reference}\n"
             "TengaSale. Support: {support_number}."
+        ),
+    },
+    "balance": {
+        # Sent only to the account holder's own number, with Upya's values.
+        "ny": (
+            "Tenga: Akaunti {account}\n"
+            "Ngongole yotsala: MWK{balance}\n"
+            "{due_line}"
+            "Pofika {as_of}."
+        ),
+        "en": (
+            "Tenga: Account {account}\n"
+            "Balance: MWK{balance}\n"
+            "{due_line}"
+            "As of {as_of}."
         ),
     },
     "otp": {
@@ -45,13 +57,13 @@ SMS_TEMPLATES = {
     "approval": {
         "ny": (
             "Pempho lanu la TengaSale lavomerezedwa.\n"
-            "Deposit yanu imatsegula foni kwa masiku 7 ikatsimikizidwa.\n"
+            "Lipirani deposit kuti foni itsegulidwe.\n"
             "Pitirizani kulipira nthawi isanakwane kuti foni isatsekedwe.\n"
             "TengaSale."
         ),
         "en": (
             "Your TengaSale application has been approved.\n"
-            "Deposit unlocks the device for 7 days.\n"
+            "Pay your deposit to unlock the phone.\n"
             "Keep paying before your due date to continue using the phone.\n"
             "TengaSale."
         ),
@@ -126,10 +138,8 @@ def render_sms_template(purpose, language="ny", **context):
     template = templates.get(normalize_language(language)) or templates["ny"]
     defaults = {
         "amount_paid": "0",
-        "days_covered": "0",
-        "paid_through_date": context.get("next_payment_date") or context.get("due_date") or "",
-        "days_remaining": "0",
         "balance_left": "0",
+        "reference": "",
         "support_number": "",
         "next_payment_due": context.get("next_payment_date") or context.get("due_date") or "",
         "due_date": context.get("next_payment_date") or "",

@@ -4,7 +4,9 @@
 <a href="{% url 'hq_dashboard' %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %}>Command</a>
 <a href="{% url 'hq_applications' %}" {% if current_url == 'hq_applications' %}aria-current="page"{% endif %}>Applications</a>
 <a href="{% url 'hq_applications' %}?status=active_contract" {% if current_url == 'hq_applications' %}aria-current="page"{% endif %}>Contracts</a>
-<a href="{% url 'hq_deals' %}" {% if current_url == 'hq_deals' %}aria-current="page"{% endif %}>Deals Catalog</a>
+<a href="{% url 'hq_products' %}" {% if current_url == 'hq_products' or current_url == 'hq_product_edit' %}aria-current="page"{% endif %}>Products &amp; Pricing</a>
+<a href="{% url 'hq_communications' %}" {% if current_url == 'hq_communications' %}aria-current="page"{% endif %}>USSD &amp; SMS</a>
+<a href="{% url 'hq_deals' %}" {% if current_url == 'hq_deals' %}aria-current="page"{% endif %}>Deals Catalog (raw fields)</a>
 <a href="{% url 'hq_devices' %}" {% if current_url == 'hq_devices' %}aria-current="page"{% endif %}>Devices</a>
 <a href="{% url 'device_lock:hq_lock_centre' %}" {% if current_url == 'hq_lock_centre' %}aria-current="page"{% endif %}>Device Locking</a>
 <a href="{% url 'hq_underwriter_queue' %}" {% if current_url == 'hq_underwriter_queue' %}aria-current="page"{% endif %}>Underwriters</a>
@@ -79,7 +81,7 @@
 <a href="{% url 'hq_executive_signatures' %}" {% if current_url == 'hq_executive_signatures' %}aria-current="page"{% endif %}>CEO Signatures</a>
 {% endif %}
 </section>
-<section class="hq-tool-group"><h3>Saved views</h3><a href="{% url 'hq_applications' %}?status=rejected">Archived / Rejected</a><a href="{% url 'hq_audit_trail' %}?type=sms">SMS / Messaging</a><a href="{% url 'hq_fraud_checks' %}?type=kyc">KYC / Identity</a><a href="{% url 'hq_users' %}?section=settings">Settings</a></section>
+<section class="hq-tool-group"><h3>Saved views</h3><a href="{% url 'hq_applications' %}?status=rejected">Archived / Rejected</a><a href="{% url 'hq_communications' %}?tab=sms">SMS / Messaging</a><a href="{% url 'hq_fraud_checks' %}?type=kyc">KYC / Identity</a><a href="{% url 'hq_users' %}?section=settings">Settings</a></section>
 <section class="hq-tool-group"><h3>Account & developer tools</h3><a href="{% url 'home' %}">Role home</a><a href="{% url 'profile_settings' %}">Profile settings</a>{% if current_user_can_use_django_admin %}<a href="{% url 'admin:index' %}">Django Admin</a>{% endif %}{% if show_developer_preview %}<a href="{% url 'hq_merchant_preview' %}">Merchant Preview</a><a href="{% url 'hq_underwriter_preview' %}">Underwriter Preview</a>{% endif %}</section>
 </div>
 {% endwith %}

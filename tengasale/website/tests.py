@@ -45,45 +45,48 @@ class PublicSiteTests(TestCase):
             deposit_percent=Decimal("13"), loan_multiplier=Decimal("2.5"),
             term_months=12, total_12_month_price=Decimal("1250000"),
             is_active=True, stock_status=DeviceDeal.STOCK_IN,
+            publication_status=DeviceDeal.STATUS_PUBLISHED,
         )
+        from deals.quote import quote_for_deal
+
         response = self.client.get(reverse("website_landing"))
         self.assertContains(response, 'id="publicPhoneOffers"')
-        self.assertContains(response, "Tecno Spark Test")
-        self.assertContains(response, str(int(deal.deposit_amount)))
+        self.assertContains(response, deal.display_name)
+        self.assertContains(response, str(int(quote_for_deal(deal).deposit)))
         content = response.content.decode()
         self.assertNotIn('"loan_multiplier"', content)
         self.assertNotIn('"commission"', content)
 
-    def test_landing_offer_exposes_authoritative_repayment_cadences(self):
+    def test_landing_offer_exposes_the_plans_real_schedule_only(self):
+        from deals.quote import quote_for_deal
+
         brand = DeviceBrand.objects.create(name="Tecno")
         deal = DeviceDeal.objects.create(
             brand=brand, model_name="Spark Pricing", specs="4GB / 128GB",
             default_cash_price=Decimal("480000"), deposit_percent=Decimal("13"),
             loan_multiplier=Decimal("2.5"), term_months=12,
             is_active=True, stock_status=DeviceDeal.STOCK_IN,
+            publication_status=DeviceDeal.STATUS_PUBLISHED,
         )
 
         response = self.client.get(reverse("website_landing"))
         offer = response.context["public_phone_offers"][0]
+        quote = quote_for_deal(deal)
 
-        self.assertEqual(offer["deposit"], int(round(deal.deposit_amount)))
-        self.assertEqual(offer["payments"]["daily"], int(round(deal.daily_payment)))
-        self.assertEqual(offer["payments"]["weekly"], int(round(deal.weekly_payment)))
-        self.assertEqual(offer["payments"]["monthly"], int(round(deal.monthly_payment)))
+        self.assertEqual(offer["deposit"], int(quote.deposit))
+        self.assertEqual(offer["payments"], {quote.frequency: int(quote.installment)})
 
-    def test_incomplete_deal_is_exposed_as_zero_for_truthful_client_empty_state(self):
+    def test_unpriced_deal_is_not_offered_publicly(self):
         brand = DeviceBrand.objects.create(name="Tecno")
         DeviceDeal.objects.create(
             brand=brand, model_name="Awaiting Price", specs="Pricing pending",
             default_cash_price=Decimal("0"), is_active=True,
-            stock_status=DeviceDeal.STOCK_IN,
+            stock_status=DeviceDeal.STOCK_IN, publication_status=DeviceDeal.STATUS_PUBLISHED,
         )
 
         response = self.client.get(reverse("website_landing"))
-        offer = response.context["public_phone_offers"][0]
-
-        self.assertEqual(offer["deposit"], 0)
-        self.assertEqual(offer["payments"], {"daily": 0, "weekly": 0, "monthly": 0})
+        self.assertEqual(response.context["public_phone_offers"], [])
+        self.assertContains(response, 'data-testid="catalogue-empty"')
 
     def test_landing_has_local_market_flags_and_accurate_statuses(self):
         response = self.client.get(reverse("website_landing"))

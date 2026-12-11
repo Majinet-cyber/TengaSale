@@ -142,8 +142,14 @@ def contract_total_received(contract) -> Decimal:
     contract total; Upya's totalCost likewise includes the upfront payment),
     but it is credited to deposit_paid, not amount_paid. Counting only
     amount_paid made every customer owe their deposit twice.
+
+    The deposit comes from confirmed ledger rows (get_deposit_summary), never
+    from the deposit_paid snapshot: a stale snapshot must not reduce what the
+    customer is shown as owing. Unsaved objects (no ledger yet) count none.
     """
-    deposit = min(Decimal(str(contract.deposit_paid or 0)), Decimal(str(contract.deposit_required or 0)) or Decimal(str(contract.deposit_paid or 0)))
+    deposit = Decimal("0")
+    if getattr(contract, "pk", None) and hasattr(contract, "transactions"):
+        deposit = get_deposit_summary(contract).confirmed_paid_amount
     return Decimal(str(contract.amount_paid or 0)) + max(deposit, Decimal("0"))
 
 

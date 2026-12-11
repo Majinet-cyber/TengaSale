@@ -1337,12 +1337,9 @@ def _send_payment_notifications(tx, contract):
     except Exception as exc:
         logger.warning("Failed to send payment receipt email: %s", exc)
 
-    try:
-        from notifications.services.twilio_sms import send_payment_receipt_sms
-        send_payment_receipt_sms(tx, contract)
-    except Exception as exc:
-        logger.warning("Failed to send payment receipt SMS: %s", exc)
-
+    # Exactly one SMS receipt, through the audited outbox (deduped per payment).
+    # The direct Twilio receipt that used to be sent here as well produced a
+    # second, unlogged message for the same payment.
     try:
         from communications.services import send_payment_confirmation_sms
         send_payment_confirmation_sms(tx)

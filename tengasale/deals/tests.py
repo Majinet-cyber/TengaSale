@@ -239,7 +239,7 @@ class SeedDeviceCatalogCommandTests(TestCase):
         self.assertEqual(DeviceDeal.objects.filter(catalog_source="seed_device_catalog").count(), 0)
         self.assertIn("DRY RUN summary", out.getvalue())
 
-    def test_seed_device_catalog_creates_expected_catalog(self):
+    def test_seed_device_catalog_creates_unpriced_drafts_only(self):
         call_command("seed_device_catalog", stdout=StringIO())
 
         self.assertEqual(DeviceDeal.objects.filter(catalog_source="seed_device_catalog").count(), 40)
@@ -249,12 +249,30 @@ class SeedDeviceCatalogCommandTests(TestCase):
             specs="4GB RAM / 128GB storage",
             condition=DeviceDeal.CONDITION_NEW,
         )
-        self.assertEqual(samsung.stock_status, DeviceDeal.STOCK_IN)
-        self.assertTrue(samsung.is_active)
-        self.assertTrue(samsung.is_lock_ready)
-        self.assertEqual(samsung.deposit_percent, Decimal("13.00"))
-        self.assertEqual(samsung.term_months, 12)
+        # Seed placeholders are never prices and never published.
+        self.assertEqual(samsung.publication_status, DeviceDeal.STATUS_DRAFT)
+        self.assertEqual(samsung.selling_price, Decimal("0"))
+        self.assertEqual(samsung.stock_status, DeviceDeal.STOCK_OUT)
+        self.assertIn("Set a cash selling price.", samsung.publication_blockers())
+        from deals.catalog import merchant_offer_queryset, public_offers
+        self.assertFalse(merchant_offer_queryset().filter(pk=samsung.pk).exists())
+        self.assertNotIn(samsung, public_offers())
         self.assertGreater(samsung.popularity_score, 0)
+
+    def test_refresh_never_overwrites_hq_prices_or_publication(self):
+        brand = DeviceBrand.objects.create(name="Tecno")
+        hq_offer = DeviceDeal.objects.create(
+            brand=brand, model_name="Spark 50", specs="4GB RAM / 128GB storage", condition=DeviceDeal.CONDITION_NEW,
+            cash_price=Decimal("900000"), default_cash_price=Decimal("900000"), deposit_percent=Decimal("14"),
+            publication_status=DeviceDeal.STATUS_PUBLISHED, pricing_version=4,
+        )
+        call_command("seed_device_catalog", stdout=StringIO())
+        call_command("seed_device_catalog", stdout=StringIO())
+        hq_offer.refresh_from_db()
+        self.assertEqual(hq_offer.cash_price, Decimal("900000"))
+        self.assertEqual(hq_offer.deposit_percent, Decimal("14"))
+        self.assertEqual(hq_offer.publication_status, DeviceDeal.STATUS_PUBLISHED)
+        self.assertEqual(hq_offer.pricing_version, 4)
 
     def test_seed_device_catalog_is_idempotent(self):
         call_command("seed_device_catalog", stdout=StringIO())

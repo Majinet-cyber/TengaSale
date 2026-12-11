@@ -1,0 +1,124 @@
+{% extends "base/base.html" %}
+{% block page_title %}USSD &amp; SMS — Tenga HQ{% endblock %}
+{% block topbar %}{% include "partials/tenga_topbar.html" with home_url="hq_dashboard" title="USSD & SMS" %}{% endblock %}
+{% block content %}
+<div class="tg-page" data-testid="hq-communications">
+  <header class="tg-page__head">
+    <div>
+      <h1>USSD &amp; SMS</h1>
+      <p>What customers dialled, what we sent, and what the networks reported. Phone numbers are masked.</p>
+    </div>
+  </header>
+
+  {% if messages %}{% for message in messages %}<div class="tg-callout tg-callout--{% if message.tags == 'error' %}danger{% else %}info{% endif %}" role="status">{{ message }}</div>{% endfor %}{% endif %}
+
+  {% if not sms_config.ready %}
+  <div class="tg-callout tg-callout--warn" role="status" data-testid="sms-config-warning">
+    <strong>SMS is not sending.</strong>
+    <span>{{ sms_config.errors|join:" " }} Messages wait as “Pending Config” and are not reported as sent.</span>
+  </div>
+  {% else %}
+  <p class="tg-meta">SMS provider: {{ sms_config.provider }} ({{ sms_config.environment }}){% if sms_config.sender_id %} · sender {{ sms_config.sender_id }}{% endif %}</p>
+  {% endif %}
+
+  <div class="tg-stats" role="list">
+    <a role="listitem" class="tg-stat {% if summary.sms_attention %}tg-stat--warn{% endif %}" href="?tab=sms&amp;status=attention"><b>{{ summary.sms_attention }}</b><span>SMS need attention</span></a>
+    <a role="listitem" class="tg-stat" href="?tab=sms&amp;status=waiting"><b>{{ summary.sms_waiting }}</b><span>SMS in progress (7 days)</span></a>
+    <a role="listitem" class="tg-stat" href="?tab=sms&amp;status=delivered"><b>{{ summary.sms_delivered_7d }}</b><span>Delivered (7 days)</span></a>
+    <a role="listitem" class="tg-stat {% if summary.intents_review %}tg-stat--warn{% endif %}" href="?tab=payments"><b>{{ summary.intents_review }}</b><span>USSD payments to review</span></a>
+    <a role="listitem" class="tg-stat" href="?tab=payments"><b>{{ summary.intents_open }}</b><span>USSD payments in progress</span></a>
+    <a role="listitem" class="tg-stat" href="?tab=ussd"><b>{{ summary.ussd_sessions_7d }}</b><span>USSD sessions (7 days)</span></a>
+  </div>
+
+  <nav class="tg-chips" aria-label="Sections">
+    <a class="tg-chip {% if tab == 'sms' %}is-selected{% endif %}" href="?tab=sms" {% if tab == 'sms' %}aria-current="page"{% endif %}>SMS outbox</a>
+    <a class="tg-chip {% if tab == 'ussd' %}is-selected{% endif %}" href="?tab=ussd" {% if tab == 'ussd' %}aria-current="page"{% endif %}>USSD sessions</a>
+    <a class="tg-chip {% if tab == 'payments' %}is-selected{% endif %}" href="?tab=payments" {% if tab == 'payments' %}aria-current="page"{% endif %}>USSD payments</a>
+  </nav>
+
+  {% if tab == "sms" %}
+  <nav class="tg-chips tg-chips--status" aria-label="Filter messages">
+    {% for key, label in filters %}<a class="tg-chip {% if status_filter == key %}is-selected{% endif %}" href="?tab=sms&amp;status={{ key }}{% if purpose %}&amp;purpose={{ purpose }}{% endif %}">{{ label }}</a>{% endfor %}
+  </nav>
+  <ul class="tg-feed" data-testid="sms-feed">
+    {% for sms in page %}
+    <li class="tg-feed__row">
+      <div class="tg-feed__main">
+        <strong>{{ sms.get_purpose_display }}</strong>
+        <span>{{ sms.masked_phone }} · {{ sms.created_at|date:"d M H:i" }}{% if sms.attempts %} · {{ sms.attempts }} attempt{{ sms.attempts|pluralize }}{% endif %}</span>
+        {% if sms.failure_reason or sms.error_message %}<span class="tg-feed__note">{{ sms.failure_reason|default:sms.error_message|truncatechars:120 }}</span>{% endif %}
+        {% if sms.status == "unknown" %}<span class="tg-feed__note">Check the provider dashboard before retrying: the customer may already have it.</span>{% endif %}
+      </div>
+      <div class="tg-feed__side">
+        <span class="tg-status tg-status--{{ sms.status }}">{{ sms.get_status_display }}</span>
+        {% if sms.can_retry %}
+        <form method="post" action="{% url 'hq_sms_retry' sms.pk %}" data-single-submit>
+          {% csrf_token %}
+          <button type="submit" class="tg-btn tg-btn--secondary tg-btn--sm">Send again</button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% empty %}
+    <li class="tg-empty"><strong>No messages here.</strong><span>Try another filter.</span></li>
+    {% endfor %}
+  </ul>
+  {% if page.has_other_pages %}
+  <nav class="tg-pager" aria-label="Pages">
+    {% if page.has_previous %}<a class="tg-btn tg-btn--secondary" href="?tab=sms&amp;status={{ status_filter }}&amp;page={{ page.previous_page_number }}">Newer</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="tg-btn tg-btn--secondary" href="?tab=sms&amp;status={{ status_filter }}&amp;page={{ page.next_page_number }}">Older</a>{% endif %}
+  </nav>
+  {% endif %}
+
+  {% elif tab == "ussd" %}
+  <h2 class="tg-section-title">Menu requests</h2>
+  <ul class="tg-feed" data-testid="ussd-feed">
+    {% for log in logs %}
+    <li class="tg-feed__row">
+      <div class="tg-feed__main">
+        <strong>{{ log.outcome|default:"request"|cut:"_"|capfirst }}</strong>
+        <span>{{ log.phone_number }} · {{ log.created_at|date:"d M H:i:s" }}{% if log.latency_ms is not None %} · {{ log.latency_ms }} ms{% endif %}</span>
+        <span class="tg-feed__note">Input: {{ log.text|default:"(dial)" }}</span>
+      </div>
+      <div class="tg-feed__side"><span class="tg-status">{{ log.response|slice:":3" }}</span></div>
+    </li>
+    {% empty %}
+    <li class="tg-empty"><strong>No USSD requests yet.</strong><span>Requests appear here once Africa's Talking sends traffic to the callback.</span></li>
+    {% endfor %}
+  </ul>
+  <h2 class="tg-section-title">Session events from Africa's Talking</h2>
+  <p class="tg-meta">Diagnostic only. An event never confirms a payment.</p>
+  <ul class="tg-feed">
+    {% for event in events %}
+    <li class="tg-feed__row">
+      <div class="tg-feed__main">
+        <strong>{{ event.status|default:"Event" }}</strong>
+        <span>{{ event.phone_masked }} · {{ event.received_at|date:"d M H:i" }}{% if event.hops_count %} · {{ event.hops_count }} steps{% endif %}</span>
+        {% if event.error_message %}<span class="tg-feed__note">{{ event.error_message|truncatechars:120 }}</span>{% endif %}
+      </div>
+    </li>
+    {% empty %}
+    <li class="tg-empty"><strong>No events yet.</strong></li>
+    {% endfor %}
+  </ul>
+
+  {% else %}
+  <p class="tg-meta">“Airtel confirmed” is not the same as “allocated by Upya”. Items needing review never retry on their own.</p>
+  <ul class="tg-feed" data-testid="intent-feed">
+    {% for intent in intents %}
+    <li class="tg-feed__row">
+      <div class="tg-feed__main">
+        <strong>MWK {{ intent.amount|floatformat:0 }} → {{ intent.contract_number }}</strong>
+        <span>{{ intent.masked_phone }} · {{ intent.created_at|date:"d M H:i" }}{% if intent.airtel_transaction %} · Airtel ref {{ intent.airtel_transaction.internal_reference }}{% endif %}</span>
+        {% if intent.last_error %}<span class="tg-feed__note">{{ intent.last_error }}</span>{% endif %}
+      </div>
+      <div class="tg-feed__side"><span class="tg-status tg-status--{{ intent.status|lower }}">{{ intent.get_status_display }}</span></div>
+    </li>
+    {% empty %}
+    <li class="tg-empty"><strong>No USSD payments yet.</strong><span>USSD payment stays off until the Airtel-to-Upya reference is confirmed.</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endblock %}

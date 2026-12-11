@@ -9,31 +9,35 @@ const header = document.querySelector(".site-header");
 function renderPhones() {
   if (!phoneGrid) return;
   const staticUrl = path => path.startsWith("/") || /^https?:\/\//.test(path) ? path : `${phoneGrid.dataset.staticPrefix}${path}`;
+  const UNIT = { daily: "day", weekly: "week", monthly: "month" };
   phoneGrid.innerHTML = PHONE_OFFERS.map((phone, index) => {
-    const hasPricing = Number(phone.deposit) > 0 && ["daily", "weekly", "monthly"].every(cadence => Number(phone.payments?.[cadence]) > 0);
+    const cadences = ["daily", "weekly", "monthly"].filter(cadence => Number(phone.payments?.[cadence]) > 0);
+    const hasPricing = Number(phone.deposit) > 0 && cadences.length > 0;
+    const first = cadences[0];
     const pricing = hasPricing ? `
         <div class="phone-pricing" data-testid="phone-pricing">
-          <div class="phone-pricing__selector" role="radiogroup" aria-label="Payment schedule for ${escapeHtml(phone.name)}">
-            ${["daily", "weekly", "monthly"].map(cadence => `<button type="button" role="radio" class="phone-pricing__rhythm${cadence === "daily" ? " active" : ""}" data-cadence="${cadence}" data-amount="${Number(phone.payments[cadence])}" aria-checked="${cadence === "daily"}" tabindex="${cadence === "daily" ? "0" : "-1"}">${cadence}</button>`).join("")}
-          </div>
-          <div class="phone-pricing__selected" aria-live="polite"><strong>${money(phone.payments.daily)}</strong><span>per day</span></div>
+          ${cadences.length > 1 ? `<div class="phone-pricing__selector" role="radiogroup" aria-label="Payment schedule for ${escapeHtml(phone.name)}">
+            ${cadences.map(cadence => `<button type="button" role="radio" class="phone-pricing__rhythm${cadence === first ? " active" : ""}" data-cadence="${cadence}" data-amount="${Number(phone.payments[cadence])}" aria-checked="${cadence === first}" tabindex="${cadence === first ? "0" : "-1"}">${cadence}</button>`).join("")}
+          </div>` : ""}
+          <div class="phone-pricing__selected" aria-live="polite"><strong>${money(phone.payments[first])}</strong><span>per ${UNIT[first]}</span></div>
           <div class="phone-pricing__deposit"><span>Deposit</span><strong>${money(phone.deposit)}</strong></div>
+          ${phone.plan ? `<p class="phone-plan-note">${escapeHtml(phone.plan)}</p>` : ""}
         </div>` : `
         <div class="phone-pricing phone-pricing--unavailable" data-testid="phone-pricing-unavailable">
           <span>Payment plan</span><strong>Pricing available during application</strong>
         </div>`;
-    const visual = `<img class="catalogue-phone-photo" src="${escapeHtml(staticUrl(phone.image || 'images/phone-realistic.png'))}" alt="${escapeHtml(phone.image_alt || 'Generic smartphone product illustration')}" loading="lazy" width="205" height="260">`;
+    const visual = phone.image
+      ? `<img class="catalogue-phone-photo" src="${escapeHtml(staticUrl(phone.image))}"${phone.image_srcset ? ` srcset="${escapeHtml(phone.image_srcset)}" sizes="(min-width: 768px) 240px, 60vw"` : ""} alt="${escapeHtml(phone.image_alt)}" loading="lazy" decoding="async">`
+      : `<div class="catalogue-phone-photo catalogue-phone-photo--pending" role="img" aria-label="Photo of ${escapeHtml(phone.name)} coming soon"><span>Photo coming soon</span></div>`;
     return `
-    <article class="phone-card reveal visible" data-phone-brand="${escapeHtml(phone.brand)}" data-is-demo="${Boolean(phone.is_demo)}">
+    <article class="phone-card reveal visible" data-phone-brand="${escapeHtml(phone.brand)}">
       <div class="phone-visual">${visual}</div>
       <div class="phone-body">
         <div class="phone-top"><div>
-          <span class="phone-brand">${phone.logo ? `<img src="${escapeHtml(staticUrl(phone.logo))}" alt="${escapeHtml(phone.brand)}" width="96" height="28">` : escapeHtml(phone.brand)}</span>
+          <span class="phone-brand">${phone.logo ? `<img src="${escapeHtml(staticUrl(phone.logo))}" alt="${escapeHtml(phone.brand_display || phone.brand)}" height="20" style="width:auto">` : escapeHtml(phone.brand_display || phone.brand)}</span>
           <h3>${escapeHtml(phone.name)}</h3><div class="spec">${escapeHtml(phone.spec)}</div>
         </div></div>
-        ${phone.image_note ? `<p class="phone-image-note">${escapeHtml(phone.image_note)}</p>` : ""}
         ${pricing}
-        ${phone.is_demo ? '<p class="phone-plan-note">Illustrative plan · Final pricing confirmed during application.</p>' : ""}
         <button class="card-button button" type="button" data-phone-index="${index}">Choose ${escapeHtml(phone.name)}</button>
       </div>
     </article>`;

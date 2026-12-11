@@ -97,6 +97,46 @@ class DeviceDeal(models.Model):
         help_text="Arrears/penalty deduction rate (e.g. 0.14 = 14%)",
     )
 
+    # Publication / pricing workspace -------------------------------------------------
+    # A draft is invisible to merchants, underwriters and the public catalogue. Only
+    # HQ publishes an offer, and only once it has a price and a verified photo.
+    STATUS_DRAFT = "draft"
+    STATUS_PUBLISHED = "published"
+    STATUS_RETIRED = "retired"
+    PUBLICATION_CHOICES = [
+        (STATUS_DRAFT, "Draft"),
+        (STATUS_PUBLISHED, "Published"),
+        (STATUS_RETIRED, "Retired"),
+    ]
+    FREQ_DAILY = "daily"
+    FREQ_WEEKLY = "weekly"
+    FREQ_MONTHLY = "monthly"
+    FREQUENCY_CHOICES = [
+        (FREQ_DAILY, "Daily"),
+        (FREQ_WEEKLY, "Weekly"),
+        (FREQ_MONTHLY, "Monthly"),
+    ]
+    publication_status = models.CharField(
+        max_length=12, choices=PUBLICATION_CHOICES, default=STATUS_DRAFT, db_index=True,
+    )
+    procurement_cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="What Tenga pays for one handset. Internal; never shown to merchants or customers.",
+    )
+    installment_frequency = models.CharField(
+        max_length=10, choices=FREQUENCY_CHOICES, default=FREQ_DAILY,
+        help_text="Billing schedule for instalments after the deposit.",
+    )
+    photo_key = models.CharField(
+        max_length=80, blank=True, default="",
+        help_text="Key of a verified photo in deals/device_media.py. Empty = no verified photo.",
+    )
+    pricing_version = models.PositiveIntegerField(
+        default=1, help_text="Increments on every HQ price change; used for quote snapshots and edit conflicts.",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    price_effective_at = models.DateTimeField(null=True, blank=True)
+
     # Operations
     stock_status = models.CharField(max_length=20, choices=STOCK_CHOICES, default=STOCK_IN)
     is_lock_ready = models.BooleanField(default=True)
@@ -211,5 +251,128 @@ class DeviceDeal(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    # ---- catalogue identity / availability -------------------------------------------
+    @property
+    def selling_price(self) -> Decimal:
+        """The one published cash selling price (core.commercial resolution order)."""
+        from core.commercial import _deal_cash_price
+        return _deal_cash_price(self)
+
+    @property
+    def has_price_range(self) -> bool:
+        return bool(self.min_cash_price and self.max_cash_price and self.max_cash_price > 0)
+
+    def allowed_cash_price(self, requested=None) -> Decimal:
+        """Server-side price control: merchants never set their own price.
+
+        Without an HQ range the published selling price is fixed; with a range the
+        requested value must lie inside it. Raises ValueError otherwise."""
+        price = self.selling_price
+        if requested in (None, ""):
+            return price
+        try:
+            requested = Decimal(str(requested)).quantize(Decimal("0.01"))
+        except Exception:
+            raise ValueError("Enter a valid cash price.")
+        if self.has_price_range:
+            if not self.min_cash_price <= requested <= self.max_cash_price:
+                raise ValueError("Cash price must stay within the selected deal price range.")
+            return requested
+        if requested != price:
+            raise ValueError("This phone has a fixed HQ price. Prices can only be changed by HQ.")
+        return price
+
+    @property
+    def is_published(self) -> bool:
+        return self.publication_status == self.STATUS_PUBLISHED and self.is_active
+
+    @property
+    def display_brand(self) -> str:
+        from .brand_utils import brand_display_name
+        return brand_display_name(self.brand.name)
+
+    @property
+    def display_name(self) -> str:
+        brand = self.display_brand
+        name = self.model_name.strip()
+        return name if name.lower().startswith(brand.lower()) else f"{brand} {name}"
+
+    @property
+    def spec_label(self) -> str:
+        from .brand_utils import spec_label
+        return spec_label(self.specs)
+
+    @property
+    def photo(self):
+        from .device_media import photo_for_deal
+        return photo_for_deal(self)
+
+    @property
+    def has_conflicting_prices(self) -> bool:
+        cash, default = Decimal(self.cash_price or 0), Decimal(self.default_cash_price or 0)
+        return cash > 0 and default > 0 and cash != default
+
+    def publication_blockers(self) -> list[str]:
+        """Reasons this offer may not be published. Empty list = publishable."""
+        blockers = []
+        if self.selling_price <= 0:
+            blockers.append("Set a cash selling price.")
+        if self.has_conflicting_prices:
+            blockers.append("Two different cash prices are stored. Save the correct price first.")
+        if not self.photo:
+            blockers.append("Add a verified photo of this exact model.")
+        from .brand_utils import brand_logo_path
+        if not brand_logo_path(self.brand.name):
+            blockers.append("Brand has no verified logo.")
+        if not self.model_name.strip():
+            blockers.append("Model name is missing.")
+        return blockers
+
+    def pricing_warnings(self) -> list[str]:
+        """Data-quality signals HQ should check; never auto-corrected."""
+        warnings = []
+        cash, default = Decimal(self.cash_price or 0), Decimal(self.default_cash_price or 0)
+        if cash > 0 and default > 0 and cash != default:
+            ratio = max(cash, default) / min(cash, default)
+            note = " (about 10× apart; possible typing error)" if Decimal("9") <= ratio <= Decimal("11") else ""
+            warnings.append(
+                f"Two different prices are stored: MWK {cash:,.0f} and MWK {default:,.0f}{note}. "
+                f"Quotes use MWK {self.selling_price:,.0f}. Save the correct price to fix this."
+            )
+        if self.procurement_cost and self.selling_price and self.procurement_cost >= self.selling_price:
+            warnings.append("Cash price is not above the handset cost.")
+        from .brand_utils import canonical_brand
+        if canonical_brand(self.brand.name) != self.brand.name.strip():
+            warnings.append(f"Brand is stored as “{self.brand.name}”; it should be {canonical_brand(self.brand.name)}.")
+        return warnings
+
     def __str__(self):
         return f"{self.brand.name} {self.model_name} {self.specs}"
+
+
+class DealPriceChange(models.Model):
+    """Immutable record of every HQ pricing/publication change to an offer."""
+
+    deal = models.ForeignKey(DeviceDeal, on_delete=models.PROTECT, related_name="price_changes")
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="deal_price_changes",
+    )
+    changed_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    effective_at = models.DateTimeField()
+    from_version = models.PositiveIntegerField()
+    to_version = models.PositiveIntegerField()
+    previous = models.JSONField(default=dict)
+    new = models.JSONField(default=dict)
+    publication_status = models.CharField(max_length=12)
+    note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-changed_at"]
+
+    def changed_fields(self):
+        return [key for key in sorted(set(self.previous) | set(self.new)) if self.previous.get(key) != self.new.get(key)]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Price history is immutable.")
+        return super().save(*args, **kwargs)

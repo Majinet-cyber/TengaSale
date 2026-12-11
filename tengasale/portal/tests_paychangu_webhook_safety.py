@@ -124,8 +124,9 @@ def test_correctly_signed_and_verified_webhook_credits_once(pending_tx, contract
     pending_tx.refresh_from_db()
     contract.refresh_from_db()
     assert pending_tx.status == PaymentTransaction.STATUS_PAID
-    assert pending_tx.balance_before == Decimal("135000")
-    assert pending_tx.balance_after == Decimal("130000")
+    # 150,000 total − (15,000 confirmed deposit + 15,000 repayments) = 120,000
+    assert pending_tx.balance_before == Decimal("120000")
+    assert pending_tx.balance_after == Decimal("115000")
     assert contract.amount_paid == Decimal("20000")
 
 
@@ -206,7 +207,7 @@ def test_crash_while_crediting_rolls_back_paid_status(pending_tx, contract, live
 
 @override_settings(PAYCHANGU_WEBHOOK_SECRET="")
 def test_overpayment_is_recorded_and_surfaced_not_silently_lost(contract, live_provider):
-    contract.amount_paid = Decimal("148000")
+    contract.amount_paid = Decimal("133000")  # + 15,000 deposit: 2,000 left to pay
     contract.save(update_fields=["amount_paid"])
     tx = PaymentTransaction.objects.create(
         payment_contract=contract,
@@ -221,7 +222,8 @@ def test_overpayment_is_recorded_and_surfaced_not_silently_lost(contract, live_p
     tx.refresh_from_db()
     contract.refresh_from_db()
     assert tx.status == PaymentTransaction.STATUS_PAID  # money really arrived
-    assert contract.amount_paid == contract.total_amount  # only the balance is applied
+    assert contract.amount_paid == Decimal("135000")  # only the 2,000 balance is applied
+    assert contract.remaining_amount == Decimal("0")
     assert contract.status == PaymentContract.STATUS_COMPLETED
     event = AuditLog.objects.get(detail__event="unapplied_amount")
     assert Decimal(event.detail["unapplied"]) == Decimal("3000")

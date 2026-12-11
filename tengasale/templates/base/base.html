@@ -29,7 +29,7 @@
     <link rel="stylesheet" href="{% static 'css/tenga-card-system.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-signal.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-type-system.css' %}?v=2.0.0">
-    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.1.0">
+    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.2.2">
     {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-sales-pulse.css' %}?v=2.1.0" data-testid="hq-sales-pulse-theme">{% endif %}
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
     <style>
@@ -217,7 +217,8 @@
                         <div class="hq-more-sheet__head"><div><span>HQ</span><h2 id="hq-more-title">All tools</h2></div><button type="button" data-hq-more-close aria-label="Close"><i class="bi bi-x-lg"></i></button></div>
                         <div class="hq-more-sheet__grid">
                             <a href="#hq-all-tools" data-hq-more-directory><i class="bi bi-grid"></i><span>All HQ tools</span></a>
-                            <a href="{% url 'hq_deals' %}"><i class="bi bi-phone"></i><span>Devices</span></a>
+                            <a href="{% url 'hq_products' %}" data-testid="more-products"><i class="bi bi-phone"></i><span>Products &amp; Pricing</span></a>
+                            <a href="{% url 'hq_communications' %}" data-testid="more-communications"><i class="bi bi-chat-dots"></i><span>USSD &amp; SMS</span></a>
                             <a href="{% url 'hq_underwriter_queue' %}"><i class="bi bi-person-check"></i><span>Underwriters</span></a>
                             <a href="{% url 'hq_payment_collections' %}"><i class="bi bi-credit-card"></i><span>Finance</span></a>
                             <a href="{% url 'upya_portfolio' %}" data-testid="more-upya"><i class="bi bi-cloud-check"></i><span>Upya</span></a>

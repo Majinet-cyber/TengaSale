@@ -11,6 +11,7 @@ urlpatterns = [
     path("<int:app_id>/customer/send-otp/", views.send_phone_otp, name="send_phone_otp"),
     path("<int:app_id>/customer/verify-otp/", views.verify_phone_otp, name="verify_phone_otp"),
     path("<int:app_id>/device/", views.choose_device, name="choose_device"),
+    path("<int:app_id>/device/quote/", views.choose_device_quote, name="choose_device_quote"),
     path("<int:app_id>/kyc/", views.kyc_capture, name="kyc_capture"),
     path("<int:app_id>/kyc/save-image/", views.kyc_save_image, name="kyc_save_image"),
     path("<int:app_id>/location/", views.location_details, name="location_details"),

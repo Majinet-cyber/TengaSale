@@ -2,7 +2,7 @@ from django.shortcuts import render
 from accounts.decorators import merchant_required
 from core.commercial import ALLOWED_CONTRACT_TERMS, EARLY_PAYOFF_DISCOUNTS
 from .brand_utils import BRAND_STATIC_LOGOS, PREFERRED_BRAND_ORDER, brand_logo_url, canonical_brand, ordered_brand_names
-from .models import DeviceBrand, DeviceDeal
+from .models import DeviceDeal  # noqa: F401
 
 # Brand accent colours used in the UI
 BRAND_ACCENTS = {
@@ -16,11 +16,10 @@ BRAND_ACCENTS = {
 
 @merchant_required
 def all_deals(request):
-    deals = DeviceDeal.objects.filter(is_active=True, brand__is_active=True).select_related("brand").order_by(
-        "brand__name",
-        "model_name",
-        "specs",
-    )
+    from .catalog import merchant_offer_queryset, offer_payload
+
+    # Same published, HQ-priced catalogue that choose_device enforces server-side.
+    deals = merchant_offer_queryset()
 
     # Normalise brand name in each deal object for display (no DB write)
     for deal in deals:
@@ -28,24 +27,14 @@ def all_deals(request):
 
     deal_options = [
         {
-            "id": deal.id,
-            "brand": deal._canonical_brand,
-            "brand_logo_url": (
-                deal.brand.logo.url
-                if deal.brand.logo
-                else brand_logo_url(BRAND_STATIC_LOGOS.get(deal._canonical_brand, ""))
-            ),
-            "model_name": deal.model_name,
-            "specs": deal.specs,
-            "min_cash_price": str(deal.min_cash_price),
-            "max_cash_price": str(deal.max_cash_price),
-            "default_cash_price": str(deal.default_cash_price or deal.cash_price),
+            **offer_payload(deal),
+            "min_cash_price": str(deal.min_cash_price if deal.has_price_range else deal.selling_price),
+            "max_cash_price": str(deal.max_cash_price if deal.has_price_range else deal.selling_price),
+            "default_cash_price": str(deal.selling_price),
             "deposit_percent": str(deal.deposit_percent),
             "loan_multiplier": str(deal.loan_multiplier),
             "term_months": deal.term_months,
-            "stock_status": deal.get_stock_status_display(),
             "is_lock_ready": deal.is_lock_ready,
-            "condition": deal.get_condition_display(),
             "term_discounts": {
                 str(term): str(EARLY_PAYOFF_DISCOUNTS.get(term, 0))
                 for term in ALLOWED_CONTRACT_TERMS
@@ -68,12 +57,8 @@ def all_deals(request):
             **BRAND_ACCENTS.get(name, {"color": "#ff5a00", "bg": "rgba(255,90,0,0.08)"}),
         }
 
-    # Override with DB-uploaded logos when available (higher priority).
-    brand_objects = DeviceBrand.objects.filter(is_active=True)
-    for b in brand_objects:
-        canon = canonical_brand(b.name)
-        if canon in brand_info and b.logo:
-            brand_info[canon]["logo_url"] = b.logo.url
+    # One canonical, verified logo per brand (deals.brand_utils). Uploaded
+    # DeviceBrand.logo files are no longer used, so pages cannot disagree.
 
     # Count deals per canonical brand
     for deal in deals:

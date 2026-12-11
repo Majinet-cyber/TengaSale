@@ -1,5 +1,5 @@
 {% extends "sales/base.html" %}
-{% load static ts_filters %}
+{% load static tenga_catalog ts_filters %}
 
 {% block page_title %}Summary - {{ app.application_number }}{% endblock %}
 
@@ -99,14 +99,31 @@
   </div>
 
   {% if app.deal %}
-  <div class="ts-review-card">
+  <div class="ts-review-card" data-testid="uw-device-card">
     <div class="ts-review-card__title">Deal</div>
+    <div class="tg-device-card">
+      {% device_photo app.deal "thumb" %}
+      <div class="tg-device-card__body">
+        <span class="tg-device-card__brand">{% brand_mark app.deal.brand.name 16 %}</span>
+        <strong>{{ app.deal.display_name }}</strong>
+        <span>{{ app.deal.spec_label|default:app.deal.specs }} · {{ app.deal.get_condition_display }}</span>
+      </div>
+    </div>
     <div class="ts-review-row"><span>Smartphone</span><strong>{{ app.deal }}</strong></div>
     <div class="ts-review-row"><span>Cash Price</span><strong class="ts-money ts-money--cash">{{ app.selected_cash_price|mwk }}</strong></div>
     <div class="ts-review-row"><span>Deposit</span><strong class="ts-money ts-money--deposit">{{ app.calculated_deposit_amount|mwk }}</strong></div>
     <div class="ts-review-row"><span>Daily Repayment</span><strong class="ts-money ts-money--daily">{{ app.calculated_daily_payment|mwk }}</strong></div>
     <div class="ts-review-row"><span>Monthly (30-day)</span><strong class="ts-money ts-money--monthly">{{ app.calculated_monthly_payment|mwk }}</strong></div>
     <div class="ts-review-row"><span>Total Contract</span><strong class="ts-money ts-money--total">{{ app.calculated_total_loan|mwk }}</strong></div>
+    {% with q=app.quote_snapshot %}
+    {% if q %}
+    <div class="ts-review-row" data-testid="uw-quote-snapshot"><span>Plan quoted</span><strong>{{ q.installment_count }} × {{ q.installment|mwk }} {{ q.frequency }}{% if q.final_installment and q.final_installment != q.installment %} (last {{ q.final_installment|mwk }}){% endif %}</strong></div>
+    <div class="ts-review-row"><span>Quoted</span><strong>{{ app.quoted_at|date:"d M Y H:i" }} · price v{{ app.quote_pricing_version }}</strong></div>
+    {% if app.quote_is_stale %}<p class="tg-callout tg-callout--warn" role="status">HQ changed this offer's price after the quote. The customer's quote above is what they saw; check before approving.</p>{% endif %}
+    {% else %}
+    <div class="ts-review-row"><span>Plan quoted</span><strong><span class="ts-missing-field">No saved quote (older application)</span></strong></div>
+    {% endif %}
+    {% endwith %}
   </div>
   {% endif %}
 

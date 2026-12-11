@@ -304,21 +304,16 @@ def choose_device(request, app_id):
     if not customer_details_complete(app):
         messages.warning(request, "Complete customer details before choosing a deal.")
         return redirect("edit_customer_details", app_id=app.id)
-    deals = DeviceDeal.objects.filter(is_active=True, brand__is_active=True).select_related("brand").order_by(
-        "brand__name",
-        "model_name",
-        "specs",
-    )
+    from deals.catalog import merchant_offer_queryset, offer_payload
+
+    deals = merchant_offer_queryset()
     deal_options = [
         {
-            "id": deal.id,
-            "brand": canonical_brand(deal.brand.name),
+            **offer_payload(deal),
             "brand_logo_url": get_brand_logo(deal.brand.name),
-            "model_name": deal.model_name,
-            "specs": deal.specs,
-            "min_cash_price": str(deal.min_cash_price),
-            "max_cash_price": str(deal.max_cash_price),
-            "default_cash_price": str(deal.default_cash_price),
+            "min_cash_price": str(deal.min_cash_price if deal.has_price_range else deal.selling_price),
+            "max_cash_price": str(deal.max_cash_price if deal.has_price_range else deal.selling_price),
+            "default_cash_price": str(deal.selling_price),
             "deposit_percent": str(deal.deposit_percent),
             "loan_multiplier": str(deal.loan_multiplier),
             "term_months": deal.term_months,
@@ -341,6 +336,8 @@ def choose_device(request, app_id):
     brand_cards = []
     for name in brand_names:
         count = sum(1 for d in deals if canonical_brand(d.brand.name) == name)
+        if not count:
+            continue
         brand_cards.append({
             "name": name,
             "label": "Redmi" if name == "Redmi/Xiaomi" else name,
@@ -362,15 +359,16 @@ def choose_device(request, app_id):
         if not deal:
             form_error = "Select an available device deal before continuing."
         else:
+            # The price is HQ-controlled: a tampered or stale value is rejected here,
+            # never trusted from the browser.
             try:
-                selected_cash_price = Decimal(selected_cash_price_raw or deal.default_cash_price)
-            except (InvalidOperation, TypeError):
+                selected_cash_price = deal.allowed_cash_price(selected_cash_price_raw)
+            except ValueError as exc:
                 selected_cash_price = None
+                form_error = str(exc)
 
             if selected_cash_price is None:
-                form_error = "Enter a valid cash price."
-            elif selected_cash_price < deal.min_cash_price or selected_cash_price > deal.max_cash_price:
-                form_error = "Cash price must stay within the selected deal price range."
+                form_error = form_error or "Enter a valid cash price."
             else:
                 from core.commercial import ALLOWED_CONTRACT_TERMS, normalize_term_months
 
@@ -382,7 +380,15 @@ def choose_device(request, app_id):
                     form_error = "Contract term must be 3, 6, or 12 months."
                 else:
                     term_months = normalize_term_months(term_months, for_new_contract=True)
+                    previous_quote = dict(app.quote_snapshot or {})
                     app.apply_deal_selection(deal, selected_cash_price, term_months=term_months)
+                    if previous_quote and previous_quote != app.quote_snapshot:
+                        from core.models import AuditLog
+                        AuditLog.objects.create(
+                            user=request.user, action="application_requoted", object_type="FinancingApplication",
+                            object_id=str(app.pk),
+                            detail={"previous": previous_quote, "new": app.quote_snapshot},
+                        )
                     app.status = "device_selection"
                     app.save(
                         update_fields=[
@@ -401,6 +407,9 @@ def choose_device(request, app_id):
                             "calculated_3_month_total",
                             "calculated_3_month_monthly",
                             "calculated_3_month_daily",
+                            "quote_snapshot",
+                            "quote_pricing_version",
+                            "quoted_at",
                             "status",
                         ]
                     )
@@ -421,6 +430,35 @@ def choose_device(request, app_id):
             "form_error": form_error,
         },
     )
+
+
+@merchant_required
+def choose_device_quote(request, app_id):
+    """Server-calculated quote for the merchant offer card (deals.quote).
+
+    Ownership is enforced by merchant_application; the price is validated by the
+    offer's HQ rules, so the browser can only *ask* for a quote, never set one."""
+    merchant_application(request, app_id)
+    from deals.catalog import merchant_offer_queryset
+    from deals.quote import quote_for_deal
+
+    deal = merchant_offer_queryset().filter(pk=request.GET.get("deal")).first()
+    if not deal:
+        return JsonResponse({"ok": False, "error": "This phone is not available."}, status=404)
+    try:
+        price = deal.allowed_cash_price(request.GET.get("price") or None)
+        term = int(request.GET.get("term") or deal.term_months)
+    except (ValueError, TypeError) as exc:
+        return JsonResponse({"ok": False, "error": str(exc) or "Invalid request."}, status=400)
+    offer = quote_for_deal(deal, cash_price=price, term_months=term)
+    if not offer.is_valid:
+        return JsonResponse({"ok": False, "error": " ".join(offer.errors)}, status=400)
+    data = offer.snapshot()
+    data["early_payoff"] = {
+        str(t): str((offer.contract_total * (Decimal("100") - d) / Decimal("100")).quantize(Decimal("1")))
+        for t, d in EARLY_PAYOFF_DISCOUNTS.items() if t < offer.term_months
+    }
+    return JsonResponse({"ok": True, "quote": data})
 
 
 @merchant_required
