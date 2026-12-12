@@ -3128,3 +3128,7 @@ img, video, canvas, svg {
   .app-shell { box-shadow: none; max-width: 100%; }
   .ts-doc-layout { max-width: 100%; padding: 0; }
 }
+
+/* KYC review card: exactly one of image / placeholder / fallback is visible. */
+.kyc-smart-card [hidden] { display: none !important; }
+.kyc-smart-card__try { min-height: 36px; padding: 0 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }

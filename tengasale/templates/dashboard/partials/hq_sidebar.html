@@ -1,14 +1,23 @@
-{% with current_url=request.resolver_match.url_name %}
-<div class="hq-navigation">
-<nav class="tenga-segmented-nav" aria-label="HQ primary navigation">
-<a href="{% url 'hq_dashboard' %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %}><i class="bi bi-command" aria-hidden="true"></i><span>Command</span></a>
-<a href="{% url 'hq_applications' %}" {% if current_url == 'hq_applications' %}aria-current="page"{% endif %}><i class="bi bi-files" aria-hidden="true"></i><span>Applications</span></a>
-<a href="{% url 'hq_portfolio' %}" {% if current_url == 'hq_portfolio' %}aria-current="page"{% endif %}><i class="bi bi-graph-up" aria-hidden="true"></i><span>Portfolio</span></a>
-<a href="{% url 'hq_payment_collections' %}" {% if current_url == 'hq_payment_collections' %}aria-current="page"{% endif %}><i class="bi bi-credit-card" aria-hidden="true"></i><span>Collections</span></a>
-<a href="{% url 'device_lock:hq_lock_centre' %}" {% if current_url == 'hq_lock_centre' %}aria-current="page"{% endif %}><i class="bi bi-phone" aria-hidden="true"></i><span>Devices</span></a>
-<a href="{% url 'hq_products' %}" {% if current_url == 'hq_products' or current_url == 'hq_product_edit' %}aria-current="page"{% endif %}><i class="bi bi-tags" aria-hidden="true"></i><span>Products</span></a>
-<a href="{% url 'hq_reports' %}" {% if current_url == 'hq_reports' %}aria-current="page"{% endif %}><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Reports</span></a>
-</nav>
-<details class="hq-all-tools" id="hq-all-tools"><summary><i class="bi bi-grid" aria-hidden="true"></i> All tools <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>{% include "dashboard/partials/hq_tool_directory.html" %}</details>
-</div>
-{% endwith %}
+{# HQ workspace rail (desktop). Phones use the bottom bar; both share the More tools panel. #}
+<aside class="hq-rail" data-testid="hq-rail">
+  <nav class="hq-rail__nav" aria-label="HQ primary navigation">
+    <p class="hq-rail__group" id="hq-rail-workspace">Workspace</p>
+    <ul aria-labelledby="hq-rail-workspace">
+      <li><a href="{% url 'hq_dashboard' %}" {% if hq_section == 'home' %}aria-current="page"{% endif %} data-testid="rail-home"><i class="bi bi-house" aria-hidden="true"></i><span>Home</span></a></li>
+      <li><a href="{% url 'hq_applications' %}" {% if hq_section == 'cases' %}aria-current="page"{% endif %} data-testid="rail-cases"><i class="bi bi-folder2" aria-hidden="true"></i><span>Cases</span></a></li>
+      <li><a href="{% url 'hq_payment_collections' %}" {% if hq_section == 'collections' %}aria-current="page"{% endif %} data-testid="rail-collections"><i class="bi bi-credit-card-2-front" aria-hidden="true"></i><span>Collections</span></a></li>
+      <li><a href="{% url 'hq_portfolio' %}" {% if hq_section == 'portfolio' %}aria-current="page"{% endif %} data-testid="rail-portfolio"><i class="bi bi-stack" aria-hidden="true"></i><span>Portfolio</span></a></li>
+      <li><a href="{% url 'hq_devices' %}" {% if hq_section == 'devices' %}aria-current="page"{% endif %} data-testid="rail-devices"><i class="bi bi-phone" aria-hidden="true"></i><span>Devices</span></a></li>
+    </ul>
+    <p class="hq-rail__group" id="hq-rail-manage">Manage</p>
+    <ul aria-labelledby="hq-rail-manage">
+      <li><a href="{% url 'hq_products' %}" {% if hq_section == 'products' %}aria-current="page"{% endif %} data-testid="rail-products"><i class="bi bi-tag" aria-hidden="true"></i><span>Products &amp; pricing</span></a></li>
+      <li><a href="{% url 'hq_users' %}" {% if hq_section == 'people' %}aria-current="page"{% endif %} data-testid="rail-people"><i class="bi bi-people" aria-hidden="true"></i><span>People</span></a></li>
+      <li><a href="{% url 'hq_communications' %}" {% if hq_section == 'communications' %}aria-current="page"{% endif %} data-testid="rail-communications"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span>Communications</span></a></li>
+      <li><a href="{% url 'hq_reports' %}" {% if hq_section == 'reports' %}aria-current="page"{% endif %} data-testid="rail-reports"><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Reports</span></a></li>
+      <li><button type="button" data-hq-more-open aria-controls="hq-more-sheet" aria-expanded="false" {% if hq_section == 'more' %}aria-current="page"{% endif %} data-testid="rail-more"><i class="bi bi-grid" aria-hidden="true"></i><span>More tools</span></button></li>
+    </ul>
+  </nav>
+  <a class="hq-rail__help" href="{% url 'support_dashboard' %}"><i class="bi bi-question-circle" aria-hidden="true"></i><span>Help &amp; support</span></a>
+  <a class="hq-rail__version" href="{% url 'about_tenga' %}" data-testid="version-label">Tenga v{{ app_version }}</a>
+</aside>

@@ -491,3 +491,27 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
   .tl-dark .hero-products .hero-product { aspect-ratio: 4 / 3; }
   .tl-dark .hero-solar-card { aspect-ratio: auto; }
 }
+
+/* ── Alignment pass (merchant & public site brief §5) ───────────────────── */
+/* FAQ: one centred column, heading directly over the accordion (no empty left column). */
+.tl-dark .faq-layout { grid-template-columns: minmax(0, 760px) !important; justify-content: center; gap: 20px !important; }
+.tl-dark .faq-layout .section-head { justify-items: center; text-align: center; margin-bottom: 4px; }
+.tl-dark .faq-list { width: 100%; }
+.tl-dark .faq-item summary, .tl-dark .faq-item p { text-align: left; }
+/* Phones: badge, heading, line, both actions and the product share one centre axis. */
+@media (max-width: 699px) {
+  .tl-dark .hero-copy { justify-items: center; text-align: center; }
+  .tl-dark .hero-badge { justify-self: center; }
+  .tl-dark .hero-text { max-width: 34ch; margin-inline: auto; }
+  .tl-dark .hero-actions { width: 100%; max-width: 360px; justify-content: center; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tl-dark .hero-actions .button { max-width: none; width: 100%; min-width: 0; }
+  .tl-dark .hero-visual { justify-self: center; margin-inline: auto; text-align: center; }
+  .tl-dark .section-head { justify-items: center; text-align: center; }
+  .tl-dark .section-head .lead { justify-self: center !important; }
+}
+@media (max-width: 359px) { .tl-dark .hero-actions { grid-template-columns: 1fr; } }
+/* Why Tenga: two dated facts, stacked on phones, beside the story on desktop. */
+.tl-dark .why-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; align-content: start; }
+.tl-dark .why-facts .why-cite { justify-self: start; margin-top: 6px; font-size: .78rem; color: #a3adc2; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(163,173,194,.45); }
+.tl-dark .why-facts .why-cite:hover { color: #ffb27a; }
+@media (max-width: 699px) { .tl-dark .why-story { justify-items: center; text-align: center; margin-inline: auto; } }

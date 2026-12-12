@@ -56,12 +56,24 @@
           <small id="deposit_help">Policy: {{ deposit_min|floatformat:"-2" }}–{{ deposit_max|floatformat:"-2" }}%.</small>
           {% if errors.deposit_percent %}<small class="tg-field__error">{{ errors.deposit_percent }}</small>{% endif %}
         </div>
-        <div class="tg-field {% if errors.term_months %}has-error{% endif %}">
-          <label for="term_months">Duration</label>
-          <select id="term_months" name="term_months">{% for t in term_choices %}<option value="{{ t }}" {% if raw %}{% if raw.term_months == t|stringformat:"s" %}selected{% endif %}{% elif deal.term_months == t %}selected{% endif %}>{{ t }} months</option>{% endfor %}</select>
-          {% if errors.term_months %}<small class="tg-field__error">{{ errors.term_months }}</small>{% endif %}
-        </div>
       </div>
+      <fieldset class="tg-plans {% if errors.terms %}has-error{% endif %}" data-testid="plan-editor" aria-describedby="plans_help{% if errors.terms %} plans_err{% endif %}">
+        <legend>Plan lengths</legend>
+        <input type="hidden" name="plans_form" value="1">
+        <p id="plans_help" class="tg-plans__help">12 months is the reference total. Shorter plans need a discount so they cost less.</p>
+        {% for row in plan_rows %}
+        <div class="tg-plan-row {% if row.error %}has-error{% endif %}">
+          <label class="tg-plan-row__toggle"><input type="checkbox" name="term_enabled_{{ row.term }}" {% if row.enabled %}checked{% endif %} data-testid="plan-enabled-{{ row.term }}"> {{ row.term }} months</label>
+          {% if row.term == 12 %}
+            <span class="tg-plan-row__fixed">Reference price</span>
+          {% else %}
+            <label class="tg-plan-row__discount"><span class="visually-hidden">{{ row.term }}-month discount</span><input name="term_discount_{{ row.term }}" inputmode="decimal" value="{{ row.discount }}" placeholder="e.g. 15" aria-label="{{ row.term }}-month discount (%)" data-testid="plan-discount-{{ row.term }}"><span aria-hidden="true">% off</span></label>
+          {% endif %}
+          {% if row.error %}<small class="tg-field__error">{{ row.error }}</small>{% endif %}
+        </div>
+        {% endfor %}
+        {% if errors.terms %}<small class="tg-field__error" id="plans_err" data-testid="plans-error">{{ errors.terms }}</small>{% endif %}
+      </fieldset>
       <div class="tg-field-row">
         <div class="tg-field {% if errors.installment_frequency %}has-error{% endif %}">
           <label for="installment_frequency">Instalments</label>

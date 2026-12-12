@@ -1,4 +1,4 @@
-{% extends "base/base.html" %}
+{% extends "public/shell.html" %}
 {% load static ts_filters %}
 
 {% block page_title %}Payment History — {{ contract.payg_number|default:contract.contract_number }}{% endblock %}
@@ -19,7 +19,7 @@
   </div>
 
   <header class="cpd-section" style="border-top:none;padding-top:0;">
-    <div class="cpd-label">TengaSale PayG</div>
+    <div class="cpd-label">Tenga PayG</div>
     <h1 class="cpd-contract-num">{{ contract.payg_number|default:contract.contract_number }}</h1>
     {% if contract.customer_name %}<p class="cpd-payg-customer">{{ contract.customer_name }}</p>{% endif %}
     {% include "portal/components/_financial_summary.html" with fin_items=history_fin_items fin_percent=contract.progress_percent %}

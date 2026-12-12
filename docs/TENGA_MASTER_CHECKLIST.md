@@ -25,7 +25,7 @@ Status values: **Passed (local)** · **Failed** · **Blocked externally** · **N
 | FAQ / disclosures dark in every state, one icon | landing CSS (resets `website.css` light `.faq-item` rules) | regression test | Passed (local) |
 
 ### itel root cause
-The catalogue only publishes offers that are sellable (`deals/catalog.py` `sellable()`). In the local copy of the data the only itel offer, **itel P80 4+128**, has two different stored cash prices (`cash_price` 770,000 and `default_cash_price` 77,000). `publication_blockers()` returns “Two different cash prices are stored”, so it is withheld from the public site and the brand row lost its itel tab (the row was built from published offers). Fix applied: the brand row is now fixed (itel, TECNO, Samsung) and shows “Ask about itel” when nothing is on sale. **HQ action:** open Products → itel P80, confirm the real cash price and Save & publish. No price was invented. Production data could not be read from this session; A100C and CITY 200 have no records in the local data.
+The catalogue only publishes sellable offers (`deals/catalog.py` `sellable()`). itel P80 had two different stored cash prices (770,000 and a mistyped 77,000), so it was withheld. **Fixed:** the owner confirmed MWK 770,000; migration `deals/0011_fix_itel_p80_price` corrects only that exact conflict and bumps the pricing version. It applies to production when this branch is deployed.
 
 ## Staff (earlier briefs)
 

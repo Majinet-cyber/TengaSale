@@ -1,0 +1,17 @@
+{# HQ top bar: country, notifications, Add user, then one account menu holding support, profile and secure logout. #}
+<div class="tenga-topbar__actions hq-topbar__actions">
+<span class="hq-topbar__country">{% include "includes/flag_pill.html" %}<span class="hq-topbar__country-name" aria-hidden="true" data-label="Malawi"></span></span>
+<a href="{% url 'notifications_list' %}" class="tenga-icon-action notification-button" aria-label="Notifications ({{ unread_notification_count|default:0 }} unread)" title="Notifications" data-testid="topbar-notifications"><i class="bi bi-bell" aria-hidden="true"></i>{% if unread_notification_count %}<span class="tenga-notification-count notification-count notification-count--live">{{ unread_notification_count }}</span>{% endif %}</a>
+<a class="hq-add-user" aria-label="Add user" href="{% url 'hq_users' %}?add=1#add-user" data-testid="topbar-add-user"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>Add user</span></a>
+<details class="hq-account" data-testid="topbar-account-menu">
+<summary aria-label="Account menu for {{ request.user.get_full_name|default:request.user.username }}"><span class="hq-account__avatar" aria-hidden="true">{% if request.user.first_name %}{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}{% else %}{{ request.user.username|slice:":2"|upper }}{% endif %}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+<div class="hq-account__menu">
+<p class="hq-account__who"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Tenga HQ</small></p>
+<button type="button" class="hq-account__update" data-tenga-update-open hidden><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Update available</button>
+<a href="{% url 'about_tenga' %}"><i class="bi bi-info-circle" aria-hidden="true"></i>About Tenga · v{{ app_version }}</a>
+<a href="{% url 'profile_settings' %}" data-testid="topbar-account"><i class="bi bi-person" aria-hidden="true"></i>Profile settings</a>
+{% if tengasale_whatsapp_link %}<a href="{{ tengasale_whatsapp_link }}" target="_blank" rel="noopener noreferrer" data-testid="topbar-whatsapp"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp support</a>{% else %}<a href="{% url 'website_contact' %}" data-testid="topbar-whatsapp"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp support</a>{% endif %}
+<form method="post" action="{% url 'logout' %}" class="logout-form" data-no-loading>{% csrf_token %}<button type="submit" data-testid="topbar-logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out</button></form>
+</div>
+</details>
+</div>

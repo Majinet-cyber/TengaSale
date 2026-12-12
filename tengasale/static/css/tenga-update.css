@@ -1,0 +1,37 @@
+/* Refresh-to-update notice: one compact card, lower corner on desktop,
+   above the phone navigation on mobile. Never full screen, never automatic. */
+.tenga-update { --tu-bottom: 0px; position: fixed; z-index: 120; right: 20px; bottom: 20px; display: grid; gap: 10px; width: min(360px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid #e4e8ef; border-radius: 14px; background: #fff; color: #1c2230; box-shadow: 0 16px 40px rgba(16, 24, 40, .16); font: 400 .9375rem/1.4 Inter, system-ui, sans-serif; box-sizing: border-box; }
+.tenga-update[hidden] { display: none; }
+.tenga-update.is-top { top: calc(76px + env(safe-area-inset-top)); bottom: auto; }
+.tenga-update__text { display: grid; gap: 2px; }
+.tenga-update__text strong { font-weight: 700; }
+.tenga-update__sub { color: #5b6577; font-size: .875rem; }
+.tenga-update.is-warning .tenga-update__sub { color: #9a3412; font-weight: 600; }
+.tenga-update__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.tenga-update button { min-height: 44px; border: 0; border-radius: 10px; font: inherit; font-weight: 650; cursor: pointer; }
+.tenga-update__primary { padding: 0 16px; background: var(--tenga-brand-orange, #f4511e); color: #fff; }
+.tenga-update__primary:hover { background: var(--tenga-brand-orange-hover, #d94213); }
+.tenga-update__primary:disabled { opacity: .7; cursor: progress; }
+.tenga-update__quiet { padding: 0 12px; background: transparent; color: #3a4356; }
+.tenga-update__quiet:hover { background: #f1f3f7; }
+.tenga-update__link { padding: 0 6px; background: none; color: #1d5fd1; text-decoration: underline; text-underline-offset: 3px; }
+.tenga-update :focus-visible { outline: 2px solid #1d5fd1; outline-offset: 2px; }
+.tenga-update--done { display: flex; align-items: center; gap: 10px; width: auto; max-width: calc(100vw - 32px); font-weight: 650; }
+.tenga-update--done .bi { color: #16855a; font-size: 1.1rem; }
+.tenga-update-notes { width: min(440px, calc(100vw - 32px)); padding: 22px 24px; border: 0; border-radius: 16px; color: #1c2230; box-shadow: 0 24px 60px rgba(16, 24, 40, .24); font: 400 .9375rem/1.5 Inter, system-ui, sans-serif; }
+.tenga-update-notes::backdrop { background: rgba(16, 24, 40, .4); }
+.tenga-update-notes h2 { margin: 0; font-size: 1.125rem; font-weight: 750; }
+.tenga-update-notes__date { margin: 4px 0 12px; color: #687386; font-size: .8125rem; }
+.tenga-update-notes ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.tenga-update-notes__actions { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.tenga-update-notes__actions a { color: #1d5fd1; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.tenga-update-notes__actions button { min-height: 44px; padding: 0 18px; border: 1px solid #e4e8ef; border-radius: 10px; background: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+.tenga-update-pill { min-height: 36px; padding: 0 12px; border: 1px solid #fed7c3; border-radius: 999px; background: #fff4ee; color: #b4380f; font: 650 .8125rem/1 Inter, system-ui, sans-serif; cursor: pointer; }
+.tenga-update-pill[hidden] { display: none; }
+.tenga-version-label { color: inherit; opacity: .7; font-size: .75rem; text-decoration: none; font-variant-numeric: tabular-nums; }
+.tenga-version-label:hover { opacity: 1; text-decoration: underline; }
+@media (max-width: 767px) {
+  .tenga-update { left: 12px; right: 12px; width: auto; bottom: calc(var(--tu-bottom) + 10px + env(safe-area-inset-bottom)); }
+  .tenga-update.is-top { top: calc(68px + env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: no-preference) { .tenga-update { animation: tu-in .2s ease-out; } @keyframes tu-in { from { opacity: 0; transform: translateY(8px); } } }

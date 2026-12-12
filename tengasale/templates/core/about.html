@@ -1,0 +1,5 @@
+{% extends "base/base.html" %}
+{% load static %}
+{% block page_title %}About Tenga{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-about.css' %}?v=1.0.0">{% endblock %}
+{% block content %}{% include "core/_about_body.html" %}{% endblock %}

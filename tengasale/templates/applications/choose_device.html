@@ -23,7 +23,8 @@
         {% csrf_token %}
         <input type="hidden" name="deal_id" id="selected-deal-id">
         <input type="hidden" name="selected_cash_price" id="selected-cash-price">
-        <input type="hidden" name="term_months" id="selected-term-months" value="12">
+        <input type="hidden" name="term_months" id="selected-term-months" value="">
+        <input type="hidden" name="pricing_version" id="selected-pricing-version" value="">
 
         <section class="selection-section{% if 'selected_deal' in app.correction_fields %} has-correction{% endif %}" aria-labelledby="brand-heading">
             <h2 id="brand-heading">Choose brand</h2>
@@ -62,12 +63,8 @@
                 </div>
 
                 <div class="tg-field">
-                    <span class="tg-field__label" id="term-label">Duration</span>
-                    <div class="tg-chips" role="group" aria-labelledby="term-label">
-                        <button type="button" class="tg-chip term-chip" data-term-months="3" aria-pressed="false">3 months</button>
-                        <button type="button" class="tg-chip term-chip" data-term-months="6" aria-pressed="false">6 months</button>
-                        <button type="button" class="tg-chip term-chip is-selected" data-term-months="12" aria-pressed="true">12 months</button>
-                    </div>
+                    <span class="tg-field__label" id="term-label">Plan length</span>
+                    <div class="tg-plan-chips" role="group" aria-labelledby="term-label" data-plan-chips></div>
                 </div>
 
                 <div class="tg-field" data-range-field hidden>
@@ -76,28 +73,26 @@
                     <small>HQ range MWK <span data-min-cash></span> – <span data-max-cash></span></small>
                 </div>
 
-                <div class="tg-quote" data-quote aria-live="polite">
-                    <div class="tg-quote__headline"><span data-q-freq-label>Daily instalment</span><strong data-q-installment>—</strong><small><span data-q-count></span> payments over <span data-q-term></span> months</small></div>
-                    <dl class="tg-quote__rows">
+                <div class="tg-quote" data-quote aria-live="polite" data-testid="merchant-quote">
+                    <dl class="tg-pay-summary">
+                        <div><dt>Pay today</dt><dd data-q-deposit></dd></div>
+                        <div><dt>Then pay</dt><dd><span data-q-installment></span> <small>a <span data-q-freq></span></small></dd></div>
+                        <div class="is-total"><dt>Total payable</dt><dd data-q-total></dd></div>
                         <div><dt>Cash price</dt><dd data-q-cash></dd></div>
-                        <div><dt>Deposit today <small>(<span data-q-deposit-pct></span>% of total)</small></dt><dd data-q-deposit></dd></div>
-                        <div><dt>Paid by instalments</dt><dd data-q-financed></dd></div>
-                        <div data-q-final-row hidden><dt>Final instalment <small>(rounding)</small></dt><dd data-q-final></dd></div>
-                        <div class="tg-quote__total"><dt>Total payable</dt><dd data-q-total></dd></div>
                     </dl>
-                    <p class="tg-quote__note" data-q-early hidden></p>
-                    <div class="tg-early" data-early-panel>
-                        <strong>Pay early, pay less</strong>
-                        <p>On a <span data-term-display>12 months</span> plan, settling the whole balance early earns a discount on the total:</p>
-                        <ul>
-                            <li>Paid off within 6 months · 15% discount</li>
-                            <li>Paid off within 3 months · 25% discount</li>
-                        </ul>
-                        <small>The amounts for this phone are shown above when a discount applies.</small>
-                    </div>
+                    <p class="tg-quote__note" data-q-saving hidden></p>
+                    <details class="tg-schedule">
+                        <summary>Payment schedule</summary>
+                        <dl class="tg-quote__rows">
+                            <div><dt>Deposit <small>(<span data-q-deposit-pct></span>% of total)</small></dt><dd data-q-deposit-2></dd></div>
+                            <div><dt><span data-q-count></span> payments</dt><dd data-q-installment-2></dd></div>
+                            <div data-q-final-row hidden><dt>Final payment</dt><dd data-q-final></dd></div>
+                            <div class="tg-quote__total"><dt>Total over <span data-q-term></span> months</dt><dd data-q-total-2></dd></div>
+                        </dl>
+                    </details>
                     <p class="tg-quote__invalid" data-q-error hidden></p>
                 </div>
-                <p class="tg-quote__note">Deposit unlocks the phone for 7 days. Tenga owns the phone until it is fully paid; it may be locked if payments are missed.</p>
+                <p class="tg-quote__note" data-q-access>Tenga owns the phone until it is fully paid; it may be locked if payments are missed.</p>
             </article>
 
             <button class="tg-btn tg-btn--primary deal-continue-btn" type="submit" data-continue disabled>Continue with this phone</button>
@@ -130,9 +125,10 @@
     var form = $("#deal-form"), endpoint = form.getAttribute("data-quote-endpoint");
     var modelSection = $("[data-model-section]"), specSection = $("[data-spec-section]"), offerSection = $("[data-offer-section]");
     var modelOptions = $("#model-options"), specOptions = $("#spec-options"), filter = $("[data-model-filter]");
-    var slider = $("#cash-price-slider"), hiddenDeal = $("#selected-deal-id"), hiddenPrice = $("#selected-cash-price"), hiddenTerm = $("#selected-term-months");
+    var slider = $("#cash-price-slider"), hiddenDeal = $("#selected-deal-id"), hiddenPrice = $("#selected-cash-price"), hiddenTerm = $("#selected-term-months"), hiddenVersion = $("#selected-pricing-version");
+    var chipBox = $("[data-plan-chips]");
     var continueBtn = $("[data-continue]");
-    var brand = "", model = "", deal = null, term = 12, seq = 0, timer = null;
+    var brand = "", model = "", deal = null, term = 0, seq = 0, timer = null;
     function money(v) { return "MWK " + fmt.format(Math.round(Number(v))); }
     function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
     function byBrand() { return deals.filter(function (d) { return d.brand === brand; }); }
@@ -145,7 +141,26 @@
         } else { frame.appendChild(el("span", "tg-device-photo__missing", "Photo pending")); }
         return frame;
     }
-    function resetOffer() { deal = null; hiddenDeal.value = ""; hiddenPrice.value = ""; offerSection.hidden = true; continueBtn.disabled = true; }
+    function resetOffer() { deal = null; hiddenDeal.value = ""; hiddenPrice.value = ""; hiddenTerm.value = ""; offerSection.hidden = true; continueBtn.disabled = true; }
+    // One button per plan HQ published for this phone: duration, total, genuine saving vs 12 months.
+    function renderPlans(plans) {
+        chipBox.innerHTML = "";
+        if (!plans.some(function (p) { return p.term === term; })) term = plans.length ? plans[plans.length - 1].term : 0;
+        hiddenTerm.value = term || "";
+        plans.forEach(function (p) {
+            var b = el("button", "tg-plan-chip" + (p.term === term ? " is-selected" : "")); b.type = "button";
+            b.dataset.termMonths = p.term; b.setAttribute("aria-pressed", String(p.term === term)); b.setAttribute("data-testid", "plan-" + p.term);
+            b.appendChild(el("strong", "", p.term + " months"));
+            b.appendChild(el("span", "", money(p.total)));
+            if (Number(p.saving) > 0) b.appendChild(el("small", "tg-plan-chip__save", "Save " + money(p.saving)));
+            b.addEventListener("click", function () {
+                term = p.term; hiddenTerm.value = term;
+                chipBox.querySelectorAll("button").forEach(function (x) { var on = x === b; x.classList.toggle("is-selected", on); x.setAttribute("aria-pressed", String(on)); });
+                requestQuote();
+            });
+            chipBox.appendChild(b);
+        });
+    }
 
     function renderModels() {
         var seen = {}, q = (filter.value || "").toLowerCase();
@@ -191,27 +206,31 @@
         $("[data-range-field]").hidden = !ranged;
         slider.min = Math.round(Number(d.min_cash_price)); slider.max = Math.round(Number(d.max_cash_price)); slider.value = Math.round(Number(d.default_cash_price));
         $("[data-min-cash]").textContent = fmt.format(slider.min); $("[data-max-cash]").textContent = fmt.format(slider.max);
-        hiddenDeal.value = d.id; hiddenPrice.value = d.default_cash_price;
+        hiddenDeal.value = d.id; hiddenPrice.value = d.default_cash_price; hiddenVersion.value = d.pricing_version;
+        renderPlans(d.plans || []);
         offerSection.hidden = false; requestQuote();
     }
     function show(q) {
-        var labels = { daily: "Daily instalment", weekly: "Weekly instalment", monthly: "Monthly instalment" };
-        $("[data-q-freq-label]").textContent = labels[q.frequency] || "Instalment";
-        $("[data-q-installment]").textContent = money(q.installment);
-        $("[data-q-count]").textContent = q.installment_count; $("[data-q-term]").textContent = q.term_months;
-        $("[data-q-cash]").textContent = money(q.cash_price); $("[data-q-deposit]").textContent = money(q.deposit);
-        $("[data-q-deposit-pct]").textContent = Number(q.deposit_percent);
-        $("[data-q-financed]").textContent = money(q.amount_financed); $("[data-q-total]").textContent = money(q.total_payable);
+        var per = { daily: "day", weekly: "week", monthly: "month" };
+        var set = function (sel, v) { document.querySelectorAll(sel).forEach(function (n) { n.textContent = v; }); };
+        set("[data-q-deposit], [data-q-deposit-2]", money(q.deposit));
+        set("[data-q-installment], [data-q-installment-2]", money(q.installment));
+        set("[data-q-freq]", per[q.frequency] || q.frequency);
+        set("[data-q-total], [data-q-total-2]", money(q.total_payable));
+        set("[data-q-cash]", money(q.cash_price));
+        set("[data-q-deposit-pct]", Number(q.deposit_percent));
+        set("[data-q-term]", q.term_months);
         var hasFinal = Number(q.final_installment) !== Number(q.installment);
-        $("[data-q-final-row]").hidden = !hasFinal; if (hasFinal) $("[data-q-final]").textContent = money(q.final_installment);
-        var early = Object.keys(q.early_payoff || {}).map(function (t) { return t + " months: " + money(q.early_payoff[t]); });
-        var termDisplay = document.querySelector("[data-term-display]");
-        if (termDisplay) termDisplay.textContent = q.term_months + " months";
-        $("[data-early-panel]").hidden = !early.length;
-        $("[data-q-early]").hidden = !early.length; $("[data-q-early]").textContent = early.length ? "Pay off early: " + early.join(" · ") : "";
+        set("[data-q-count]", hasFinal ? (q.installment_count - 1) : q.installment_count);
+        $("[data-q-final-row]").hidden = !hasFinal; if (hasFinal) set("[data-q-final]", money(q.final_installment));
+        var save = $("[data-q-saving]"); save.hidden = !(Number(q.term_saving) > 0);
+        if (!save.hidden) save.textContent = "Saves " + money(q.term_saving) + " compared with the 12-month plan.";
+        var access = Number(q.unlock_days);
+        $("[data-q-access]").textContent = (access ? "The deposit unlocks the phone for " + access + (access === 1 ? " day. " : " days. ") : "") + "Tenga owns the phone until it is fully paid; it may be locked if payments are missed.";
     }
     function requestQuote() {
         if (!deal) return;
+        if (!term) { var x0 = $("[data-q-error]"); x0.textContent = "No plan is published for this phone yet. Ask HQ."; x0.hidden = false; continueBtn.disabled = true; return; }
         var mine = ++seq; continueBtn.disabled = true; $("[data-q-error]").hidden = true;
         $("[data-quote]").setAttribute("aria-busy", "true");
         var url = endpoint + "?deal=" + encodeURIComponent(deal.id) + "&price=" + encodeURIComponent(hiddenPrice.value) + "&term=" + term;
@@ -219,7 +238,9 @@
             .then(function (res) {
                 if (mine !== seq) return;
                 if (!res.ok || !res.j.ok) throw new Error((res.j && res.j.error) || "Quote unavailable");
-                show(res.j.quote); continueBtn.disabled = false;
+                if (Number(res.j.quote.term_months) !== term || String(res.j.quote.deal_id) !== String(deal.id)) return; // stale tap
+                show(res.j.quote); if (res.j.plans) renderPlans(res.j.plans);
+                continueBtn.disabled = false;
             })
             .catch(function (e) { if (mine === seq) { var x = $("[data-q-error]"); x.textContent = e.message + " Try again."; x.hidden = false; } })
             .finally(function () { if (mine === seq) $("[data-quote]").removeAttribute("aria-busy"); });
@@ -232,13 +253,6 @@
         });
     });
     filter.addEventListener("input", renderModels);
-    document.querySelectorAll(".term-chip").forEach(function (c) {
-        c.addEventListener("click", function () {
-            term = Number(c.dataset.termMonths); hiddenTerm.value = term;
-            document.querySelectorAll(".term-chip").forEach(function (x) { x.classList.toggle("is-selected", x === c); x.setAttribute("aria-pressed", String(x === c)); });
-            requestQuote();
-        });
-    });
     slider.addEventListener("input", function () {
         hiddenPrice.value = slider.value; $("[data-cash-output]").textContent = fmt.format(slider.value);
         clearTimeout(timer); timer = setTimeout(requestQuote, 250);

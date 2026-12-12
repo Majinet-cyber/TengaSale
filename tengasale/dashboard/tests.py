@@ -512,53 +512,47 @@ class HomePageTests(TestCase):
         self.assertNotContains(response, "Merchant Portal Preview")
         self.assertNotContains(response, "Underwriter Portal Preview")
 
-    def test_hq_dashboard_preserves_drawer_navigation(self):
-        """HQ dashboard keeps the complete navigation tree in the compact drawer."""
+    def test_hq_dashboard_uses_one_workspace_rail_and_directory(self):
+        """HQ Home: one left rail (Workspace + Manage), the searchable directory, no old strip."""
         self.create_user("hq-nav", "HQ")
         self.client.login(username="hq-nav", password="test-pass-123")
-
         response = self.client.get(reverse("hq_dashboard"))
-
         self.assertEqual(response.status_code, 200)
-        # Sidebar container
+        self.assertContains(response, 'aria-label="HQ primary navigation"', count=1)
         self.assertContains(response, 'id="hq-all-tools"')
-        self.assertContains(response, 'class="hq-navigation"')
-        # Essential sidebar links
-        self.assertContains(response, 'tenga-segmented-nav')
-        self.assertContains(response, 'Command')
-        self.assertContains(response, 'Applications')
-        self.assertContains(response, 'Finance')
-        # Portal links
-        self.assertContains(response, 'Merchant')
-        self.assertContains(response, 'Support')
+        self.assertContains(response, 'data-hq-tool-search')
+        for label in ("Workspace", "Manage", "Home", "Cases", "Collections", "Portfolio", "Devices",
+                      "Products &amp; pricing", "People", "Communications", "Reports", "More tools"):
+            self.assertContains(response, label)
+        self.assertContains(response, 'data-testid="rail-home"')
+        self.assertNotContains(response, "tenga-segmented-nav")
+        self.assertNotContains(response, "hq-sales-pulse")
 
     def test_hq_dashboard_main_content_not_hidden_behind_sidebar(self):
-        """Desktop HQ layout must reserve sidebar width so main content is not covered."""
         self.create_user("hq-layout", "HQ")
         self.client.login(username="hq-layout", password="test-pass-123")
-
         response = self.client.get(reverse("hq_dashboard"))
-
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'class="hq-page-shell"')
         self.assertContains(response, 'data-testid="hq-dashboard"')
-        self.assertContains(response, "tenga-segmented-nav")
-        self.assertNotContains(response, "--hq-sidebar-width: 260px")
+        self.assertContains(response, "hq-workspace.css")
 
-    def test_hq_dashboard_overview_cards_render(self):
+    def test_hq_dashboard_matches_agreed_home_layout(self):
         self.create_user("hq-cards", "HQ")
         self.client.login(username="hq-cards", password="test-pass-123")
-
         response = self.client.get(reverse("hq_dashboard"))
-
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-testid="hq-primary-action-center"')
-        self.assertContains(response, 'data-testid="hq-live-today-payments"')
-        self.assertContains(response, "Portfolio Overview")
-        self.assertContains(response, "Payments Performance")
-        self.assertContains(response, "Operations")
-        self.assertNotContains(response, "Tenga pulse")
-        self.assertNotContains(response, "Business health")
+        html = response.content.decode()
+        order = ["Today at a glance", 'data-testid="glance-collected"', 'data-testid="glance-review"',
+                 'data-testid="glance-reconcile"', "Needs your attention", "Quick actions",
+                 "Daily collections", 'data-testid="hq-portfolio-summary"']
+        self.assertEqual([html.index(m) for m in order], sorted(html.index(m) for m in order))
+        self.assertContains(response, 'data-testid="home-add-user"')
+        self.assertContains(response, "?add=1#add-user")
+        # The retired Command Center composition must not come back to Home.
+        for gone in ("Command Center", "hq-command-home", "Action Center", "Operating Health",
+                     "Portfolio Overview", "hq-portfolio-hero", "Here&rsquo;s what", "chart.umd"):
+            self.assertNotContains(response, gone)
 
     def test_merchant_header_renders_logo_and_home_title(self):
         self.create_user("merchant-hdr", "Merchant")

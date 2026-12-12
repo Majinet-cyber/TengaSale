@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}Portfolio Management - TengaSale{% endblock %}
+{% block page_title %}Portfolio Management - Tenga HQ{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -44,7 +44,6 @@
       <p class="portfolio-sub">Operational, credit, recovery, investor and audit view of the TengaSale book.</p>
     </div>
     <div class="portfolio-actions">
-      <a href="{% url 'hq_dashboard' %}" class="portfolio-btn">Back to HQ</a>
       <a href="{% url 'hq_portfolio_investor_report' %}" class="portfolio-btn">Investor Report</a>
       <a href="{% url 'hq_portfolio_export_csv' %}" class="portfolio-btn portfolio-btn--orange">Export CSV</a>
     </div>

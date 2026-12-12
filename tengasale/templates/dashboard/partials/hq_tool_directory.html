@@ -1,7 +1,7 @@
 {% with current_url=request.resolver_match.url_name %}
 <div class="hq-tool-groups">
 <section class="hq-tool-group"><h3>Operate</h3>
-<a href="{% url 'hq_dashboard' %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %}>Command</a>
+<a href="{% url 'hq_dashboard' %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %}>Home</a>
 <a href="{% url 'hq_applications' %}" {% if current_url == 'hq_applications' %}aria-current="page"{% endif %}>Applications</a>
 <a href="{% url 'hq_applications' %}?status=active_contract" {% if current_url == 'hq_applications' %}aria-current="page"{% endif %}>Contracts</a>
 <a href="{% url 'hq_products' %}" {% if current_url == 'hq_products' or current_url == 'hq_product_edit' %}aria-current="page"{% endif %}>Products &amp; Pricing</a>

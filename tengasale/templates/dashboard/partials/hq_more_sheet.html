@@ -1,0 +1,31 @@
+{# One searchable directory of every HQ destination: opened from the rail (More tools) and the phone bar (More). #}
+<div class="hq-more-sheet" id="hq-more-sheet" aria-hidden="true">
+  <button class="hq-more-sheet__scrim" type="button" data-hq-more-close aria-label="Close more tools" tabindex="-1"></button>
+  <section class="hq-more-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="hq-more-title">
+    <div class="hq-more-sheet__handle" aria-hidden="true"></div>
+    <div class="hq-more-sheet__head">
+      <h2 id="hq-more-title">More tools</h2>
+      <button type="button" class="hq-more-sheet__close" data-hq-more-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    <label class="hq-more-sheet__search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Search HQ tools</span><input type="search" placeholder="Search tools" autocomplete="off" data-hq-tool-search data-testid="hq-tool-search"></label>
+    <div class="hq-more-sheet__body">
+      <div class="hq-tool-groups hq-tool-groups--primary">
+        <section class="hq-tool-group"><h3>Workspace</h3>
+          <a href="{% url 'hq_payment_collections' %}" data-testid="more-collections">Collections</a>
+          <a href="{% url 'hq_portfolio' %}" data-testid="more-portfolio">Portfolio</a>
+          <a href="{% url 'hq_devices' %}" data-testid="more-devices">Devices</a>
+          <a href="{% url 'device_lock:hq_lock_centre' %}" data-testid="more-locks">Device locking</a>
+        </section>
+        <section class="hq-tool-group"><h3>Manage</h3>
+          <a href="{% url 'hq_users' %}" data-testid="more-people">People</a>
+          <a href="{% url 'hq_communications' %}" data-testid="more-communications">Communications</a>
+          <a href="{% url 'hq_reports' %}" data-testid="more-reports">Reports</a>
+          <a href="{% url 'upya_portfolio' %}" data-testid="more-upya">Upya portfolio</a>
+        </section>
+      </div>
+      <div id="hq-all-tools" class="hq-all-tools">{% include "dashboard/partials/hq_tool_directory.html" %}</div>
+      <p class="hq-more-sheet__empty" data-hq-tool-empty hidden>No tools match your search.</p>
+      <a class="hq-more-sheet__version" href="{% url 'about_tenga' %}" data-testid="more-version">About Tenga · v{{ app_version }}</a>
+    </div>
+  </section>
+</div>

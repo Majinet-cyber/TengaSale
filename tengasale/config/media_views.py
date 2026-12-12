@@ -10,12 +10,10 @@ from __future__ import annotations
 
 import logging
 import mimetypes
-from pathlib import Path
 
-from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 
 from accounts.utils import (
     get_user_portal_role,
@@ -84,22 +82,28 @@ def serve_media(request, path: str):
         logger.warning("Media access denied: %s (user=%s)", path, request.user.pk)
         raise Http404("Media file not found")
 
-    media_root = Path(settings.MEDIA_ROOT).resolve()
-    full_path = (media_root / path).resolve()
-    try:
-        full_path.relative_to(media_root)
-    except ValueError:
-        raise Http404("Invalid media path") from None
+    from django.core.files.storage import default_storage
 
-    if not full_path.is_file():
+    try:
+        exists = default_storage.exists(path)
+    except Exception:
+        # Storage unreachable (not the same as a missing file): let the page retry.
+        logger.exception("Media storage unavailable: %s (user=%s)", path, request.user.pk)
+        response = HttpResponse("Storage temporarily unavailable", status=503, content_type="text/plain")
+        response["Retry-After"] = "5"
+        response["Cache-Control"] = "no-store"
+        return response
+    if not exists:
         logger.warning("Media file not found: %s (user=%s)", path, request.user.pk)
         raise Http404("Media file not found")
 
-    content_type, _ = mimetypes.guess_type(str(full_path))
+    content_type, _ = mimetypes.guess_type(path)
     if not content_type:
         content_type = "application/octet-stream"
 
     logger.debug("Serving media %s to user=%s", path, request.user.pk)
-    response = FileResponse(full_path.open("rb"), content_type=content_type)
-    response["Cache-Control"] = "private, max-age=3600"
+    response = FileResponse(default_storage.open(path, "rb"), content_type=content_type)
+    # Private evidence: never kept by shared caches or the service worker.
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
     return response

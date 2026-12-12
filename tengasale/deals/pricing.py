@@ -18,12 +18,14 @@ from core.commercial import ALLOWED_CONTRACT_TERMS
 
 from .device_media import photo_by_key
 from .models import DealPriceChange, DeviceDeal
-from .quote import quote_for_deal
+from .quote import plan_options, quote_for_deal, term_plan_problems
+
+TERM_FIELDS = tuple(f"term_{kind}_{t}" for t in ALLOWED_CONTRACT_TERMS for kind in ("enabled", "discount"))
 
 # Fields that define the customer offer; every change is versioned and audited.
 PRICED_FIELDS = (
     "cash_price", "default_cash_price", "min_cash_price", "max_cash_price", "procurement_cost",
-    "deposit_percent", "loan_multiplier", "term_months", "installment_frequency",
+    "deposit_percent", "loan_multiplier", "term_months", "installment_frequency", "term_discounts",
 )
 TRACKED_FIELDS = PRICED_FIELDS + (
     "publication_status", "is_active", "stock_status", "photo_key", "model_name", "specs", "condition", "is_featured",
@@ -85,12 +87,36 @@ def parse_price_form(post, deal: DeviceDeal) -> PriceForm:
     v["loan_multiplier"] = _dec(raw, "loan_multiplier", errors, label="total-to-cash multiplier")
     if v["loan_multiplier"] is not None and not Decimal("1") <= v["loan_multiplier"] <= Decimal("5"):
         errors["loan_multiplier"] = "Use a multiplier between 1.00 and 5.00."
-    try:
-        v["term_months"] = int(raw.get("term_months") or 0)
-    except ValueError:
-        v["term_months"] = 0
-    if v["term_months"] not in ALLOWED_CONTRACT_TERMS:
-        errors["term_months"] = "Choose 3, 6 or 12 months."
+    if raw.get("plans_form"):
+        # Plan editor: each enabled length with its discount off the 12-month total.
+        discounts = {}
+        for t in ALLOWED_CONTRACT_TERMS:
+            if raw.get(f"term_enabled_{t}") not in ("on", "true", "1"):
+                continue
+            if t == 12:
+                discounts["12"] = "0"
+                continue
+            pct = _dec(raw, f"term_discount_{t}", errors, label=f"{t}-month discount")
+            if pct is not None and not Decimal("0") < pct < Decimal("100"):
+                errors[f"term_discount_{t}"] = "Use a discount above 0% and below 100%."
+            elif pct is not None:
+                discounts[str(t)] = f"{pct.normalize():f}"
+        if not discounts:
+            errors["terms"] = "Offer at least one plan length."
+        v["term_discounts"] = discounts
+        v["term_months"] = max((int(t) for t in discounts), default=12)
+        if not errors and v.get("cash_price") and v.get("loan_multiplier"):
+            problems = term_plan_problems(v["cash_price"], v["loan_multiplier"], discounts)
+            if problems:
+                errors["terms"] = " ".join(problems)
+    else:
+        try:
+            v["term_months"] = int(raw.get("term_months") or 0)
+        except ValueError:
+            v["term_months"] = 0
+        if v["term_months"] not in ALLOWED_CONTRACT_TERMS:
+            errors["term_months"] = "Choose 3, 6 or 12 months."
+        v["term_discounts"] = dict(deal.term_discounts or {})
     v["installment_frequency"] = raw.get("installment_frequency") or deal.installment_frequency
     if v["installment_frequency"] not in dict(DeviceDeal.FREQUENCY_CHOICES):
         errors["installment_frequency"] = "Choose a billing frequency."
@@ -133,7 +159,7 @@ def _snapshot(deal):
     return out
 
 
-def preview_quote(deal, form: PriceForm):
+def _overrides(form: PriceForm):
     v = form.values
     overrides = {
         k: v.get(k) for k in ("cash_price", "loan_multiplier", "deposit_percent", "term_months", "installment_frequency", "procurement_cost")
@@ -141,7 +167,20 @@ def preview_quote(deal, form: PriceForm):
     }
     if "installment_frequency" in overrides:
         overrides["frequency"] = overrides.pop("installment_frequency")
-    return quote_for_deal(deal, overrides=overrides)
+    if "term_discounts" in v:
+        overrides["term_discounts"] = v["term_discounts"]
+    return overrides
+
+
+def preview_quote(deal, form: PriceForm):
+    return quote_for_deal(deal, overrides=_overrides(form))
+
+
+def preview_plans(deal, form: PriceForm | None):
+    """Every offered plan as the customer would see it, before publication."""
+    if form is None:
+        return plan_options(deal)
+    return plan_options(deal, overrides=_overrides(form))
 
 
 @transaction.atomic
@@ -163,6 +202,7 @@ def save_pricing(deal_id: int, form: PriceForm, *, user, publish_action: str = "
         target.deposit_percent = v["deposit_percent"]
         target.loan_multiplier = v["loan_multiplier"]
         target.term_months = v["term_months"]
+        target.term_discounts = v["term_discounts"]
         target.installment_frequency = v["installment_frequency"]
         target.stock_status = v["stock_status"]
         target.photo_key = v["photo_key"]
@@ -225,6 +265,7 @@ def save_pricing(deal_id: int, form: PriceForm, *, user, publish_action: str = "
 PENDING_FIELDS = (
     "cash_price", "deposit_percent", "loan_multiplier", "term_months", "installment_frequency", "procurement_cost",
     "min_cash_price", "max_cash_price", "stock_status", "photo_key", "model_name", "specs", "condition", "is_featured",
+    "plans_form", *TERM_FIELDS,
 )
 
 

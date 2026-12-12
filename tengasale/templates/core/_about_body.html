@@ -1,0 +1,37 @@
+<div class="tabout" data-testid="about-tenga">
+  <header class="tabout__head">
+    <h1>About Tenga</h1>
+    <p>You are using <strong data-testid="about-version">Tenga v{{ release.version }}</strong>{% if release.date %}, released {{ release.date }}{% endif %}.</p>
+  </header>
+  <section class="tabout__card" aria-labelledby="about-build">
+    <h2 id="about-build">For support</h2>
+    <p>Share this build code if support asks for it.</p>
+    <div class="tabout__build"><code data-testid="about-build">{{ release.build }}</code><button type="button" data-copy="{{ release.build }}" aria-label="Copy build code">Copy</button></div>
+    <div class="tabout__check">
+      <button type="button" data-tenga-update-check data-testid="about-check">Check for updates</button>
+      <span data-tenga-update-status role="status" aria-live="polite"></span>
+    </div>
+  </section>
+  <section class="tabout__card" aria-labelledby="about-history">
+    <h2 id="about-history">Release history</h2>
+    <ol class="tabout__history">
+      {% for item in history %}
+      <li>
+        <p><strong>v{{ item.version }}</strong>{% if item.version == release.version %} <span class="tabout__tag">Current</span>{% endif %} <small>{{ item.date }}</small></p>
+        <ul>{% for note in item.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
+  });
+});
+{% if request.user.is_authenticated and not notes_seen %}
+fetch("{% url 'release_notes_seen' %}", {method: "POST", credentials: "same-origin", headers: {"X-CSRFToken": "{{ csrf_token }}"}}).catch(function () {});
+{% endif %}
+</script>

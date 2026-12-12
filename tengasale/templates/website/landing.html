@@ -12,7 +12,7 @@
   <meta property="og:url" content="{{ request.build_absolute_uri }}" />
   <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/Tenga.png' %}?v=20260809c" />
   {% if hero_offer and hero_offer.image %}<link rel="preload" as="image" href="{{ hero_offer.image }}" imagesrcset="{{ hero_offer.image_srcset }}" imagesizes="(min-width: 900px) 360px, 70vw" />{% endif %}
-  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=10.5" />
+  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=10.8" />
 {% endblock %}
 {% block site_body_class %}tenga-landing-v4 tl-dark{% endblock %}
 {% block site_main_class %}tenga-landing-v4__main{% endblock %}
@@ -57,9 +57,9 @@
     <section class="hero section-dark" aria-labelledby="heroTitle">
       <div class="shell hero-layout">
         <div class="hero-copy">
-          <p class="hero-badge"><span class="live-dot" aria-hidden="true"></span> Live in Malawi</p>
+          <p class="hero-badge"><span class="live-dot" aria-hidden="true"></span> {% include "portal/_malawi_flag.html" %} Live in Malawi</p>
           <h1 id="heroTitle">Phones and power, paid over time.</h1>
-          <p class="hero-text">Choose a smartphone or a solar home system. See what you’ll pay upfront and over time with mobile money.</p>
+          <p class="hero-text" data-testid="hero-purpose">Take orders on your phone. Study after sunset. Pay for a smartphone or solar home system in instalments with mobile money.</p>
           <div class="hero-actions">
             <a class="button button-primary button-large" href="#phones" data-testid="hero-explore-phones">Explore phones</a>
             <a class="button button-solar button-large" href="#solar" data-testid="hero-explore-solar">Explore solar</a>
@@ -96,24 +96,12 @@
         <div class="why-story">
           <p class="kicker">Why Tenga</p>
           <h2 id="whyTitle">What good is a signal without a phone?</h2>
-          <p class="lead">Your school sends revision notes on WhatsApp. A clinic shares health advice. A customer sends a bank transfer. To keep up, you need a phone you can afford and a way to keep it charged.</p>
-          <div class="why-point">
-            <h3>A smartphone can cost months of pay.</h3>
-            <p>Tenga lets you spread the cost of a phone or solar home system over time.</p>
-          </div>
+          <p class="lead">School notes, health advice and banking are moving online. A smartphone can cost months of pay. Without electricity at home, even keeping it charged is a challenge.</p>
+          <p class="why-close">With Tenga, you can pay in instalments for a phone to get online or a solar kit to charge it and light your home.</p>
         </div>
-        <div class="why-facts" data-testid="why-facts">
-          <ul>
-            {% for fact in why_facts %}<li><strong>{{ fact.figure }}</strong><span>{{ fact.caption }}</span></li>{% endfor %}
-          </ul>
-          <details class="why-sources">
-            <summary>Sources</summary>
-            <ul>
-              {% for key, src in why_sources.items %}<li><a href="{{ src.1 }}" target="_blank" rel="noopener noreferrer">{{ src.0 }}</a></li>{% endfor %}
-            </ul>
-            <p>4G coverage and mobile-internet use are separate indicators with the whole population as denominator. Device cost is one of several barriers.</p>
-          </details>
-        </div>
+        <ul class="why-facts" data-testid="why-facts">
+          {% for fact in why_facts %}<li data-testid="why-fact-{{ fact.source }}"><strong>{{ fact.figure }}</strong><span>{{ fact.caption }}</span><a class="why-cite" href="{{ fact.url }}" target="_blank" rel="noopener noreferrer">{{ fact.cite }}</a></li>{% endfor %}
+        </ul>
       </div>
     </section>
 
@@ -192,27 +180,26 @@
     <section class="protection-section section-dark" id="protection" aria-labelledby="protectionTitle">
       <div class="shell protection-layout">
         <div class="protection-copy">
-          <p class="kicker">How PayGo works</p>
-          <h2 id="protectionTitle">A reminder first. A clear way back.</h2>
-          <p class="lead">See how access can return after a confirmed payment.</p>
+          <p class="kicker">PayGo</p>
+          <h2 id="protectionTitle">How access works</h2>
+          <p class="lead">Access returns after payment and device confirmation.</p>
           <ol class="sim-steps" aria-label="What happens">
             <li>A reminder before the due date, while the phone still works.</li>
             <li>If a payment stays overdue, access can be restricted under the agreement.</li>
             <li>After a confirmed payment, access is restored.</li>
           </ol>
-          <p class="protection-note">The demo shortens time. Real restrictions follow your agreement, and access returns once the payment and device status are confirmed.</p>
-          <p class="protection-pay">Need to pay for real? <a href="{% url 'portal_search' %}">Make a payment</a></p>
+          <p class="protection-pay"><a href="{% url 'portal_search' %}" data-testid="access-make-payment">Make a payment</a></p>
         </div>
 
         <div class="sim" id="lockSim" data-testid="payment-simulation-phone" data-state="use">
-          <div class="sim-head"><p class="sim-badge">Demo only · No money moves</p><button type="button" class="tl-pause" id="simPause" aria-label="Pause phone demo" aria-pressed="false" data-testid="sim-pause"></button></div>
+          <div class="sim-head"><button type="button" class="tl-pause" id="simPause" aria-label="Pause access animation" aria-pressed="false" data-testid="sim-pause"></button></div>
           <div class="theatre" aria-hidden="true"><div class="frame">
             {% include "website/partials/paygo_phone.html" %}
           </div></div>
           <div class="story"><strong id="simCaption" aria-live="off">A school message arrives</strong>
             <div id="simStep" class="sim-step" aria-hidden="true"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
           </div>
-          <p class="visually-hidden">Animated demo: a reminder arrives, the phone is restricted when overdue, a payment is confirmed and access is restored.</p>
+          <p class="visually-hidden">Illustration: a reminder arrives, the phone is restricted when overdue, a payment is confirmed and access is restored.</p>
         </div>
       </div>
     </section>
@@ -346,5 +333,5 @@
 {% endblock %}
 
 {% block site_scripts %}
-  <script src="{% static 'js/tenga-landing-v4.js' %}?v=10.2" defer></script>
+  <script src="{% static 'js/tenga-landing-v4.js' %}?v=10.3" defer></script>
 {% endblock %}

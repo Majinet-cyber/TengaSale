@@ -113,8 +113,8 @@ class PublicStrategySafetyTests(TestCase):
         response = self.client.get("/")
         # Headline copy was rewritten for the PayGo strategy; keep the core
         # promise visible: smartphone access, deposit, pay over time.
-        self.assertContains(response, "A smartphone connects you")
-        self.assertContains(response, "without paying the full cost upfront")
+        self.assertContains(response, "A smartphone can cost months of pay.")
+        self.assertContains(response, "pay in instalments for a phone to get online or a solar kit")
         self.assertContains(response, "PayGo")
         self.assertContains(response, "TENGA_PUBLIC_STRATEGY_SAFE_V1")
         self.assertContains(response, 'id="lockUi"')

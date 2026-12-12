@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.generic import TemplateView
@@ -9,6 +8,8 @@ from config.health import healthz, readyz
 from config.media_views import serve_media
 from applications.didit_views import didit_callback_done, didit_webhook
 from payments import api_views as payment_api_views
+
+from core import release_views
 
 urlpatterns = [
     path("healthz/", healthz, name="healthz"),
@@ -62,14 +63,16 @@ urlpatterns = [
     # Public website secondary URLs.
     path("site/", include("website.urls")),
 
+    # Release metadata (version, build, notes) and About Tenga
+    path("api/app-version/", release_views.app_version, name="app_version"),
+    path("about/", release_views.about, name="about_tenga"),
+    path("about/notes-seen/", release_views.release_notes_seen, name="release_notes_seen"),
     # PWA offline fallback
     path("offline/", TemplateView.as_view(template_name="offline.html"), name="offline"),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-else:
-    # Production: authenticated media (KYC, signatures, contract PDFs on disk)
-    urlpatterns += [
-        re_path(r"^media/(?P<path>.+)$", serve_media, name="serve_media"),
-    ]
+# Private media (KYC, signatures, CVs, contract PDFs) is always served through the
+# permission-checked view, in development too, from the configured storage.
+urlpatterns += [
+    re_path(r"^media/(?P<path>.+)$", serve_media, name="serve_media"),
+]

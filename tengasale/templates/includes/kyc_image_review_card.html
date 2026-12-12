@@ -35,19 +35,20 @@ Vars:
 
     {# Action menu #}
     <div class="kyc-smart-card__actions" style="display:flex;align-items:center;gap:4px;">
-      {% if status == 'ready' and image_url %}
-        <a
-          href="{{ image_url }}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="kyc-act-btn"
-          aria-label="View full {{ label }}"
-          title="View full image"
-          data-testid="kyc-view-full-{{ ct }}"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 3h6v6M14 10l6.1-6.1M9 21H3v-6M10 14l-6.1 6.1"/></svg>
-        </a>
-      {% endif %}
+      {# Always present so a first capture can fill it without a reload. #}
+      <a
+        href="{% if status == 'ready' and image_url %}{{ image_url }}{% else %}#{% endif %}"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="kyc-act-btn"
+        aria-label="View full {{ label }}"
+        title="View full image"
+        data-testid="kyc-view-full-{{ ct }}"
+        data-kyc-full="{{ ct }}"
+        {% if not image_url or status != 'ready' %}hidden{% endif %}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 3h6v6M14 10l6.1-6.1M9 21H3v-6M10 14l-6.1 6.1"/></svg>
+      </a>
       {% if retake_step is not None %}
         <button
           type="button"
@@ -97,46 +98,38 @@ Vars:
   </p>
 
   {# ── Image frame ─────────────────────────────────────────────────── #}
-  <div class="kyc-smart-card__frame kyc-smart-card__frame--{{ ct }}" data-testid="kyc-frame-{{ ct }}">
-    {% if status == 'ready' and image_url %}
-      <img
-        id="kyc-img-{{ ct }}"
-        src="{{ image_url }}"
-        alt="{{ label }}"
-        class="kyc-smart-card__img kyc-preview-img kyc-smart-card__img--{% if ct == 'selfie' %}cover{% else %}contain{% endif %}"
-        loading="lazy"
-        data-kyc-img="{{ ct }}"
-        data-lightbox-img="{{ image_url }}"
-        data-rotate-deg="0"
-        onerror="this.style.display='none';var f=this.parentElement&&this.parentElement.querySelector('[data-photo-fallback]');if(f){f.style.display='flex';}"
-        style="transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1);"
-      >
-      <div id="kyc-img-{{ ct }}-empty" class="kyc-smart-card__placeholder kyc-smart-card__placeholder--broken" data-photo-fallback style="display:none;">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-        <p>{{ label }} could not load</p>
-        <span>Stored reference is still attached</span>
-      </div>
-    {% elif status == 'broken' %}
-      <div id="kyc-img-{{ ct }}-empty" class="kyc-smart-card__placeholder kyc-smart-card__placeholder--broken">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-        <p>Photo unavailable</p>
-        <span>Request retake ↑</span>
-      </div>
-    {% else %}
-      <div id="kyc-img-{{ ct }}-empty" class="kyc-smart-card__placeholder">
-        {% if ct == 'selfie' %}
-          <svg width="28" height="36" viewBox="0 0 24 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="10" r="5"/><path d="M3 28c0-5 4-9 9-9s9 4 9 9"/></svg>
-        {% elif ct == 'id_front' or ct == 'id_back' %}
-          <svg width="36" height="26" viewBox="0 0 36 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="34" height="24" rx="3"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="13" x2="22" y2="13"/><line x1="7" y1="18" x2="14" y2="18"/><rect x="24" y="7" width="7" height="9" rx="1"/></svg>
-        {% elif ct == 'signature' %}
-          <svg width="40" height="18" viewBox="0 0 40 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 14 C6 6 10 4 14 9 C18 14 20 4 24 9 C28 14 32 8 38 6"/></svg>
-        {% else %}
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="3"/></svg>
-        {% endif %}
-        <p>Missing photo</p>
-        <span>{% if retake_step is not None %}Tap Retake below{% else %}Awaiting capture{% endif %}</span>
-      </div>
-    {% endif %}
+  <div class="kyc-smart-card__frame kyc-smart-card__frame--{{ ct }}" data-testid="kyc-frame-{{ ct }}" data-kyc-frame="{{ ct }}" data-state="{% if status == 'ready' and image_url %}ready{% elif status == 'broken' %}broken{% else %}missing{% endif %}">
+    {# One stable image target per slot: present even before the first capture. #}
+    <img
+      id="kyc-img-{{ ct }}"
+      {% if status == 'ready' and image_url %}src="{{ image_url }}"{% endif %}
+      alt="{{ label }}"
+      class="kyc-smart-card__img kyc-preview-img kyc-smart-card__img--contain"
+      data-kyc-img="{{ ct }}"
+      data-lightbox-img="{{ image_url|default:'' }}"
+      data-rotate-deg="0"
+      {% if not image_url or status != 'ready' %}hidden{% endif %}
+      onerror="if(this.getAttribute('src')){this.hidden=true;var f=this.parentElement.querySelector('[data-photo-fallback]');if(f){f.hidden=false;}var e=this.parentElement.querySelector('[data-photo-empty]');if(e){e.hidden=true;}this.parentElement.dataset.state='broken';}"
+      style="transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1);"
+    >
+    <div class="kyc-smart-card__placeholder kyc-smart-card__placeholder--broken" data-photo-fallback {% if status != 'broken' %}hidden{% endif %}>
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
+      <p>{{ label }} could not load</p>
+      <span>{% if retake_step is not None %}<button type="button" class="kyc-smart-card__try" data-kyc-try="{{ ct }}">Try again</button> or retake it{% else %}Try again, or request a retake{% endif %}</span>
+    </div>
+    <div id="kyc-img-{{ ct }}-empty" class="kyc-smart-card__placeholder" data-photo-empty {% if status == 'ready' and image_url or status == 'broken' %}hidden{% endif %}>
+      {% if ct == 'selfie' %}
+        <svg width="28" height="36" viewBox="0 0 24 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="10" r="5"/><path d="M3 28c0-5 4-9 9-9s9 4 9 9"/></svg>
+      {% elif ct == 'id_front' or ct == 'id_back' %}
+        <svg width="36" height="26" viewBox="0 0 36 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="34" height="24" rx="3"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="13" x2="22" y2="13"/><line x1="7" y1="18" x2="14" y2="18"/><rect x="24" y="7" width="7" height="9" rx="1"/></svg>
+      {% elif ct == 'signature' %}
+        <svg width="40" height="18" viewBox="0 0 40 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 14 C6 6 10 4 14 9 C18 14 20 4 24 9 C28 14 32 8 38 6"/></svg>
+      {% else %}
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="3"/></svg>
+      {% endif %}
+      <p>Missing photo</p>
+      <span>{% if retake_step is not None %}Tap Retake below{% else %}Awaiting capture{% endif %}</span>
+    </div>
   </div>
 
   {# ── Correction note ──────────────────────────────────────────────── #}
@@ -167,6 +160,25 @@ Vars:
 <script>
 (function () {
   /* Rotate helper */
+  /* Try again: reload a photo that failed to load (timeout / expired session). */
+  if (!window.__kycTryWired) {
+    window.__kycTryWired = true;
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-kyc-try]');
+      if (!b) return;
+      var frame = b.closest('[data-kyc-frame]'), img = frame && frame.querySelector('img');
+      if (!img || !img.getAttribute('src')) return;
+      var base = img.getAttribute('src').split('?')[0];
+      var probe = new Image();
+      probe.onload = function () { img.src = probe.src; img.hidden = false; frame.querySelector('[data-photo-fallback]').hidden = true; frame.dataset.state = 'ready'; };
+      probe.onerror = function () {
+        fetch(base, { credentials: 'same-origin', method: 'HEAD' }).then(function (r) {
+          if (r.redirected || r.status === 401 || r.status === 403) window.location.href = '/accounts/login/?next=' + encodeURIComponent(location.pathname);
+        }).catch(function () {});
+      };
+      probe.src = base + '?r=' + Date.now();
+    });
+  }
   window.kycRotateImage = function (btn) {
     var imgId = btn.getAttribute('data-img-id');
     var img = document.getElementById(imgId);

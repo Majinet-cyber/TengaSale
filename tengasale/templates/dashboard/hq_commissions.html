@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}Commissions — TengaSale HQ{% endblock %}
+{% block page_title %}Commissions — Tenga HQ{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -86,7 +86,6 @@
 <div class="comm-wrap" data-testid="hq-dashboard">
 
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
-    <a href="{% url 'hq_dashboard' %}" style="color:var(--primary);text-decoration:none;font-size:0.85rem;font-weight:600;">← HQ</a>
     <div>
       <h1 style="font-size:1.4rem;font-weight:900;margin:0;letter-spacing:-0.01em;">Commissions Ledger</h1>
       <p style="font-size:0.78rem;color:var(--muted);margin:2px 0 0;">Underwriter commissions, WHT, arrears, merchant payouts, and payout batches.</p>

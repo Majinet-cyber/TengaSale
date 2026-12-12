@@ -66,5 +66,44 @@ class HQTodayTests(TestCase):
 
     def test_empty_day_is_honest(self):
         response = self.client.get(reverse("hq_dashboard"))
-        self.assertContains(response, "Nothing needs action right now.")
-        self.assertContains(response, "Africa/Blantyre time")
+        self.assertContains(response, "No confirmed payments today")
+        self.assertContains(response, "You’re up to date.")
+        self.assertContains(response, 'data-testid="glance-manage-products"')  # quick actions stay
+        self.assertContains(response, "No confirmed payments in the last 7 days.")
+        self.assertNotContains(response, 'class="hq-bars"')
+
+    def test_created_yesterday_confirmed_today_counts_today_and_drills_through(self):
+        txn = self.pay("7000", when=timezone.now())
+        PaymentTransaction.objects.filter(pk=txn.pk).update(created_at=timezone.now() - timedelta(days=1, hours=2))
+        self.pay("999", when=timezone.now() - timedelta(days=2))  # outside today
+        glance = self.client.get(reverse("hq_dashboard")).context["glance"]
+        self.assertEqual((glance["collected_total"], glance["collected_count"]), (Decimal("7000"), 1))
+        page = self.client.get(reverse("hq_payment_collections") + "?period=1")
+        self.assertEqual([t.pk for t in page.context["transactions"]], [txn.pk])
+        self.assertEqual(page.context["paid_period_count"], 1)
+        self.assertContains(page, 'data-testid="collections-paid-period"')
+        week = self.client.get(reverse("hq_payment_collections") + "?period=7")
+        self.assertEqual(week.context["paid_period_count"], 2)
+
+    def test_daily_chart_is_a_labelled_rolling_week(self):
+        self.pay("5000", when=timezone.now())
+        response = self.client.get(reverse("hq_dashboard"))
+        rows = response.context["glance"]["daily"]["rows"]
+        self.assertEqual(len(rows), 7)
+        self.assertTrue(rows[-1]["is_today"])
+        self.assertEqual(rows[-1]["amount"], Decimal("5000"))
+        self.assertContains(response, "Last 7 days · MWK")
+        self.assertContains(response, 'class="hq-bars"')
+
+    def test_failed_figures_show_retry_not_zero(self):
+        from unittest import mock
+        with mock.patch("dashboard.today.today_at_a_glance", side_effect=RuntimeError("db down")):
+            response = self.client.get(reverse("hq_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-testid="glance-error"')
+        self.assertContains(response, "Retry")
+        self.assertNotContains(response, "No confirmed payments today")
+
+    def test_period_heading_follows_selector(self):
+        self.assertContains(self.client.get(reverse("hq_dashboard") + "?period=7"), "Last 7 days at a glance")
+        self.assertContains(self.client.get(reverse("hq_dashboard") + "?period=30"), "Last 30 days at a glance")

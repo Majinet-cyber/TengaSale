@@ -17,7 +17,8 @@ from accounts.decorators import hq_required
 from .catalog import brand_filter_options, hq_catalogue
 from .device_media import photo_choices_for
 from .models import DeviceBrand, DeviceDeal
-from .pricing import (PriceConflict, create_draft, deposit_bounds, discard_pending_draft, parse_price_form,
+from .pricing import (
+    preview_plans,PriceConflict, create_draft, deposit_bounds, discard_pending_draft, parse_price_form,
                       preview_quote, save_pending_draft, save_pricing)
 from .quote import quote_for_deal
 
@@ -85,6 +86,26 @@ def _back_to_list(request, deal_pk, **extra):
     return redirect(f"{reverse('hq_products')}?{params}")
 
 
+def _plan_rows(deal, form):
+    """Plan editor rows: enabled flag and discount as typed (or as stored)."""
+    raw = form.raw if form is not None and form.raw.get("plans_form") else None
+    stored = deal.term_discounts or {}
+    rows = []
+    for t in (3, 6, 12):
+        if raw is not None:
+            enabled = raw.get(f"term_enabled_{t}") in ("on", "true", "1")
+            discount = raw.get(f"term_discount_{t}", "")
+        elif stored:
+            enabled = str(t) in stored
+            discount = stored.get(str(t), "")
+        else:
+            enabled = t == int(deal.term_months or 12)
+            discount = ""
+        rows.append({"term": t, "enabled": enabled, "discount": "0" if t == 12 else discount,
+                     "error": (form.errors.get(f"term_discount_{t}") if form else "")})
+    return rows
+
+
 def _editor_context(request, deal, form=None, offer=None, conflict=None):
     low, high = deposit_bounds()
     pending_stale = False
@@ -99,6 +120,7 @@ def _editor_context(request, deal, form=None, offer=None, conflict=None):
         "deal": deal, "offer": offer, "form": form, "raw": form.raw if form else None,
         "errors": form.errors if form else {}, "conflict": conflict,
         "blockers": deal.publication_blockers(), "warnings": deal.pricing_warnings(),
+        "plans": preview_plans(deal, form), "plan_rows": _plan_rows(deal, form),
         "photo_choices": photo_choices_for(deal), "history": deal.price_changes.select_related("changed_by")[:8],
         "deposit_min": low, "deposit_max": high,
         "frequency_choices": DeviceDeal.FREQUENCY_CHOICES, "stock_choices": DeviceDeal.STOCK_CHOICES,
@@ -172,5 +194,6 @@ def hq_product_quote_fragment(request, deal_id):
     form = parse_price_form(request.POST if request.method == "POST" else request.GET, deal)
     return render(request, "deals/partials/quote_breakdown.html", {
         "offer": preview_quote(deal, form), "errors": form.errors, "show_internal": True,
+        "plans": preview_plans(deal, form),
     })
 

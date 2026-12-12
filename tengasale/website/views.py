@@ -157,13 +157,16 @@ MAP_SOURCES = [
 ]
 
 # "Why Tenga" facts. Separate indicators with their own sources and dates.
+# Two dated facts beside the Why Tenga story. Coverage, internet use and
+# electricity access are different indicators; each fact names its own source.
 WHY_FACTS = [
-    {"figure": "87%", "caption": "of Malawi's population had 4G coverage in 2025.", "source": "gsma"},
-    {"figure": "About 4 in 5", "caption": "people in Malawi lived within mobile broadband coverage but did not use mobile internet.", "source": "gsma"},
-    {"figure": "Most Malawians", "caption": "still lack access to electricity.", "source": "worldbank"},
+    {"figure": "About 4 in 5", "caption": "people in Malawi lived within mobile broadband coverage but did not use mobile internet.",
+     "source": "gsma", "cite": "GSMA, 2026"},
+    {"figure": "About 1 in 4", "caption": "people in Malawi had access to electricity, including off-grid sources (25.9%).",
+     "source": "worldbank", "cite": "World Bank, May 2026"},
 ]
 WHY_SOURCES = {
-    "gsma": ("GSMA, Malawi mobile internet findings, August 2026",
+    "gsma": ("GSMA, Malawi mobile internet findings, 2026",
              "https://www.gsma.com/newsroom/press-release/80-of-malawians-remain-offline-despite-coverage-new-gsma-report-highlights-path-to-inclusive-digital-access-and-mwk-1-1-trillion-growth/"),
     "worldbank": ("World Bank, Malawi electricity access feature, 13 May 2026 (25.9% access including grid and off-grid)",
                   "https://www.worldbank.org/en/news/feature/2026/05/13/in-malawi-expanded-electricity-access-is-improving-livelihood-and-creating-business-opportunities"),
@@ -256,7 +259,7 @@ def _landing_context(request, *, section="", support_form=None):
         "markets": MARKETS,
         "map_source": MAP_SOURCE,
         "map_sources": MAP_SOURCES,
-        "why_facts": WHY_FACTS,
+        "why_facts": [dict(f, url=WHY_SOURCES[f["source"]][1]) for f in WHY_FACTS],
         "why_sources": WHY_SOURCES,
     }
 
