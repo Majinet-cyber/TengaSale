@@ -382,8 +382,8 @@ class BrandingTests(TestCase):
         response = self.client.get("/accounts/login/")
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
-        # Real logo img tag present
-        self.assertIn("tengasale-logo-full", content)
+        # Real logo image (shared partials/tenga_brand.html) present
+        self.assertRegex(content, r'<img src="[^"]*/images/Tenga\.png[^"]*"[^>]*class="tenga-brand')
         # Fallback orange T should be gone
         self.assertNotIn('<div class="logo-mark">T</div>', content)
 
@@ -404,6 +404,7 @@ class BrandingTests(TestCase):
             "tengasale-logo-full" in content
             or "tengasale-logo-icon" in content
             or "tengasale-logo-mark" in content
+            or 'class="tenga-brand tenga-brand--' in content
         )
         self.assertTrue(has_logo, "Header must contain a TengaSale logo image")
 
@@ -506,7 +507,8 @@ class SalesMobileUITests(TestCase):
 
     def test_sales_home_contains_earnings_section_without_tools_duplication(self):
         response = self._get_sales_home()
-        self.assertContains(response, "Earnings & Wallet")
+        self.assertContains(response, 'aria-label="Earnings"')
+        self.assertRegex(response.content.decode(), r"Earnings (&amp;|&) wallet")
         self.assertNotContains(response, "Tools")
 
     def test_queue_status_endpoint_handles_empty_data(self):

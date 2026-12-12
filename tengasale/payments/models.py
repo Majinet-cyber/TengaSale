@@ -612,6 +612,9 @@ class AirtelTransaction(models.Model):
     PURPOSE_REFUND = "REFUND"
     PURPOSE_COMMISSION = "COMMISSION"
     PURPOSE_TEST = "TEST"
+    # A repayment allocated by Upya (the PAYGo ledger), not posted to a local
+    # PaymentContract. Tenga tracks it through USSDPaymentIntent.
+    PURPOSE_UPYA_REPAYMENT = "UPYA_REPAYMENT"
 
     PURPOSE_CHOICES = [
         (PURPOSE_DEPOSIT, "Deposit"),
@@ -621,6 +624,7 @@ class AirtelTransaction(models.Model):
         (PURPOSE_REFUND, "Refund"),
         (PURPOSE_COMMISSION, "Commission"),
         (PURPOSE_TEST, "Test"),
+        (PURPOSE_UPYA_REPAYMENT, "Upya account repayment"),
     ]
 
     DIRECTION_COLLECTION = "COLLECTION"
@@ -969,17 +973,45 @@ class AirtelEnquiryLog(models.Model):
 
 
 class USSDPaymentIntent(models.Model):
+    """One durable customer request to pay, captured in a USSD session.
+
+    The USSD menu only records the intent. The worker initiates the Airtel
+    collection after the session has ended (the handset cannot show the PIN
+    prompt while a USSD session is open). Airtel owns the PIN. Each state below
+    is separate on purpose: "provider confirmed" is not "allocated by Upya".
+    """
+
     SOURCE_CHOICES = [
         ("USSD", "USSD"),
     ]
 
+    STATUS_PENDING = "PENDING"                    # captured, waiting for the worker
+    STATUS_INITIATING = "INITIATING"              # claimed by a worker
+    STATUS_AWAITING_PROVIDER = "AWAITING_PROVIDER"  # Airtel accepted the push; customer enters PIN on Airtel's prompt
+    STATUS_PROVIDER_CONFIRMED = "PROVIDER_CONFIRMED"  # verified Airtel success; Upya allocation not yet seen
+    STATUS_ALLOCATED = "ALLOCATED"                # Upya checkStatus reported the payment as accepted
+    STATUS_FAILED = "FAILED"
+    STATUS_EXPIRED = "EXPIRED"                    # never initiated in time; no prompt was sent
+    STATUS_CANCELLED = "CANCELLED"
+    STATUS_REVIEW = "REVIEW"                      # ambiguous; an operator must decide
+    # Legacy values kept so old rows still validate.
+    STATUS_PROCESSING = "PROCESSING"
+    STATUS_CONFIRMED = "CONFIRMED"
+
     STATUS_CHOICES = [
-        ("PENDING", "Pending"),
-        ("PROCESSING", "Processing"),
-        ("CONFIRMED", "Confirmed"),
-        ("FAILED", "Failed"),
-        ("CANCELLED", "Cancelled"),
+        (STATUS_PENDING, "Waiting to send prompt"),
+        (STATUS_INITIATING, "Sending prompt"),
+        (STATUS_AWAITING_PROVIDER, "Waiting for Airtel"),
+        (STATUS_PROVIDER_CONFIRMED, "Airtel confirmed, waiting for Upya"),
+        (STATUS_ALLOCATED, "Allocated by Upya"),
+        (STATUS_FAILED, "Failed"),
+        (STATUS_EXPIRED, "Expired before prompt"),
+        (STATUS_CANCELLED, "Cancelled"),
+        (STATUS_REVIEW, "Needs review"),
+        (STATUS_PROCESSING, "Processing (legacy)"),
+        (STATUS_CONFIRMED, "Confirmed (legacy)"),
     ]
+    OPEN_STATUSES = (STATUS_PENDING, STATUS_INITIATING, STATUS_AWAITING_PROVIDER, STATUS_PROVIDER_CONFIRMED)
 
     phone_number = models.CharField(max_length=32)
     session_id = models.CharField(max_length=128, db_index=True)
@@ -987,9 +1019,22 @@ class USSDPaymentIntent(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     contract_number = models.CharField(max_length=64, db_index=True)
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default="USSD")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="PENDING")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
     raw_text = models.TextField(blank=True)
     provider_reference = models.CharField(max_length=128, blank=True, null=True)
+    idempotency_key = models.CharField(max_length=160, unique=True, null=True, blank=True)
+    correlation_id = models.CharField(max_length=40, blank=True, db_index=True)
+    airtel_transaction = models.ForeignKey(
+        "payments.AirtelTransaction", null=True, blank=True, on_delete=models.SET_NULL, related_name="ussd_intents"
+    )
+    expires_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_check_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    initiated_at = models.DateTimeField(null=True, blank=True)
+    provider_confirmed_at = models.DateTimeField(null=True, blank=True)
+    allocated_at = models.DateTimeField(null=True, blank=True)
+    upya_status = models.CharField(max_length=40, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -997,7 +1042,11 @@ class USSDPaymentIntent(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.phone_number} - {self.contract_number} - MWK {self.amount}"
+        return f"USSD intent {self.pk} {self.status} MWK {self.amount}"
+
+    @property
+    def masked_phone(self):
+        return mask_phone(self.phone_number)
 
 
 class USSDSession(models.Model):
@@ -1008,6 +1057,11 @@ class USSDSession(models.Model):
     state = models.CharField(max_length=40, default="ROOT")
     selected_contract_number = models.CharField(max_length=120, blank=True, db_index=True)
     selected_payment_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    correlation_id = models.CharField(max_length=40, blank=True, db_index=True)
+    last_text = models.CharField(max_length=200, blank=True)
+    last_response = models.TextField(blank=True)
+    request_count = models.PositiveIntegerField(default=0)
+    ended_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     expires_at = models.DateTimeField(db_index=True)
@@ -1017,15 +1071,68 @@ class USSDSession(models.Model):
 
 
 class USSDSessionLog(models.Model):
+    """Redacted per-request audit line for the USSD menu callback.
+
+    The phone number is stored masked. No PIN is ever collected by Tenga's
+    menu, so none can appear here.
+    """
+
     session_id = models.CharField(max_length=128, db_index=True)
     service_code = models.CharField(max_length=64, blank=True)
     phone_number = models.CharField(max_length=32, blank=True)
     text = models.TextField(blank=True)
     response = models.TextField(blank=True)
+    correlation_id = models.CharField(max_length=40, blank=True, db_index=True)
+    outcome = models.CharField(max_length=40, blank=True)
+    latency_ms = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.phone_number} - {self.text}"
+        return f"{self.phone_number} - {self.outcome or self.text}"
+
+
+class USSDEvent(models.Model):
+    """End-of-session notification from Africa's Talking (the "events" callback).
+
+    Diagnostic only. An event is never evidence that money moved.
+    """
+
+    session_id = models.CharField(max_length=128, db_index=True)
+    service_code = models.CharField(max_length=64, blank=True)
+    network_code = models.CharField(max_length=20, blank=True)
+    phone_masked = models.CharField(max_length=32, blank=True)
+    status = models.CharField(max_length=40, blank=True, db_index=True)
+    cost = models.CharField(max_length=40, blank=True)
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    hops_count = models.PositiveIntegerField(null=True, blank=True)
+    input = models.CharField(max_length=200, blank=True)
+    last_app_response = models.TextField(blank=True)
+    error_message = models.TextField(blank=True)
+    provider_date = models.CharField(max_length=40, blank=True)
+    fingerprint = models.CharField(max_length=64, unique=True)
+    received_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-received_at"]
+
+
+class USSDRateLimit(models.Model):
+    """Fixed-window counter shared by every process (the cache is per-process)."""
+
+    key = models.CharField(max_length=120)
+    window_start = models.DateTimeField()
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["key", "window_start"], name="ussd_rate_limit_window")]
+        indexes = [models.Index(fields=["window_start"])]
+
+
+def mask_phone(value):
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if len(digits) < 7:
+        return "***"
+    return f"{digits[:5]}***{digits[-3:]}"

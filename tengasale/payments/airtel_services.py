@@ -407,7 +407,7 @@ class AirtelCollectionService:
     @transaction.atomic
     def initiate_collection_payment(
         self, msisdn, amount, purpose, contract=None, customer=None,
-        idempotency_key=None, retry_of_reference=None,
+        idempotency_key=None, retry_of_reference=None, payer_reference=None,
     ) -> AirtelTransaction:
         logger.info("airtel_initiation_started contract_id=%s environment=%s", getattr(contract, "pk", None), self.client.config.environment)
         self.client.config.assert_production_allowed()
@@ -508,8 +508,19 @@ class AirtelCollectionService:
                 raise ValueError("Airtel staging test MSISDN is not allowlisted.")
 
         internal_reference = generate_airtel_reference()
+        # The Airtel "reference" field normally carries our own reference. For a
+        # payment that Upya must allocate, it carries the customer's Upya account
+        # reference instead -- but only once the field Upya reads has been
+        # confirmed and configured (UPYA_AIRTEL_REFERENCE_FIELD=reference).
+        # transaction.id stays our internal reference, so callback and enquiry
+        # matching are unchanged.
+        airtel_reference_value = internal_reference
+        if payer_reference:
+            if getattr(settings, "UPYA_AIRTEL_REFERENCE_FIELD", "") != "reference":
+                raise ValueError("The Airtel field Upya reads the account reference from is not confirmed.")
+            airtel_reference_value = str(payer_reference).strip()[:64]
         payload = {
-            "reference": internal_reference,
+            "reference": airtel_reference_value,
             "subscriber": {
                 "country": self.client.config.country,
                 "currency": self.client.config.currency,
@@ -1049,6 +1060,14 @@ class AirtelCallbackService:
                 airtel_tx.completed_at = airtel_tx.processed_success_at
                 airtel_tx.processing_note = "Test success received; no financial posting required."
                 airtel_tx.save(update_fields=["processed_success_at", "completed_at", "processing_note", "updated_at"])
+            elif airtel_tx.purpose == AirtelTransaction.PURPOSE_UPYA_REPAYMENT:
+                # Upya owns this ledger. Nothing is posted locally; the USSD intent
+                # worker confirms the allocation with Upya checkStatus and raises
+                # it for review if Upya never shows it.
+                airtel_tx.processed_success_at = timezone.now()
+                airtel_tx.completed_at = airtel_tx.processed_success_at
+                airtel_tx.processing_note = "Airtel success; allocation is Upya's. Tracked by the USSD payment intent."
+                airtel_tx.save(update_fields=["processed_success_at", "completed_at", "processing_note", "updated_at"])
             else:
                 airtel_tx.reconciliation_required = True
                 airtel_tx.processing_note = (
@@ -1121,7 +1140,21 @@ class AirtelCallbackService:
         airtel_tx.partial_credit_balance = result.get("partial_credit", Decimal("0"))
         airtel_tx.processing_note = f"Applied to contract {contract.contract_number}; days_extended={result.get('days_extended', 0)}"
         airtel_tx.save(update_fields=["payment_transaction", "processed_success_at", "completed_at", "repayment_posted", "full_repayment_days_covered", "partial_credit_balance", "processing_note", "updated_at"])
+        # Receipt to the customer only once the credit is committed: a rolled
+        # back posting must never produce a "payment received" message.
+        transaction.on_commit(lambda: _notify_customer_of_confirmed_payment(portal_tx.pk))
         return airtel_tx
+
+
+def _notify_customer_of_confirmed_payment(payment_transaction_id):
+    try:
+        from portal.views import _send_payment_notifications
+
+        tx = PaymentTransaction.objects.select_related("payment_contract").get(pk=payment_transaction_id)
+        if tx.status == PaymentTransaction.STATUS_PAID:
+            _send_payment_notifications(tx, tx.payment_contract)
+    except Exception:
+        logger.exception("Airtel payment receipt notification failed for payment %s", payment_transaction_id)
 
 
 class AirtelDisbursementService:

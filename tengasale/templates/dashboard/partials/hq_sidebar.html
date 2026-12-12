@@ -6,6 +6,7 @@
 <a href="{% url 'hq_portfolio' %}" {% if current_url == 'hq_portfolio' %}aria-current="page"{% endif %}><i class="bi bi-graph-up" aria-hidden="true"></i><span>Portfolio</span></a>
 <a href="{% url 'hq_payment_collections' %}" {% if current_url == 'hq_payment_collections' %}aria-current="page"{% endif %}><i class="bi bi-credit-card" aria-hidden="true"></i><span>Collections</span></a>
 <a href="{% url 'device_lock:hq_lock_centre' %}" {% if current_url == 'hq_lock_centre' %}aria-current="page"{% endif %}><i class="bi bi-phone" aria-hidden="true"></i><span>Devices</span></a>
+<a href="{% url 'hq_products' %}" {% if current_url == 'hq_products' or current_url == 'hq_product_edit' %}aria-current="page"{% endif %}><i class="bi bi-tags" aria-hidden="true"></i><span>Products</span></a>
 <a href="{% url 'hq_reports' %}" {% if current_url == 'hq_reports' %}aria-current="page"{% endif %}><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Reports</span></a>
 </nav>
 <details class="hq-all-tools" id="hq-all-tools"><summary><i class="bi bi-grid" aria-hidden="true"></i> All tools <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>{% include "dashboard/partials/hq_tool_directory.html" %}</details>

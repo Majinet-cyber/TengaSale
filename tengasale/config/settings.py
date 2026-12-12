@@ -103,6 +103,7 @@ INSTALLED_APPS = [
     "payments.apps.PaymentsConfig",
     "recommerce.apps.RecommerceConfig",
     "protect.apps.ProtectConfig",
+    "upya_sync.apps.UpyaSyncConfig",
 ]
 
 MIDDLEWARE = [
@@ -262,6 +263,7 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")  # SendGrid API 
 # presenting a successful submission as a delivered message.
 TENGA_MOTTO = "Why wait."
 TENGA_SUPPORT_EMAIL = os.environ.get("TENGA_SUPPORT_EMAIL", "support@tenga.africa")
+TENGA_SOLAR_ENQUIRY_EMAIL = os.environ.get("TENGA_SOLAR_ENQUIRY_EMAIL", "")  # empty = solar quotes go to TENGA_SUPPORT_EMAIL
 TENGA_SUPPORT_EMAIL_DELIVERY_ENABLED = os.environ.get(
     "TENGA_SUPPORT_EMAIL_DELIVERY_ENABLED",
     "true" if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend" and EMAIL_HOST_PASSWORD else "false",
@@ -291,6 +293,8 @@ UPYA_PAYMENT_GATEWAY_PASSWORD = os.environ.get("UPYA_PAYMENT_GATEWAY_PASSWORD", 
 UPYA_PAYMENT_GATEWAY_CLIENT_IDENTIFIER = os.environ.get("UPYA_PAYMENT_GATEWAY_CLIENT_IDENTIFIER", "")
 UPYA_WEBHOOK_API_KEY = os.environ.get("UPYA_WEBHOOK_API_KEY", "")
 UPYA_WEBHOOK_API_KEY_HEADER = os.environ.get("UPYA_WEBHOOK_API_KEY_HEADER", "api-key")
+UPYA_WEBHOOK_BASIC_USER = os.environ.get("UPYA_WEBHOOK_BASIC_USER", "")
+UPYA_WEBHOOK_BASIC_PASSWORD = os.environ.get("UPYA_WEBHOOK_BASIC_PASSWORD", "")
 UPYA_CONNECT_TIMEOUT = float(os.environ.get("UPYA_CONNECT_TIMEOUT", "5"))
 UPYA_READ_TIMEOUT = float(os.environ.get("UPYA_READ_TIMEOUT", "10"))
 USSD_ENABLED = os.environ.get("USSD_ENABLED", "false").lower() in ("true", "1", "yes", "on")
@@ -299,6 +303,29 @@ USSD_SERVICE_CODE = os.environ.get("USSD_SERVICE_CODE", "")
 USSD_SESSION_TTL_MINUTES = int(os.environ.get("USSD_SESSION_TTL_MINUTES", "10"))
 USSD_LOOKUP_RATE_LIMIT = int(os.environ.get("USSD_LOOKUP_RATE_LIMIT", "20"))
 USSD_LOOKUP_RATE_WINDOW = int(os.environ.get("USSD_LOOKUP_RATE_WINDOW", "60"))
+USSD_BALANCE_RATE_LIMIT = int(os.environ.get("USSD_BALANCE_RATE_LIMIT", "5"))      # lookups per caller per hour
+USSD_REFERENCE_RATE_LIMIT = int(os.environ.get("USSD_REFERENCE_RATE_LIMIT", "10"))  # lookups per reference per hour
+USSD_FAILED_LOOKUP_LIMIT = int(os.environ.get("USSD_FAILED_LOOKUP_LIMIT", "3"))      # failed lookups per caller per hour
+# USSD payments stay off until the Airtel->Upya reference is confirmed (docs/upya-integration.md).
+USSD_PAYMENTS_ENABLED = os.environ.get("USSD_PAYMENTS_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+# Which Airtel request field Upya reads the account reference from. Empty = unknown = fail closed.
+UPYA_AIRTEL_REFERENCE_FIELD = os.environ.get("UPYA_AIRTEL_REFERENCE_FIELD", "").strip()
+USSD_PAYMENT_MIN_MWK = int(os.environ.get("USSD_PAYMENT_MIN_MWK", "100"))
+USSD_PAYMENT_MAX_MWK = int(os.environ.get("USSD_PAYMENT_MAX_MWK", "1000000"))
+USSD_INTENT_TTL_SECONDS = int(os.environ.get("USSD_INTENT_TTL_SECONDS", "180"))
+USSD_ALLOCATION_TIMEOUT_MINUTES = int(os.environ.get("USSD_ALLOCATION_TIMEOUT_MINUTES", "60"))
+USSD_BALANCE_SMS_ENABLED = os.environ.get("USSD_BALANCE_SMS_ENABLED", "true").lower() in ("true", "1", "yes", "on")
+
+# Africa's Talking (USSD + SMS). Secrets only from the environment.
+AFRICASTALKING_USERNAME = os.environ.get("AFRICASTALKING_USERNAME", "")
+AFRICASTALKING_API_KEY = os.environ.get("AFRICASTALKING_API_KEY", "")
+AFRICASTALKING_ENVIRONMENT = os.environ.get("AFRICASTALKING_ENVIRONMENT", "sandbox").strip().lower()
+AFRICASTALKING_SENDER_ID = os.environ.get("AFRICASTALKING_SENDER_ID", "")
+AFRICASTALKING_TIMEOUT_SECONDS = float(os.environ.get("AFRICASTALKING_TIMEOUT_SECONDS", "10"))
+# Africa's Talking does not sign callbacks. We use a secret token in the
+# callback URL query string (?token=...) and an optional source IP allowlist.
+AFRICASTALKING_CALLBACK_TOKEN = os.environ.get("AFRICASTALKING_CALLBACK_TOKEN", "")
+AFRICASTALKING_CALLBACK_IPS = [ip.strip() for ip in os.environ.get("AFRICASTALKING_CALLBACK_IPS", "").split(",") if ip.strip()]
 PAYMENT_PROVIDER_API_KEY = os.environ.get("PAYMENT_PROVIDER_API_KEY", "")
 PAYMENT_PROVIDER_API_URL = os.environ.get("PAYMENT_PROVIDER_API_URL", "")
 SMS_PROVIDER_API_KEY = os.environ.get("SMS_PROVIDER_API_KEY", "")
@@ -317,6 +344,9 @@ PAYCHANGU_WEBHOOK_URL = os.environ.get("PAYCHANGU_WEBHOOK_URL", "")
 PAYCHANGU_ENVIRONMENT = os.environ.get("PAYCHANGU_ENVIRONMENT", "sandbox")
 PAYCHANGU_DEFAULT_CURRENCY = os.environ.get("PAYCHANGU_DEFAULT_CURRENCY", "MWK")
 PAYCHANGU_WEBHOOK_DEBUG = os.environ.get("PAYCHANGU_WEBHOOK_DEBUG", "False").lower() in ("true", "1", "yes")
+# Mock verification may only credit customers where explicitly allowed (local demos).
+# Never enable in production: without PayChangu keys it would accept any webhook.
+PAYCHANGU_WEBHOOK_ALLOW_MOCK = os.environ.get("PAYCHANGU_WEBHOOK_ALLOW_MOCK", "False").lower() in ("true", "1", "yes")
 
 # Operator ref_id overrides (optional; auto-resolved from API if not set)
 PAYCHANGU_AIRTEL_REF_ID = os.environ.get("PAYCHANGU_AIRTEL_REF_ID", "")
@@ -438,6 +468,10 @@ NUOVOPAY_API_URL = os.environ.get("NUOVOPAY_API_URL", "https://api.nuovopay.com"
 
 # Twilio SMS
 SMS_ENABLED = os.getenv("SMS_ENABLED", "False").lower() == "true"
+# "africastalking" (default) or "twilio". Anything else leaves messages pending_config.
+SMS_PROVIDER = os.getenv("SMS_PROVIDER", "africastalking").strip().lower()
+# Upya sends its own payment receipt when it allocates a payment; Tenga does
+# not add a second one for Upya-allocated payments.
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
 TWILIO_PHONE_NUMBER = os.environ.get("TWILIO_PHONE_NUMBER", "")

@@ -1,0 +1,30 @@
+{% load tenga_catalog %}
+<div class="tg-quote" data-testid="quote-breakdown" aria-live="polite">
+  {% if errors %}
+    <p class="tg-quote__invalid">Fix the highlighted fields to see the customer quote.</p>
+  {% elif offer.errors %}
+    <p class="tg-quote__invalid">{{ offer.errors|join:" " }}</p>
+  {% else %}
+  <div class="tg-quote__headline">
+    <span>{% if offer.frequency == "daily" %}Daily{% elif offer.frequency == "weekly" %}Weekly{% else %}Monthly{% endif %} instalment</span>
+    <strong data-testid="quote-installment">{{ offer.installment|mwk }}</strong>
+    <small>{{ offer.installment_count }} payments over {{ offer.term_months }} months</small>
+  </div>
+  <dl class="tg-quote__rows">
+    <div><dt>Cash price</dt><dd>{{ offer.cash_price|mwk }}</dd></div>
+    <div><dt>Deposit <small>({{ offer.deposit_percent|floatformat:"-2" }}% of total)</small></dt><dd data-testid="quote-deposit">{{ offer.deposit|mwk }}</dd></div>
+    <div><dt>Amount paid by instalments</dt><dd>{{ offer.amount_financed|mwk }}</dd></div>
+    {% if offer.has_final_adjustment %}<div><dt>Final instalment <small>(rounding)</small></dt><dd>{{ offer.final_installment|mwk }}</dd></div>{% endif %}
+    <div class="tg-quote__total"><dt>Total payable</dt><dd data-testid="quote-total">{{ offer.total_payable|mwk }}</dd></div>
+  </dl>
+  {% if offer.daily_equivalent_is_estimate %}<p class="tg-quote__note">About {{ offer.daily_equivalent|mwk }} a day, for comparison only. Billing is {{ offer.frequency }}.</p>{% endif %}
+  {% if show_internal %}
+  <dl class="tg-quote__rows tg-quote__rows--internal" aria-label="Internal figures, HQ only">
+    <div><dt>Total ÷ cash price</dt><dd>× {{ offer.loan_multiplier|floatformat:"-2" }}</dd></div>
+    {% if offer.procurement_cost is not None %}<div><dt>Handset cost</dt><dd>{{ offer.procurement_cost|mwk }}</dd></div>
+    <div><dt>Cash price − handset cost</dt><dd>{{ offer.gross_margin|mwk }}</dd></div>{% else %}<div><dt>Handset cost</dt><dd class="is-muted">Not recorded</dd></div>{% endif %}
+  </dl>
+  <p class="tg-quote__note">Cash price minus handset cost is not profit: it excludes credit losses, commissions, lock fees and operating costs.</p>
+  {% endif %}
+  {% endif %}
+</div>

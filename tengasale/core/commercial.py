@@ -190,6 +190,14 @@ def sync_application_pricing_fields(application, *, save: bool = False) -> bool:
         return False
 
     deal = application.deal
+    # Repair only. An application that already carries a complete quote keeps it:
+    # HQ re-pricing must never silently change what a customer was offered or signed.
+    # Re-pricing a draft is an explicit merchant action (choose_device) that records
+    # the new quote snapshot.
+    if _money(getattr(application, "calculated_total_loan", 0)) > 0 and _money(
+        getattr(application, "calculated_daily_payment", 0)
+    ) > 0:
+        return False
     cash = application_cash_price(application)
     if cash <= 0:
         return False
@@ -216,6 +224,9 @@ def sync_application_pricing_fields(application, *, save: bool = False) -> bool:
                 "calculated_3_month_total",
                 "calculated_3_month_monthly",
                 "calculated_3_month_daily",
+                "quote_snapshot",
+                "quote_pricing_version",
+                "quoted_at",
             ]
         )
     return True

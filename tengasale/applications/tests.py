@@ -161,6 +161,7 @@ class ApplicationTestCase(TestCase):
             loan_multiplier=Decimal("2.50"),
             term_months=12,
             total_12_month_price=Decimal("875000.00"),
+            publication_status=DeviceDeal.STATUS_PUBLISHED,
         )
 
 
@@ -808,7 +809,7 @@ class ApplicationFlowTests(ApplicationTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Select a Phone Deal")
+        self.assertContains(response, "Choose a phone")
         self.assertEqual(response.resolver_match.url_name, "choose_device")
 
     def test_invalid_national_id_does_not_proceed(self):
@@ -864,6 +865,7 @@ class ApplicationFlowTests(ApplicationTestCase):
         app = self.create_application()
         self.complete_customer_details(app)
         call_command("seed_tengasale")
+        DeviceDeal.objects.update(publication_status=DeviceDeal.STATUS_PUBLISHED)  # HQ publishes the seeded drafts
 
         response = self.client.get(reverse("choose_device", args=[app.id]))
 
@@ -877,6 +879,7 @@ class ApplicationFlowTests(ApplicationTestCase):
         app = self.create_application()
         self.complete_customer_details(app)
         call_command("seed_tengasale")
+        DeviceDeal.objects.update(publication_status=DeviceDeal.STATUS_PUBLISHED)  # HQ publishes the seeded drafts
 
         response = self.client.get(reverse("choose_device", args=[app.id]))
 
@@ -940,8 +943,16 @@ class ApplicationFlowTests(ApplicationTestCase):
         self.assertEqual(app.selected_loan_multiplier, Decimal("2.50"))
         self.assertEqual(app.calculated_total_loan, Decimal("900000.00"))
         self.assertEqual(app.calculated_deposit_amount, Decimal("117000.00"))
-        self.assertEqual(app.calculated_monthly_payment, Decimal("75000.00"))
-        self.assertEqual(app.calculated_daily_payment, Decimal("2500.00"))
+        # Instalments cover only what the deposit does not: (900,000 - 117,000) / 360
+        # daily payments, whole kwacha, with the last payment absorbing rounding.
+        self.assertEqual(app.calculated_monthly_payment, Decimal("65250.00"))
+        self.assertEqual(app.calculated_daily_payment, Decimal("2175.00"))
+        snapshot = app.quote_snapshot
+        self.assertEqual(snapshot["installment_count"], 360)
+        self.assertEqual(
+            Decimal(snapshot["deposit"]) + Decimal(snapshot["installment"]) * 359 + Decimal(snapshot["final_installment"]),
+            app.calculated_total_loan,
+        )
         self.assertEqual(app.calculated_6_month_total, Decimal("765000.00"))
         self.assertEqual(app.calculated_6_month_monthly, Decimal("127500.00"))
         self.assertEqual(app.calculated_6_month_daily, Decimal("4250.00"))
@@ -1180,7 +1191,10 @@ class KYCCaptureTests(ApplicationTestCase):
         super().tearDown()
 
     def image_upload(self, name):
-        return SimpleUploadedFile(name, PNG_BYTES, content_type="image/png")
+        # Synthetic, correctly shaped images (ID landscape, customer portrait).
+        from applications.kyc_fixtures import upload_for_field
+
+        return upload_for_field(name)
 
     def save_existing_images(self, app):
         app.customer_face_image.save("face.png", ContentFile(PNG_BYTES), save=False)
@@ -2034,7 +2048,7 @@ class ApplicationPageLoadTests(TestCase):
         url = reverse("choose_device", args=[self.app.id])
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Select a Phone Deal")
+        self.assertContains(response, "Choose a phone")
 
     def test_hq_dashboard_loads_for_hq_user(self):
         self._login(self.hq)
@@ -2232,7 +2246,10 @@ class ApplicationStabilityE2ETests(ApplicationTestCase):
         super().tearDown()
 
     def image_upload(self, name):
-        return SimpleUploadedFile(name, PNG_BYTES, content_type="image/png")
+        # Synthetic, correctly shaped images (ID landscape, customer portrait).
+        from applications.kyc_fixtures import upload_for_field
+
+        return upload_for_field(name)
 
     def location_data(self):
         return {
@@ -2348,8 +2365,15 @@ class ApplicationStabilityE2ETests(ApplicationTestCase):
 
     def test_pdf_json_error_not_raw_500_when_generation_fails(self):
         app = self.create_application()
+        deal = self.create_deal()
+        app.deal = deal
         app.status = "approved"
-        app.save(update_fields=["status"])
+        app.selected_cash_price = Decimal("350000.00")
+        app.calculated_total_loan = deal.total_12_month_price
+        app.calculated_deposit_amount = Decimal("113750.00")
+        app.calculated_monthly_payment = Decimal("72916.67")
+        app.calculated_daily_payment = Decimal("2430.56")
+        app.save()
         contract = Contract.from_application(app)[0]
         contract.initial_pdf = None
         contract.save(update_fields=["initial_pdf"])

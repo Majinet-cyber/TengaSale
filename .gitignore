@@ -58,3 +58,7 @@ tengasale/ui-preview/
 tengasale/ui-preview.py
 tengasale/ui-browser.cjs
 tengasale/ui-*-visual.cjs
+
+# local tooling
+.venv/
+tengasale/db.sqlite3

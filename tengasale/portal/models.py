@@ -319,15 +319,21 @@ class PaymentContract(models.Model):
         return get_deposit_summary(self).is_fully_paid
 
     @property
+    def total_received(self):
+        """Repayments plus confirmed deposit (the deposit is part of total_amount)."""
+        from portal.services import contract_total_received
+        return contract_total_received(self)
+
+    @property
     def remaining_amount(self):
-        from decimal import Decimal
-        return max(self.total_amount - self.amount_paid, Decimal("0"))
+        from portal.services import calculate_remaining_amount
+        return calculate_remaining_amount(self)
 
     @property
     def progress_percent(self):
         if not self.total_amount or self.total_amount <= 0:
             return 0
-        return min(100, round((self.amount_paid / self.total_amount) * 100))
+        return min(100, round((self.total_received / self.total_amount) * 100))
 
     @property
     def pricing_complete(self):

@@ -9,11 +9,6 @@ from django.utils import timezone
 from .models import PhoneOTP, SMSLog
 from .templates import format_mwk, format_sms_date, render_sms_template
 
-try:
-    from twilio.rest import Client
-except ImportError:
-    Client = None
-
 logger = logging.getLogger(__name__)
 
 
@@ -43,55 +38,29 @@ def send_sms(
     payment_contract=None,
     payment_transaction=None,
     language=None,
+    dedupe_key=None,
+    expires_at=None,
 ):
-    phone = normalize_malawi_phone(phone_number)
-    sms_log = SMSLog.objects.create(
-        phone_number=phone,
-        message=message,
-        purpose=purpose,
+    """Queue a message in the outbox and make one inline attempt after commit.
+
+    Returns the SMSLog row. Its status is the truth: accepted means the
+    provider took it, delivered only comes from a delivery report.
+    """
+    from .outbox import queue_sms
+
+    return queue_sms(
+        phone_number,
+        message,
+        purpose,
+        dedupe_key=dedupe_key,
+        expires_at=expires_at,
+        dispatch_now=True,
+        language=default_sms_language(language),
         application=application,
         contract=contract,
         payment_contract=payment_contract,
         payment_transaction=payment_transaction,
-        language=default_sms_language(language),
     )
-
-    enabled = getattr(settings, "SMS_ENABLED", False)
-    sid = getattr(settings, "TWILIO_ACCOUNT_SID", "")
-    token = getattr(settings, "TWILIO_AUTH_TOKEN", "")
-    from_number = getattr(settings, "TWILIO_PHONE_NUMBER", "")
-
-    if not enabled:
-        sms_log.status = SMSLog.STATUS_PENDING_CONFIG
-        sms_log.error_message = "SMS_ENABLED is false."
-        sms_log.save(update_fields=["status", "error_message"])
-        return sms_log
-
-    if not (sid and token and from_number):
-        sms_log.status = SMSLog.STATUS_PENDING_CONFIG
-        sms_log.error_message = "Twilio credentials are missing."
-        sms_log.save(update_fields=["status", "error_message"])
-        return sms_log
-
-    if Client is None:
-        sms_log.status = SMSLog.STATUS_FAILED
-        sms_log.error_message = "twilio package is not installed."
-        sms_log.save(update_fields=["status", "error_message"])
-        return sms_log
-
-    try:
-        client = Client(sid, token)
-        result = client.messages.create(body=message, from_=from_number, to=phone)
-        sms_log.status = SMSLog.STATUS_SENT
-        sms_log.provider_message_id = getattr(result, "sid", "") or ""
-        sms_log.sent_at = timezone.now()
-        sms_log.save(update_fields=["status", "provider_message_id", "sent_at"])
-    except Exception as exc:
-        logger.exception("Twilio SMS failed for %s", phone)
-        sms_log.status = SMSLog.STATUS_FAILED
-        sms_log.error_message = str(exc)
-        sms_log.save(update_fields=["status", "error_message"])
-    return sms_log
 
 
 def _application_update_otp_status(application, status, verified=False):
@@ -125,11 +94,13 @@ def generate_phone_otp(phone_number, application=None, contract=None, payment_co
         contract=contract,
         payment_contract=payment_contract,
         language=language,
+        dedupe_key=f"otp:{otp.pk}",
+        expires_at=otp.expires_at,
     )
     status = (
-        PhoneOTP.STATUS_SENT
-        if sms_log.status in (SMSLog.STATUS_SENT, SMSLog.STATUS_PENDING_CONFIG, SMSLog.STATUS_QUEUED)
-        else PhoneOTP.STATUS_FAILED
+        PhoneOTP.STATUS_FAILED
+        if sms_log.status in (SMSLog.STATUS_FAILED, SMSLog.STATUS_EXPIRED, SMSLog.STATUS_CANCELLED)
+        else PhoneOTP.STATUS_SENT
     )
     _application_update_otp_status(application, status, False)
     return otp
@@ -185,26 +156,28 @@ def _days_covered(payment_amount, daily_price):
 
 
 def send_payment_confirmation_sms(payment, language=None):
+    """One receipt per confirmed Tenga-ledger payment.
+
+    Only recorded facts go in: the amount received and the contract balance
+    from the same ledger. Nothing is derived (no "days covered" or "paid
+    through" estimates). Payments allocated by Upya get Upya's own receipt,
+    so this is not called for them.
+    """
     contract = payment.payment_contract
+    if contract is None:
+        return None
     if SMSLog.objects.filter(
         payment_transaction=payment,
         purpose=SMSLog.PURPOSE_PAYMENT_CONFIRMATION,
     ).exists():
         return None
 
-    due_date = _contract_due_date(contract)
-    today = timezone.localdate()
-    days_remaining = max((due_date - today).days, 0)
-    days_covered = _days_covered(payment.amount, contract.daily_price)
-
     message = render_sms_template(
         "payment_confirmation",
         default_sms_language(language),
         amount_paid=format_mwk(payment.amount),
         balance_left=format_mwk(contract.remaining_amount),
-        days_covered=days_covered,
-        paid_through_date=format_sms_date(due_date),
-        days_remaining=days_remaining,
+        reference=(getattr(payment, "internal_reference", "") or "")[-6:].upper(),
         support_number=_support_number(),
     )
     return send_sms(
@@ -215,6 +188,7 @@ def send_payment_confirmation_sms(payment, language=None):
         application=contract.source_application,
         payment_transaction=payment,
         language=language,
+        dedupe_key=f"receipt:{payment.pk}",
     )
 
 
@@ -228,10 +202,11 @@ def send_approval_sms(contract, language=None):
         return send_sms(
             contract.customer_phone,
             message,
-            purpose=SMSLog.PURPOSE_PAYMENT_CONFIRMATION,
+            purpose=SMSLog.PURPOSE_APPROVAL,
             payment_contract=contract,
             application=contract.source_application,
             language=language,
+            dedupe_key=f"approval:{contract.pk}",
         )
     except Exception:
         logger.exception("send_approval_sms failed for contract %s", getattr(contract, "pk", "?"))
@@ -258,4 +233,5 @@ def send_contract_reminder(contract, purpose, language=None):
         payment_contract=contract,
         application=contract.source_application,
         language=language,
+        dedupe_key=f"{purpose}:{contract.pk}:{today.isoformat()}",
     )

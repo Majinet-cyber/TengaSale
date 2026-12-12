@@ -1,0 +1,80 @@
+{% extends "base/base.html" %}
+{% load static tenga_catalog %}
+{% block page_title %}Products &amp; Pricing — Tenga HQ{% endblock %}
+{% block topbar %}{% include "partials/tenga_topbar.html" with home_url="hq_dashboard" title="Products & Pricing" %}{% endblock %}
+{% block content %}
+<div class="tg-page" data-testid="hq-products">
+  <header class="tg-page__head">
+    <div>
+      <h1>Products &amp; Pricing</h1>
+      <p>One catalogue for merchants, underwriters and the public site. Only published offers can be sold.</p>
+    </div>
+  </header>
+
+  <form class="tg-search" method="get" role="search" aria-label="Find a phone">
+    <label class="visually-hidden" for="product-search">Search model or variant</label>
+    <input id="product-search" type="search" name="q" value="{{ q }}" placeholder="Search model, e.g. A17 or Spark 50" autocomplete="off" enterkeyhint="search">
+    {% if brand %}<input type="hidden" name="brand" value="{{ brand }}">{% endif %}
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <button type="submit" class="tg-btn tg-btn--secondary">Search</button>
+  </form>
+
+  <nav class="tg-chips" aria-label="Filter by brand">
+    <a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}{% if status %}status={{ status }}{% endif %}" class="tg-chip {% if not brand %}is-selected{% endif %}" {% if not brand %}aria-current="true"{% endif %}>All brands</a>
+    {% for b in brands %}
+      <a href="?brand={{ b.value|urlencode }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if status %}&amp;status={{ status }}{% endif %}" class="tg-chip tg-chip--brand {% if brand == b.value %}is-selected{% endif %}" {% if brand == b.value %}aria-current="true"{% endif %}>
+        {% brand_mark b.value 16 %}<span class="visually-hidden">{{ b.label }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+  <nav class="tg-chips tg-chips--status" aria-label="Filter by status">
+    <a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}{% if brand %}brand={{ brand|urlencode }}{% endif %}" class="tg-chip {% if not status %}is-selected{% endif %}">All <b>{{ counts.all }}</b></a>
+    <a href="?status=published{% if brand %}&amp;brand={{ brand|urlencode }}{% endif %}" class="tg-chip {% if status == 'published' %}is-selected{% endif %}">Published <b>{{ counts.published }}</b></a>
+    <a href="?status=draft{% if brand %}&amp;brand={{ brand|urlencode }}{% endif %}" class="tg-chip {% if status == 'draft' %}is-selected{% endif %}">Drafts <b>{{ counts.draft }}</b></a>
+    <a href="?status=attention{% if brand %}&amp;brand={{ brand|urlencode }}{% endif %}" class="tg-chip tg-chip--warn {% if status == 'attention' %}is-selected{% endif %}">Needs attention <b>{{ counts.attention }}</b></a>
+    {% if counts.retired %}<a href="?status=retired" class="tg-chip {% if status == 'retired' %}is-selected{% endif %}">Retired <b>{{ counts.retired }}</b></a>{% endif %}
+  </nav>
+
+  <ul class="tg-product-list" data-testid="hq-product-list">
+    {% for row in rows %}
+    <li>
+      <a class="tg-product-row{% if row.deal.pk|stringformat:'s' == saved %} is-just-saved{% endif %}" href="{% url 'hq_product_edit' row.deal.pk %}{% if list_query %}?from={{ list_query|urlencode }}{% endif %}" data-testid="hq-product-row" {% if row.deal.pk|stringformat:'s' == saved %}aria-current="true"{% endif %}>
+        {% device_photo row.deal "thumb" %}
+        <span class="tg-product-row__body">
+          <span class="tg-product-row__brand">{% brand_mark row.deal.brand.name 14 %}</span>
+          <strong>{{ row.deal.display_name }}</strong>
+          <span class="tg-product-row__spec">{{ row.deal.spec_label|default:"Variant not set" }} · {{ row.deal.get_condition_display }}</span>
+          <span class="tg-product-row__price">{% if row.quote.is_valid %}{{ row.quote.cash_price|mwk }} cash · {{ row.quote.installment|mwk }}/{{ row.quote.frequency_label }}{% else %}No price set{% endif %}</span>
+        </span>
+        <span class="tg-product-row__meta">
+          <span class="tg-status tg-status--{{ row.deal.publication_status }}">{{ row.deal.get_publication_status_display }}</span>
+          {% if row.deal.is_published and row.deal.has_conflicting_prices %}<span class="tg-status tg-status--failed" title="Two different prices are stored; merchants and the website cannot sell it until HQ saves one price.">Not on sale</span>{% endif %}
+          {% if row.deal.pending_changes %}<span class="tg-pending-pill" data-testid="pending-draft-pill">Draft saved</span>{% endif %}
+          {% if row.blockers or row.warnings %}<span class="tg-status tg-status--warn" title="{{ row.blockers|join:' ' }} {{ row.warnings|join:' ' }}">Check</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% empty %}
+    <li class="tg-empty">
+      <strong>No phones match.</strong>
+      <span>{% if q or brand or status %}Clear the filters or try another model name.{% else %}Start a draft below. Drafts stay hidden until you publish them.{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <details class="tg-disclosure" {% if not rows %}open{% endif %}>
+    <summary>Add a model or variant</summary>
+    <form method="post" action="{% url 'hq_product_new' %}" class="tg-form tg-form--inline" data-single-submit>
+      {% csrf_token %}
+      <div class="tg-field"><label for="new-brand">Brand</label>
+        <select id="new-brand" name="brand_id" required>{% for b in all_brands %}<option value="{{ b.pk }}">{{ b.name }}</option>{% endfor %}</select></div>
+      <div class="tg-field"><label for="new-model">Model</label><input id="new-model" name="model_name" required maxlength="120" placeholder="e.g. Galaxy A07"></div>
+      <div class="tg-field"><label for="new-specs">RAM + storage</label><input id="new-specs" name="specs" maxlength="80" placeholder="e.g. 4+128"></div>
+      <button class="tg-btn tg-btn--primary" type="submit">Create draft</button>
+      <p class="tg-help">A draft is not visible to merchants or customers until it has a price, a verified photo and you publish it. Brands and advanced settings stay in <a href="{% url 'hq_deals' %}">Device admin</a>.</p>
+    </form>
+  </details>
+</div>
+{% endblock %}
+{% block page_footer %}{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/tenga-forms.js' %}" defer></script>{% endblock %}

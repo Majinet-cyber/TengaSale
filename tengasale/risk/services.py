@@ -241,15 +241,15 @@ def can_approve_application(application, requesting_user=None) -> Dict[str, Any]
 
 
 def _contract_summary(contract, matched_by: str) -> Dict:
-    amount_remaining = float(contract.total_amount - contract.amount_paid)
+    amount_remaining = str(contract.remaining_amount)
     phone_raw = contract.customer_phone or ""
     masked_phone = phone_raw[:3] + "***" + phone_raw[-2:] if len(phone_raw) >= 5 else "***"
     return {
         "contract_number": contract.contract_number,
         "status": contract.status,
         "device_model": contract.device_model,
-        "total_amount": float(contract.total_amount),
-        "amount_paid": float(contract.amount_paid),
+        "total_amount": str(contract.total_amount),
+        "amount_paid": str(contract.total_received),
         "amount_remaining": amount_remaining,
         "start_date": str(contract.start_date),
         "matched_by": matched_by,

@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from django.conf import settings as dj_settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -928,132 +929,6 @@ def contract_pay_deposit(request, contract_id):
     })
     return redirect(f"/pay/?{query}")
 
-    deposit_amount = contract.deposit_amount
-    if deposit_amount <= 0:
-        try:
-            pc = application.payment_contract
-            deposit_amount = pc.deposit_required if pc.deposit_required > 0 else deposit_amount
-        except Exception:
-            pass
-
-    # Fetch existing portal PaymentContract if available for deposit info
-    portal_pc = None
-    try:
-        portal_pc = application.payment_contract
-    except Exception:
-        pass
-
-    if request.method == "POST":
-        action = request.POST.get("action", "")
-
-        if action == "create_checkout":
-            phone = request.POST.get("phone", "").strip()
-            if not phone:
-                return JsonResponse({"ok": False, "error": "Phone number is required."}, status=400)
-
-            try:
-                normalized_phone = _normalize_mw_phone(phone)
-            except Exception:
-                return JsonResponse({"ok": False, "error": "Invalid phone number format."}, status=400)
-
-            if contract.deposit_payment_status == Contract.DEPOSIT_STATUS_PAID:
-                return JsonResponse({"ok": False, "error": "Deposit already paid."}, status=400)
-
-            # Check for existing pending checkout (idempotency)
-            if contract.deposit_payment_status == Contract.DEPOSIT_STATUS_CHECKOUT_CREATED and contract.deposit_payment_tx_ref:
-                return JsonResponse({
-                    "ok": True,
-                    "status": contract.deposit_payment_status,
-                    "tx_ref": contract.deposit_payment_tx_ref,
-                    "message": "Checkout already created. Waiting for payment.",
-                })
-
-            from integrations.paychangu_client import initiate_payment
-            tx_ref = f"dep-{contract.contract_number}-{uuid.uuid4().hex[:8]}"
-
-            return_url = request.build_absolute_uri(f"/contracts/{contract.id}/pay-deposit/")
-            callback_url = request.build_absolute_uri("/contracts/webhooks/deposit/")
-
-            result = initiate_payment(
-                amount=deposit_amount,
-                currency="MWK",
-                tx_ref=tx_ref,
-                return_url=return_url,
-                callback_url=callback_url,
-                customer_name=contract.customer_name,
-                customer_phone=normalized_phone,
-                description=f"Deposit for contract {contract.contract_number}",
-                meta={
-                    "contract_id": contract.id,
-                    "contract_number": contract.contract_number,
-                    "payment_type": "deposit",
-                },
-            )
-
-            if result.get("status") == "success":
-                contract.deposit_payment_status = Contract.DEPOSIT_STATUS_CHECKOUT_CREATED
-                contract.deposit_payment_tx_ref = tx_ref
-                contract.deposit_payer_phone = normalized_phone
-                contract.save(update_fields=[
-                    "deposit_payment_status", "deposit_payment_tx_ref",
-                    "deposit_payer_phone", "updated_at",
-                ])
-                _audit(request.user, "deposit_checkout_created", "Contract", str(contract.id), {
-                    "contract_number": contract.contract_number,
-                    "tx_ref": tx_ref,
-                    "amount": str(deposit_amount),
-                    "phone": normalized_phone,
-                })
-                return JsonResponse({
-                    "ok": True,
-                    "checkout_url": result["checkout_url"],
-                    "tx_ref": tx_ref,
-                    "status": Contract.DEPOSIT_STATUS_CHECKOUT_CREATED,
-                    "message": "Checkout created. Redirecting to payment...",
-                })
-            else:
-                return JsonResponse({
-                    "ok": False,
-                    "error": result.get("message", "Could not create payment checkout. Please try again."),
-                }, status=400)
-
-    # Build payment state context
-    payment_status = contract.deposit_payment_status or Contract.DEPOSIT_STATUS_NOT_STARTED
-    payment_states = [
-        {"key": "not_started", "label": "Deposit Required", "done": payment_status not in (Contract.DEPOSIT_STATUS_NOT_STARTED,)},
-        {"key": "checkout_created", "label": "Checkout Started", "done": payment_status in (
-            Contract.DEPOSIT_STATUS_AWAITING, Contract.DEPOSIT_STATUS_PROCESSING,
-            Contract.DEPOSIT_STATUS_PAID,
-        )},
-        {"key": "awaiting_confirmation", "label": "Customer Confirming", "done": payment_status in (
-            Contract.DEPOSIT_STATUS_PROCESSING, Contract.DEPOSIT_STATUS_PAID,
-        )},
-        {"key": "processing", "label": "Payment confirming", "done": payment_status == Contract.DEPOSIT_STATUS_PAID},
-        {"key": "paid", "label": "Contract Activated", "done": payment_status == Contract.DEPOSIT_STATUS_PAID},
-    ]
-
-    amount_after_deposit = max(Decimal("0"), (contract.total_loan or Decimal("0")) - deposit_amount)
-
-    return render(request, "contracts/pay_deposit.html", {
-        "contract": contract,
-        "application": application,
-        "portal_pc": portal_pc,
-        "deposit_amount": deposit_amount,
-        "amount_after_deposit": amount_after_deposit,
-        "payment_status": payment_status,
-        "payment_states": payment_states,
-        "is_paid": contract.deposit_paid,
-        "is_failed": payment_status == Contract.DEPOSIT_STATUS_FAILED,
-        "is_pending": payment_status in (
-            Contract.DEPOSIT_STATUS_CHECKOUT_CREATED,
-            Contract.DEPOSIT_STATUS_AWAITING,
-            Contract.DEPOSIT_STATUS_PROCESSING,
-        ),
-        "mock_mode": getattr(dj_settings, "MOCK_PAYMENTS", "true").lower() == "true"
-            if isinstance(getattr(dj_settings, "MOCK_PAYMENTS", "true"), str)
-            else bool(getattr(dj_settings, "MOCK_PAYMENTS", True)),
-    })
-
 
 @merchant_required
 def contract_deposit_status(request, contract_id):
@@ -1066,11 +941,32 @@ def contract_deposit_status(request, contract_id):
     status = contract.deposit_payment_status or Contract.DEPOSIT_STATUS_NOT_STARTED
     if status in (Contract.DEPOSIT_STATUS_CHECKOUT_CREATED, Contract.DEPOSIT_STATUS_AWAITING) and contract.deposit_payment_tx_ref:
         try:
-            from integrations.paychangu_client import verify_transaction
-            result = verify_transaction(contract.deposit_payment_tx_ref)
+            from integrations import paychangu_client
+            from portal.paychangu_webhook import mock_credit_allowed
+
+            if paychangu_client.is_mock_mode() and not mock_credit_allowed():
+                # Nothing can be verified without PayChangu keys: never mark paid.
+                result = {"status": "PENDING"}
+            else:
+                result = paychangu_client.verify_transaction(contract.deposit_payment_tx_ref)
             if result.get("status") == "SUCCESS":
-                _apply_deposit_paid(contract, result)
-                status = Contract.DEPOSIT_STATUS_PAID
+                with transaction.atomic():
+                    contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                    verified = _decimal_or_none(result.get("amount"))
+                    if contract.deposit_paid:
+                        status = Contract.DEPOSIT_STATUS_PAID
+                    elif verified is not None and verified == contract.deposit_amount:
+                        _apply_deposit_paid(contract, result)
+                        status = Contract.DEPOSIT_STATUS_PAID
+                    else:
+                        contract.deposit_payment_status = Contract.DEPOSIT_STATUS_MISMATCH
+                        contract.save(update_fields=["deposit_payment_status", "updated_at"])
+                        _audit(None, "deposit_amount_mismatch", "Contract", str(contract.id), {
+                            "tx_ref": contract.deposit_payment_tx_ref,
+                            "expected": str(contract.deposit_amount),
+                            "received": str(verified),
+                        })
+                        status = Contract.DEPOSIT_STATUS_MISMATCH
             elif result.get("status") == "FAILED":
                 contract.deposit_payment_status = Contract.DEPOSIT_STATUS_FAILED
                 contract.save(update_fields=["deposit_payment_status", "updated_at"])
@@ -1096,42 +992,33 @@ def contract_deposit_webhook(request):
         return HttpResponse(status=405)
 
     raw_body = request.body
-    signature = request.headers.get("X-Paychangu-Signature", "") or request.META.get("HTTP_X_PAYCHANGU_SIGNATURE", "")
+    signature = (
+        request.headers.get("X-Paychangu-Signature", "")
+        or request.headers.get("Signature", "")
+        or request.headers.get("X-Signature", "")
+    ).strip()
 
-    # Verify webhook signature
-    from integrations.paychangu_client import verify_webhook_signature, is_mock_mode
-    if not is_mock_mode():
-        if not verify_webhook_signature(raw_body, signature):
-            logger.warning("Deposit webhook: invalid signature")
-            return JsonResponse({"error": "Invalid signature"}, status=400)
+    from integrations import paychangu_client
+    from portal.paychangu_webhook import mock_credit_allowed
+
+    # A configured secret is mandatory, not advisory.
+    secret_configured = bool(str(getattr(dj_settings, "PAYCHANGU_WEBHOOK_SECRET", "")).strip())
+    if secret_configured and (not signature or not paychangu_client.verify_webhook_signature(raw_body, signature)):
+        logger.warning("Deposit webhook: missing or invalid signature")
+        return JsonResponse({"error": "Invalid signature"}, status=401)
 
     try:
         data = json.loads(raw_body)
     except Exception:
         return JsonResponse({"error": "Invalid JSON"}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+    nested = data.get("data") if isinstance(data.get("data"), dict) else {}
 
-    # Extract key fields
-    tx_ref = (
-        data.get("tx_ref")
-        or data.get("data", {}).get("tx_ref")
-        or data.get("txRef", "")
-    )
-    raw_status = (
-        data.get("status")
-        or data.get("data", {}).get("status")
-        or ""
-    ).upper()
-    amount_received = Decimal(str(
-        data.get("amount")
-        or data.get("data", {}).get("amount")
-        or 0
-    ))
-
+    tx_ref = str(data.get("tx_ref") or nested.get("tx_ref") or data.get("txRef") or "").strip()
     if not tx_ref:
         logger.warning("Deposit webhook: missing tx_ref in payload")
         return JsonResponse({"error": "Missing tx_ref"}, status=400)
-
-    # Find the contract by tx_ref (deposit payments use prefix dep-)
     if not tx_ref.startswith("dep-"):
         return JsonResponse({"ok": True, "message": "Not a deposit payment"})
 
@@ -1139,36 +1026,68 @@ def contract_deposit_webhook(request):
     if not contract:
         logger.warning("Deposit webhook: no contract found for tx_ref=%s", tx_ref)
         return JsonResponse({"error": "Contract not found"}, status=404)
-
-    # Idempotency — already paid, skip
     if contract.deposit_paid:
         return JsonResponse({"ok": True, "message": "Already paid"})
 
-    if raw_status in ("SUCCESSFUL", "SUCCESS", "COMPLETED"):
-        # Validate amount
-        expected = contract.deposit_amount
-        if amount_received > 0 and abs(amount_received - expected) > Decimal("1"):
-            logger.warning(
-                "Deposit webhook: amount mismatch contract=%s expected=%s received=%s",
-                contract.contract_number, expected, amount_received,
-            )
-            contract.deposit_payment_status = Contract.DEPOSIT_STATUS_MISMATCH
-            contract.save(update_fields=["deposit_payment_status", "updated_at"])
-            _audit(None, "deposit_amount_mismatch", "Contract", str(contract.id), {
-                "tx_ref": tx_ref,
-                "expected": str(expected),
-                "received": str(amount_received),
-            })
-            return JsonResponse({"ok": True, "message": "Amount mismatch flagged for review"})
+    # The webhook is only a hint: the status and amount we act on come from
+    # PayChangu's verification API. Without PayChangu keys (mock mode) nothing
+    # can be verified, so nothing is credited unless explicitly allowed for a
+    # local/test environment.
+    if paychangu_client.is_mock_mode():
+        if not mock_credit_allowed():
+            logger.error("Deposit webhook ignored for %s: PayChangu is not configured", tx_ref)
+            _audit(None, "deposit_webhook_ignored_mock_mode", "Contract", str(contract.id), {"tx_ref": tx_ref})
+            return JsonResponse({"ok": False, "message": "Payment provider is not configured."}, status=503)
+        raw_status = str(data.get("status") or nested.get("status") or "").upper()
+        verified_amount = _decimal_or_none(data.get("amount") or nested.get("amount"))
+    else:
+        try:
+            verify_result = paychangu_client.verify_transaction(tx_ref)
+        except Exception:
+            logger.exception("Deposit webhook: verification failed for %s", tx_ref)
+            verify_result = {"status": "ERROR"}
+        raw_status = str(verify_result.get("status") or "PENDING").upper()
+        verified_amount = _decimal_or_none(verify_result.get("amount"))
 
-        _apply_deposit_paid(contract, {"tx_ref": tx_ref, "raw_response": data})
+    if raw_status in ("SUCCESSFUL", "SUCCESS", "COMPLETED"):
+        with transaction.atomic():
+            contract = Contract.objects.select_for_update().get(pk=contract.pk)
+            if contract.deposit_paid:
+                return JsonResponse({"ok": True, "message": "Already paid"})
+            expected = contract.deposit_amount
+            if verified_amount is None or verified_amount != expected:
+                logger.warning(
+                    "Deposit webhook: amount mismatch contract=%s expected=%s received=%s",
+                    contract.contract_number, expected, verified_amount,
+                )
+                contract.deposit_payment_status = Contract.DEPOSIT_STATUS_MISMATCH
+                contract.save(update_fields=["deposit_payment_status", "updated_at"])
+                _audit(None, "deposit_amount_mismatch", "Contract", str(contract.id), {
+                    "tx_ref": tx_ref,
+                    "expected": str(expected),
+                    "received": str(verified_amount),
+                })
+                return JsonResponse({"ok": True, "message": "Amount mismatch flagged for review"})
+            _apply_deposit_paid(contract, {"tx_ref": tx_ref, "raw_response": data})
 
     elif raw_status in ("FAILED", "CANCELLED", "CANCELED"):
-        contract.deposit_payment_status = Contract.DEPOSIT_STATUS_FAILED
-        contract.save(update_fields=["deposit_payment_status", "updated_at"])
+        Contract.objects.filter(pk=contract.pk, deposit_paid=False).update(
+            deposit_payment_status=Contract.DEPOSIT_STATUS_FAILED, updated_at=timezone.now()
+        )
         _audit(None, "deposit_payment_failed", "Contract", str(contract.id), {"tx_ref": tx_ref})
+    else:
+        return JsonResponse({"ok": True, "message": "Payment not yet confirmed."})
 
     return JsonResponse({"ok": True})
+
+
+def _decimal_or_none(value):
+    if value in (None, ""):
+        return None
+    try:
+        return Decimal(str(value).replace(",", "").strip())
+    except Exception:
+        return None
 
 
 def _apply_deposit_paid(contract, result):

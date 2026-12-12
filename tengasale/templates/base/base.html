@@ -29,7 +29,7 @@
     <link rel="stylesheet" href="{% static 'css/tenga-card-system.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-signal.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-type-system.css' %}?v=2.0.0">
-    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.1.0">
+    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.3.2">
     {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-sales-pulse.css' %}?v=2.1.0" data-testid="hq-sales-pulse-theme">{% endif %}
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
     <style>
@@ -142,70 +142,58 @@
     {% if request.user.is_authenticated %}
         {% with current_url=request.resolver_match.url_name current_tab=request.GET.tab %}
             {% if current_tengasale_role == "merchant" %}
-                <nav class="ts-mobile-role-nav" aria-label="Merchant mobile navigation">
-                    <a href="{% url 'merchant_dashboard' %}" class="ts-mobile-role-nav__item {% if current_url == 'merchant_dashboard' %}is-active{% endif %}" {% if current_url == 'merchant_dashboard' %}aria-current="page"{% endif %}>
+                <nav class="ts-mobile-role-nav ts-mobile-role-nav--four" aria-label="Merchant mobile navigation">
+                    <a href="{% url 'merchant_dashboard' %}" class="ts-mobile-role-nav__item {% if current_url == 'merchant_dashboard' %}is-active{% endif %}" {% if current_url == 'merchant_dashboard' %}aria-current="page"{% endif %} data-testid="nav-home">
                         <i class="bi bi-house-door" aria-hidden="true"></i>
                         <span>Home</span>
                     </a>
-                    <a href="{% url 'all_deals' %}" class="ts-mobile-role-nav__item {% if current_url == 'all_deals' %}is-active{% endif %}" {% if current_url == 'all_deals' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-grid" aria-hidden="true"></i>
-                        <span>Deals</span>
-                    </a>
-                    <a href="{% url 'active_applications' %}" class="ts-mobile-role-nav__item {% if current_url == 'active_applications' or current_url == 'pending_applications' or current_url == 'completed_applications' or current_url == 'rejected_applications' or current_url == 'application_detail' %}is-active{% endif %}" {% if current_url == 'active_applications' or current_url == 'pending_applications' or current_url == 'completed_applications' or current_url == 'rejected_applications' or current_url == 'application_detail' %}aria-current="page"{% endif %}>
+                    <a href="{% url 'active_applications' %}" class="ts-mobile-role-nav__item {% if current_url == 'active_applications' or current_url == 'pending_applications' or current_url == 'completed_applications' or current_url == 'rejected_applications' or current_url == 'application_detail' or current_url == 'new_application' %}is-active{% endif %}" {% if current_url == 'active_applications' or current_url == 'pending_applications' or current_url == 'completed_applications' or current_url == 'rejected_applications' or current_url == 'application_detail' or current_url == 'new_application' %}aria-current="page"{% endif %} data-testid="nav-applications">
                         <i class="bi bi-files" aria-hidden="true"></i>
                         <span>Applications</span>
                     </a>
-                    <a href="{% url 'earnings_home' %}" class="ts-mobile-role-nav__item {% if current_url == 'earnings_home' or current_url == 'merchant_leaderboard' or current_url == 'spin_rewards' %}is-active{% endif %}" {% if current_url == 'earnings_home' or current_url == 'merchant_leaderboard' or current_url == 'spin_rewards' %}aria-current="page"{% endif %}>
+                    <a href="{% url 'all_deals' %}" class="ts-mobile-role-nav__item {% if current_url == 'all_deals' or current_url == 'choose_device' %}is-active{% endif %}" {% if current_url == 'all_deals' or current_url == 'choose_device' %}aria-current="page"{% endif %} data-testid="nav-phones">
+                        <i class="bi bi-phone" aria-hidden="true"></i>
+                        <span>Phones</span>
+                    </a>
+                    <a href="{% url 'earnings_home' %}" class="ts-mobile-role-nav__item {% if current_url == 'earnings_home' or current_url == 'merchant_leaderboard' or current_url == 'spin_rewards' %}is-active{% endif %}" {% if current_url == 'earnings_home' or current_url == 'merchant_leaderboard' or current_url == 'spin_rewards' %}aria-current="page"{% endif %} data-testid="nav-earnings">
                         <i class="bi bi-wallet2" aria-hidden="true"></i>
                         <span>Earnings</span>
-                    </a>
-                    <a href="{% url 'profile_settings' %}" class="ts-mobile-role-nav__item {% if current_url == 'profile_settings' %}is-active{% endif %}" {% if current_url == 'profile_settings' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-person-circle" aria-hidden="true"></i>
-                        <span>Profile</span>
                     </a>
                 </nav>
             {% elif current_tengasale_role == "underwriter" %}
-                <nav class="ts-mobile-role-nav" aria-label="Underwriter mobile navigation">
-                    <a href="{% url 'sales_home' %}" class="ts-mobile-role-nav__item {% if current_url == 'sales_home' or current_url == 'underwriter_dashboard' %}is-active{% endif %}" {% if current_url == 'sales_home' or current_url == 'underwriter_dashboard' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-house-door" aria-hidden="true"></i>
-                        <span>Home</span>
-                    </a>
-                    <a href="{% url 'sales_applications' %}?tab=queue" class="ts-mobile-role-nav__item {% if current_url == 'sales_applications' and current_tab == 'queue' %}is-active{% endif %}" {% if current_url == 'sales_applications' and current_tab == 'queue' %}aria-current="page"{% endif %}>
+                <nav class="ts-mobile-role-nav ts-mobile-role-nav--four" aria-label="Underwriter mobile navigation">
+                    <a href="{% url 'sales_home' %}" class="ts-mobile-role-nav__item {% if current_url == 'sales_home' or current_url == 'underwriter_dashboard' or current_url == 'sales_applications' and current_tab == 'queue' %}is-active{% endif %}" {% if current_url == 'sales_home' or current_url == 'underwriter_dashboard' or current_url == 'sales_applications' and current_tab == 'queue' %}aria-current="page"{% endif %} data-testid="nav-queue">
                         <i class="bi bi-inbox" aria-hidden="true"></i>
                         <span>Queue</span>
                     </a>
-                    <a href="{% url 'sales_applications' %}?tab=active" class="ts-mobile-role-nav__item {% if current_url == 'sales_applications' and current_tab != 'queue' %}is-active{% endif %}" {% if current_url == 'sales_applications' and current_tab != 'queue' %}aria-current="page"{% endif %}>
+                    <a href="{% url 'sales_applications' %}?tab=active" class="ts-mobile-role-nav__item {% if current_url == 'sales_applications' and current_tab != 'queue' and current_tab != 'completed' and current_tab != 'rejected' and current_tab != 'sent_back' or current_url == 'sales_review_summary' or current_url == 'sales_final_review' %}is-active{% endif %}" {% if current_url == 'sales_applications' and current_tab != 'queue' and current_tab != 'completed' and current_tab != 'rejected' and current_tab != 'sent_back' or current_url == 'sales_review_summary' or current_url == 'sales_final_review' %}aria-current="page"{% endif %} data-testid="nav-my-cases">
                         <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-                        <span>Reviews</span>
+                        <span>My cases</span>
                     </a>
-                    <a href="{% url 'sales_wallet' %}" class="ts-mobile-role-nav__item {% if current_url == 'sales_wallet' or current_url == 'sales_spin' %}is-active{% endif %}" {% if current_url == 'sales_wallet' or current_url == 'sales_spin' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-wallet2" aria-hidden="true"></i>
-                        <span>Earnings</span>
+                    <a href="{% url 'sales_applications' %}?tab=completed" class="ts-mobile-role-nav__item {% if current_url == 'sales_applications' and current_tab == 'completed' or current_url == 'sales_applications' and current_tab == 'rejected' or current_url == 'sales_applications' and current_tab == 'sent_back' %}is-active{% endif %}" {% if current_url == 'sales_applications' and current_tab == 'completed' or current_url == 'sales_applications' and current_tab == 'rejected' or current_url == 'sales_applications' and current_tab == 'sent_back' %}aria-current="page"{% endif %} data-testid="nav-history">
+                        <i class="bi bi-clock-history" aria-hidden="true"></i>
+                        <span>History</span>
                     </a>
-                    <a href="{% url 'profile_settings' %}" class="ts-mobile-role-nav__item {% if current_url == 'profile_settings' %}is-active{% endif %}" {% if current_url == 'profile_settings' %}aria-current="page"{% endif %}>
+                    <a href="{% url 'profile_settings' %}" class="ts-mobile-role-nav__item {% if current_url == 'profile_settings' or current_url == 'sales_wallet' or current_url == 'sales_spin' %}is-active{% endif %}" {% if current_url == 'profile_settings' or current_url == 'sales_wallet' or current_url == 'sales_spin' %}aria-current="page"{% endif %} data-testid="nav-account">
                         <i class="bi bi-person-circle" aria-hidden="true"></i>
-                        <span>Profile</span>
+                        <span>Account</span>
                     </a>
                 </nav>
             {% elif current_tengasale_role == "hq" %}
-                <nav class="ts-mobile-role-nav ts-mobile-role-nav--hq" aria-label="HQ mobile navigation">
-                    <a href="{% url 'hq_dashboard' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_dashboard' %}is-active{% endif %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-command" aria-hidden="true"></i>
-                        <span>Command</span>
+                <nav class="ts-mobile-role-nav ts-mobile-role-nav--hq ts-mobile-role-nav--four" aria-label="HQ mobile navigation">
+                    <a href="{% url 'hq_dashboard' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_dashboard' %}is-active{% endif %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %} data-testid="nav-home">
+                        <i class="bi bi-house-door" aria-hidden="true"></i>
+                        <span>Home</span>
                     </a>
-                    <a href="{% url 'hq_applications' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_applications' %}is-active{% endif %}" {% if current_url == 'hq_applications' %}aria-current="page"{% endif %}>
+                    <a href="{% url 'hq_products' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_products' or current_url == 'hq_product_edit' or current_url == 'hq_deals' %}is-active{% endif %}" {% if current_url == 'hq_products' or current_url == 'hq_product_edit' or current_url == 'hq_deals' %}aria-current="page"{% endif %} data-testid="nav-products">
+                        <i class="bi bi-phone" aria-hidden="true"></i>
+                        <span>Products</span>
+                    </a>
+                    <a href="{% url 'hq_applications' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_applications' or current_url == 'hq_underwriter_queue' %}is-active{% endif %}" {% if current_url == 'hq_applications' or current_url == 'hq_underwriter_queue' %}aria-current="page"{% endif %} data-testid="nav-cases">
                         <i class="bi bi-files" aria-hidden="true"></i>
-                        <span>Applications</span>
+                        <span>Cases</span>
                     </a>
-                    <a href="{% url 'hq_portfolio' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_portfolio' or current_url == 'hq_payment_collections' %}is-active{% endif %}" {% if current_url == 'hq_portfolio' or current_url == 'hq_payment_collections' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-bar-chart" aria-hidden="true"></i>
-                        <span>Portfolio</span>
-                    </a>
-                    <a href="{% url 'device_lock:hq_lock_centre' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_lock_centre' or current_url == 'hq_devices' %}is-active{% endif %}" {% if current_url == 'hq_lock_centre' or current_url == 'hq_devices' %}aria-current="page"{% endif %}>
-                        <i class="bi bi-lock" aria-hidden="true"></i>
-                        <span>Locks</span>
-                    </a>
-                    <button type="button" class="ts-mobile-role-nav__item" data-hq-more-open aria-controls="hq-more-sheet" aria-expanded="false">
+                    <button type="button" class="ts-mobile-role-nav__item" data-hq-more-open aria-controls="hq-more-sheet" aria-expanded="false" data-testid="nav-more">
                         <i class="bi bi-three-dots" aria-hidden="true"></i>
                         <span>More</span>
                     </button>
@@ -217,9 +205,13 @@
                         <div class="hq-more-sheet__head"><div><span>HQ</span><h2 id="hq-more-title">All tools</h2></div><button type="button" data-hq-more-close aria-label="Close"><i class="bi bi-x-lg"></i></button></div>
                         <div class="hq-more-sheet__grid">
                             <a href="#hq-all-tools" data-hq-more-directory><i class="bi bi-grid"></i><span>All HQ tools</span></a>
-                            <a href="{% url 'hq_deals' %}"><i class="bi bi-phone"></i><span>Devices</span></a>
+                            <a href="{% url 'hq_portfolio' %}" data-testid="more-portfolio"><i class="bi bi-bar-chart"></i><span>Portfolio</span></a>
+                            <a href="{% url 'device_lock:hq_lock_centre' %}" data-testid="more-locks"><i class="bi bi-lock"></i><span>Locks</span></a>
+                            <a href="{% url 'hq_products' %}" data-testid="more-products"><i class="bi bi-phone"></i><span>Products &amp; Pricing</span></a>
+                            <a href="{% url 'hq_communications' %}" data-testid="more-communications"><i class="bi bi-chat-dots"></i><span>Messages &amp; sessions</span></a>
                             <a href="{% url 'hq_underwriter_queue' %}"><i class="bi bi-person-check"></i><span>Underwriters</span></a>
                             <a href="{% url 'hq_payment_collections' %}"><i class="bi bi-credit-card"></i><span>Finance</span></a>
+                            <a href="{% url 'upya_portfolio' %}" data-testid="more-upya"><i class="bi bi-cloud-check"></i><span>Upya</span></a>
                             <a href="{% url 'hq_reports' %}"><i class="bi bi-file-earmark-bar-graph"></i><span>Reports</span></a>
                             <a href="{% url 'hq_fraud_checks' %}"><i class="bi bi-shield-check"></i><span>Risk</span></a>
                             <a href="{% url 'notifications_list' %}"><i class="bi bi-bell"></i><span>Notifications</span></a>
@@ -242,6 +234,7 @@
 
 {% block extra_scripts %}{% endblock %}
 <script src="{% static 'js/tengasale-motion.js' %}?v=1.2.0" defer></script>
+<script src="{% static 'js/tenga-safe-submit.js' %}?v=1.0.0" defer></script>
 <script src="{% static 'js/mobile-select-sheet.js' %}?v=2.0.0" defer></script>
 <script src="{% static 'js/premium-animations.js' %}?v=2.0.0" defer></script>
 <script>

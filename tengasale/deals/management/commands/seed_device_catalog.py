@@ -7,9 +7,6 @@ from deals.models import DeviceBrand, DeviceDeal
 
 
 CATALOG_SOURCE = "seed_device_catalog"
-LOAN_MULTIPLIER = Decimal("2.50")
-DEPOSIT_PERCENT = Decimal("13.00")
-TERM_MONTHS = 12
 
 
 CATALOG = [
@@ -61,7 +58,7 @@ CATALOG = [
 
 
 class Command(BaseCommand):
-    help = "Seed the production-ready TengaSale device finance catalog."
+    help = "Add missing catalogue models as unpriced drafts. Never changes existing offers or prices."
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="Show changes without saving them.")
@@ -73,7 +70,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--clear",
             action="store_true",
-            help="Delete only records previously marked with the seed_device_catalog source.",
+            help="Delete unused, unpublished seed drafts only (never priced, published or referenced offers).",
         )
 
     def handle(self, *args, **options):
@@ -106,27 +103,29 @@ class Command(BaseCommand):
                     continue
 
                 if dry_run:
-                    action = "UPDATE" if existing else "CREATE"
                     if existing is None and not update_only:
                         created += 1
-                    elif existing is not None:
-                        updated += 1
-                    self.stdout.write(f"{action}: {brand_name} {model_name} {specs} MWK {price}")
+                        self.stdout.write(f"CREATE DRAFT (unpriced): {brand_name} {model_name} {specs}")
+                    else:
+                        skipped += 1
+                        self.stdout.write(f"KEEP (HQ-managed): {brand_name} {model_name} {specs}")
                     continue
 
-                deal, was_created = DeviceDeal.objects.update_or_create(
+                if existing is not None:
+                    # HQ owns existing offers: prices, publication and edits are never
+                    # touched by a catalogue refresh.
+                    skipped += 1
+                    self.stdout.write(f"KEEP (HQ-managed): {existing}")
+                    continue
+                deal = DeviceDeal.objects.create(
                     brand=brand,
                     model_name=model_name,
                     specs=specs,
                     condition=DeviceDeal.CONDITION_NEW,
-                    defaults=defaults,
+                    **defaults,
                 )
-                if was_created:
-                    created += 1
-                    self.stdout.write(f"CREATED: {deal}")
-                else:
-                    updated += 1
-                    self.stdout.write(f"UPDATED: {deal}")
+                created += 1
+                self.stdout.write(f"CREATED DRAFT (unpriced): {deal}")
 
             if dry_run:
                 transaction.set_rollback(True)
@@ -164,44 +163,33 @@ class Command(BaseCommand):
         ).first()
 
     def _deal_defaults(self, price, score):
-        cash_price = Decimal(price)
-        min_price = (cash_price * Decimal("0.95")).quantize(Decimal("1"))
-        max_price = (cash_price * Decimal("1.10")).quantize(Decimal("1"))
-        total_price = (cash_price * LOAN_MULTIPLIER).quantize(Decimal("0.01"))
-        monthly_payment = (total_price / Decimal(TERM_MONTHS)).quantize(Decimal("0.01"))
-        daily_payment = (total_price / Decimal(TERM_MONTHS * 30)).quantize(Decimal("0.01"))
-        weekly_payment = (daily_payment * Decimal("7")).quantize(Decimal("0.01"))
-
+        """Unpriced draft. The CATALOG price column is an old placeholder kept only as a
+        reference in notes; it is never stored as a price or published."""
         return {
-            "cash_price": cash_price,
-            "min_cash_price": min_price,
-            "max_cash_price": max_price,
-            "default_cash_price": cash_price,
-            "deposit_percent": DEPOSIT_PERCENT,
-            "loan_multiplier": LOAN_MULTIPLIER,
-            "term_months": TERM_MONTHS,
-            "total_12_month_price": total_price,
+            "cash_price": Decimal("0"),
+            "default_cash_price": Decimal("0"),
+            "min_cash_price": Decimal("0"),
+            "max_cash_price": Decimal("0"),
+            "publication_status": DeviceDeal.STATUS_DRAFT,
             "country": "MW",
             "is_active": True,
-            "is_featured": score >= 88,
+            "is_featured": False,
             "popularity_score": score,
-            "merchant_commission_rate": Decimal("0.0100"),
-            "underwriter_commission_rate": Decimal("0.0700"),
-            "arrears_penalty_rate": Decimal("0.1400"),
-            "stock_status": DeviceDeal.STOCK_IN,
-            "is_lock_ready": True,
-            "lock_provider": DeviceDeal.LOCK_OTHER,
+            "stock_status": DeviceDeal.STOCK_OUT,
             "catalog_source": CATALOG_SOURCE,
             "notes": (
-                "Seeded production catalog placeholder. Condition: New. "
-                f"Editable finance values; derived payments at seed time were approx "
-                f"MWK {daily_payment:,.2f}/day, MWK {weekly_payment:,.2f}/week, "
-                f"MWK {monthly_payment:,.2f}/month."
+                "Catalogue draft from seed_device_catalog. Not priced and not published: "
+                f"HQ must set a verified price and photo first (placeholder reference MWK {Decimal(price):,.0f} is not a price)."
             ),
         }
 
     def _clear(self, dry_run=False):
-        qs = DeviceDeal.objects.filter(catalog_source=CATALOG_SOURCE)
+        # Only never-used, unpublished seed drafts. Anything an application, contract
+        # or HQ edit touched is kept.
+        qs = DeviceDeal.objects.filter(
+            catalog_source=CATALOG_SOURCE, publication_status=DeviceDeal.STATUS_DRAFT,
+            financingapplication__isnull=True, price_changes__isnull=True,
+        ).distinct()
         count = qs.count()
         if dry_run:
             self.stdout.write(f"DRY RUN: would delete {count} seeded device catalog record(s).")

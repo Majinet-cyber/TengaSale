@@ -252,3 +252,17 @@ ICONS = {
 def ts_icon(icon_name):
     """Render a shared restrained line-icon by name. See ICONS above for the set."""
     return mark_safe(ICONS.get(icon_name, ""))
+
+
+@register.filter
+def timedelta_short(value):
+    """Queue age as one short unit: 45 min, 3 h, 2 d."""
+    try:
+        seconds = int(value.total_seconds())
+    except AttributeError:
+        return ""
+    if seconds < 3600:
+        return f"{max(seconds // 60, 1)} min"
+    if seconds < 86400:
+        return f"{seconds // 3600} h"
+    return f"{seconds // 86400} d"

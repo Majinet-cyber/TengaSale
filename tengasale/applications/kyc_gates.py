@@ -40,7 +40,7 @@ def check_didit_approval_gate(application, user) -> dict:
     if required:
         return {
             "blocked": True,
-            "warning": "Didit KYC must be approved before this application can be approved.",
+            "warning": "Identity verification must be completed before this application can be approved.",
             "can_override": can_override,
             "kyc_required": True,
             "kyc_approved": False,
@@ -50,8 +50,8 @@ def check_didit_approval_gate(application, user) -> dict:
     return {
         "blocked": False,
         "warning": (
-            "Didit KYC is not approved yet. Approval is allowed because "
-            "REQUIRE_DIDIT_KYC_BEFORE_APPROVAL is currently False."
+            "Identity verification is not complete yet. Approval is still allowed "
+            "because verification is not mandatory at the moment."
         ),
         "can_override": can_override,
         "kyc_required": False,

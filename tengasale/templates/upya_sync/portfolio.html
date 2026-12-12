@@ -1,0 +1,124 @@
+{% extends "base/base.html" %}
+{% load static ts_filters humanize %}
+
+{% block page_title %}Portfolio — Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-ledger.css' %}">{% endblock %}
+
+{% block content %}
+{% with m=p.metrics %}
+<main class="tl-page" data-testid="upya-portfolio">
+  <div class="tl-top">
+    <a class="tl-back" href="{% url 'hq_dashboard' %}" aria-label="Back to HQ">&larr;</a>
+    <div style="flex:1;min-width:0">
+      <h1 class="tl-title">Portfolio</h1>
+      <p class="tl-sub">
+        From Upya{% if fresh.last_success %} · refreshed {{ fresh.last_success.finished_at|naturaltime }}{% endif %}
+        · <a href="{% url 'upya_health' %}">Connection</a>
+      </p>
+    </div>
+  </div>
+
+  {% if not fresh.has_data %}
+  <section class="tl-card tl-empty-state" data-testid="portfolio-empty">
+    <h2>No portfolio data yet</h2>
+    <p class="tl-note">
+      {% if configured %}Tenga is connected to Upya but hasn't copied any contracts yet. Refresh to load them.
+      {% else %}Connect Upya to see collections, balances and contracts here. Until then Tenga shows nothing rather than guessing.{% endif %}
+    </p>
+    <div class="tl-actions" style="margin-top:14px">
+      <a class="tl-btn tl-btn--primary" href="{% url 'upya_health' %}">{% if configured %}Refresh from Upya{% else %}Set up the Upya connection{% endif %}</a>
+    </div>
+  </section>
+  {% else %}
+  {% if fresh.is_stale %}
+    <div class="tl-banner tl-banner--warn" style="margin-bottom:12px">These figures may be out of date. <a href="{% url 'upya_health' %}">Refresh from Upya</a>.</div>
+  {% endif %}
+  {% for note in p.limitations %}<div class="tl-banner tl-banner--warn" style="margin-bottom:12px" data-testid="limitation">{{ note }}</div>{% endfor %}
+
+  <div class="tl-grid tl-grid--2">
+    <div class="tl-grid">
+      <section class="tl-hero" aria-labelledby="today-label">
+        <div class="tl-hero-label" id="today-label">Collected today</div>
+        <div class="tl-hero-value" data-testid="collected-today">{{ m.today.value|mwk }}</div>
+        <div class="tl-hero-note">This week {{ m.week.value|mwk }} · This month {{ m.month.value|mwk }} · confirmed payments only</div>
+      </section>
+
+      <section class="tl-kpis" aria-label="Contracts">
+        <div class="tl-kpi"><div class="tl-kpi-label">Active</div><div class="tl-kpi-value" data-testid="kpi-active">{{ m.active.value|intcomma }}</div></div>
+        <div class="tl-kpi"><div class="tl-kpi-label">Locked</div><div class="tl-kpi-value" data-testid="kpi-locked" {% if m.locked.value %}style="color:var(--tenga-danger)"{% endif %}>{{ m.locked.value|intcomma }}</div></div>
+        <div class="tl-kpi"><div class="tl-kpi-label">Paid off</div><div class="tl-kpi-value">{{ m.completed.value|intcomma }}</div></div>
+        <div class="tl-kpi"><div class="tl-kpi-label">At risk</div><div class="tl-kpi-value" data-testid="kpi-par">{{ m.par.value }}%</div></div>
+      </section>
+
+      <section class="tl-card">
+        <h2>Needs attention</h2>
+        {% if p.attention %}
+        <ul class="tl-rows" data-testid="attention-list">
+          {% for c in p.attention %}
+          <li><div class="tl-row">
+            <div class="tl-row-main">
+              <div class="tl-row-name">{{ c.client_name|default:c.contract_number }}</div>
+              <div class="tl-row-meta">{{ c.product_name|default:"Device" }} · {{ c.contract_number }} ·
+                {% if c.status == "LOCKED" %}locked{% else %}access ends {{ c.next_status_update|naturaltime }}{% endif %}</div>
+            </div>
+            <div class="tl-row-end">
+              {% if c.status == "LOCKED" %}<span class="tl-chip tl-chip--bad">Locked</span>{% else %}<span class="tl-chip tl-chip--warn">Due soon</span>{% endif %}
+              <div class="tl-row-meta">{{ c.remaining_debt|mwk }} left</div>
+            </div>
+          </div></li>
+          {% endfor %}
+        </ul>
+        {% else %}
+          <p class="tl-empty">Nobody needs follow-up right now.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="tl-grid">
+      <section class="tl-card">
+        <h2>Money</h2>
+        <ul class="tl-figures">
+          <li><span>{{ m.portfolio_value.label }}<span class="tl-hint">{{ m.portfolio_value.definition }}</span></span><span class="tl-amt">{{ m.portfolio_value.value|mwk }}</span></li>
+          <li><span>{{ m.collected_total.label }}<span class="tl-hint">{{ m.collected_total.definition }}</span></span><span class="tl-amt" style="color:var(--tenga-success)">{{ m.collected_total.value|mwk }}</span></li>
+          <li><span>{{ m.outstanding.label }}<span class="tl-hint">{{ m.outstanding.definition }}</span></span><span class="tl-amt">{{ m.outstanding.value|mwk }}</span></li>
+          <li><span>{{ m.capital_deployed.label }}<span class="tl-hint">{{ m.capital_deployed.definition }}</span></span><span class="tl-amt">{{ m.capital_deployed.value|mwk }}</span></li>
+          <li><span>{{ m.capital_recovered.label }}<span class="tl-hint">{{ m.capital_recovered.definition }}</span></span><span class="tl-amt">{{ m.capital_recovered.value }}%</span></li>
+        </ul>
+      </section>
+
+      <section class="tl-card">
+        <h2>Expected collections <span class="tl-chip tl-chip--muted" style="text-transform:none;letter-spacing:0">Forecast</span></h2>
+        <ul class="tl-figures">
+          <li><span>Next 7 days</span><span class="tl-amt">{{ m.expected_7.value|mwk }}</span></li>
+          <li><span>Next 30 days</span><span class="tl-amt">{{ m.expected_30.value|mwk }}</span></li>
+          <li><span>Next 90 days</span><span class="tl-amt">{{ m.expected_90.value|mwk }}</span></li>
+        </ul>
+        <p class="tl-note" style="margin-top:8px">{{ m.expected_30.definition }} Not money received.</p>
+      </section>
+
+      <section class="tl-card">
+        <h2>By device</h2>
+        {% if p.by_product %}
+        <div class="tl-scroll"><table class="tl-table">
+          <thead><tr><th>Device</th><th class="num">Contracts</th><th class="num">Collected</th><th class="num">Locked</th></tr></thead>
+          <tbody>{% for r in p.by_product %}<tr><td>{{ r.name }}</td><td class="num">{{ r.contracts }}</td><td class="num">{{ r.collected_pct }}%</td><td class="num">{{ r.locked_pct }}%</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="tl-empty">No contracts yet.</p>{% endif %}
+      </section>
+
+      <section class="tl-card">
+        <h2>By term</h2>
+        {% if p.by_duration %}
+        <div class="tl-scroll"><table class="tl-table">
+          <thead><tr><th>Term</th><th class="num">Contracts</th><th class="num">Collected</th><th class="num">Locked</th></tr></thead>
+          <tbody>{% for r in p.by_duration %}<tr><td>{{ r.name }}</td><td class="num">{{ r.contracts }}</td><td class="num">{{ r.collected_pct }}%</td><td class="num">{{ r.locked_pct }}%</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="tl-empty">No contracts yet.</p>{% endif %}
+        <p class="tl-note" style="margin-top:8px">Collected = Upya totalPaid ÷ totalCost for the group. Locked = share of the group's contracts currently locked.</p>
+      </section>
+    </div>
+  </div>
+  {% endif %}
+</main>
+{% endwith %}
+{% endblock %}

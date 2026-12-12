@@ -194,7 +194,7 @@ def portfolio_rows(contracts=None):
             "device": contract.device_model,
             "loan": contract.total_amount,
             "deposit": deposit_summary.confirmed_paid_amount,
-            "paid": contract.amount_paid,
+            "paid": contract.total_received,
             "balance": contract.remaining_amount,
             "status": contract.get_status_display(),
             "risk": calculate_contract_risk(contract),

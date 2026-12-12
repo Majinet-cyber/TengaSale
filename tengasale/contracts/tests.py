@@ -1591,15 +1591,18 @@ class ContractDepositPaymentTests(TestCase):
         )
         self.client.force_login(self.merchant)
 
-    def test_deposit_payment_page_renders(self):
+    def test_deposit_payment_page_hands_off_to_payment_portal(self):
+        """Deposits are collected through the single /pay/ portal (hardened webhook)."""
+        from urllib.parse import parse_qs, urlparse
+
         url = reverse("contract_pay_deposit", args=[self.contract.id])
         resp = self.client.get(url)
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "TengaSale Payment")
-        self.assertContains(resp, "Pay Now")
-        self.assertContains(resp, "45")  # deposit amount
-        self.assertNotContains(resp, "PayChangu-powered")
-        self.assertNotContains(resp, "Secured by PayChangu")
+        self.assertEqual(resp.status_code, 302)
+        target = urlparse(resp["Location"])
+        self.assertEqual(target.path, "/pay/")
+        params = parse_qs(target.query)
+        self.assertEqual(params["payment_type"], ["deposit"])
+        self.assertEqual(params["contract"], [self.contract.contract_number])
 
     def test_deposit_payment_page_requires_locked_device(self):
         self.contract.phone_locked = False
@@ -1616,30 +1619,6 @@ class ContractDepositPaymentTests(TestCase):
         resp = self.client.get(url)
         self.assertRedirects(resp, reverse("contract_complete", args=[self.contract.id]))
 
-    @patch("integrations.paychangu_client.initiate_payment")
-    def test_create_checkout_success(self, mock_initiate):
-        mock_initiate.return_value = {
-            "status": "success",
-            "checkout_url": "https://paychangu.test/checkout/abc123",
-            "tx_ref": "dep-TESTREF-12345678",
-            "message": "OK",
-        }
-        url = reverse("contract_pay_deposit", args=[self.contract.id])
-        resp = self.client.post(url, {"action": "create_checkout", "phone": "0991234567"})
-        self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertTrue(data["ok"])
-        self.assertIn("checkout_url", data)
-        self.contract.refresh_from_db()
-        self.assertEqual(self.contract.deposit_payment_status, Contract.DEPOSIT_STATUS_CHECKOUT_CREATED)
-
-    def test_phone_validation_required(self):
-        url = reverse("contract_pay_deposit", args=[self.contract.id])
-        resp = self.client.post(url, {"action": "create_checkout", "phone": ""})
-        self.assertEqual(resp.status_code, 400)
-        data = resp.json()
-        self.assertFalse(data["ok"])
-
     def test_webhook_marks_deposit_paid(self):
         import json
         self.contract.deposit_payment_tx_ref = "dep-TESTCONT-aabbccdd"
@@ -1652,7 +1631,7 @@ class ContractDepositPaymentTests(TestCase):
             "amount": "45000.00",
         }).encode()
 
-        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET=""):
+        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET="", PAYCHANGU_WEBHOOK_ALLOW_MOCK=True):
             resp = self.client.post(
                 reverse("contract_deposit_webhook"),
                 data=payload,
@@ -1677,7 +1656,7 @@ class ContractDepositPaymentTests(TestCase):
             "amount": "45000.00",
         }).encode()
 
-        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET=""):
+        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET="", PAYCHANGU_WEBHOOK_ALLOW_MOCK=True):
             resp = self.client.post(
                 reverse("contract_deposit_webhook"),
                 data=payload,
@@ -1699,7 +1678,7 @@ class ContractDepositPaymentTests(TestCase):
             "amount": "45000.00",
         }).encode()
 
-        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET=""):
+        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET="", PAYCHANGU_WEBHOOK_ALLOW_MOCK=True):
             resp = self.client.post(
                 reverse("contract_deposit_webhook"),
                 data=payload,
@@ -1723,7 +1702,7 @@ class ContractDepositPaymentTests(TestCase):
             "amount": "10000.00",  # wrong amount
         }).encode()
 
-        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET=""):
+        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_WEBHOOK_SECRET="", PAYCHANGU_WEBHOOK_ALLOW_MOCK=True):
             resp = self.client.post(
                 reverse("contract_deposit_webhook"),
                 data=payload,
@@ -1733,6 +1712,75 @@ class ContractDepositPaymentTests(TestCase):
         self.contract.refresh_from_db()
         self.assertFalse(self.contract.deposit_paid)
         self.assertEqual(self.contract.deposit_payment_status, Contract.DEPOSIT_STATUS_MISMATCH)
+
+    def _post_deposit_webhook(self, tx_ref, status="SUCCESSFUL", amount="45000.00", **settings_kw):
+        import json
+        self.contract.deposit_payment_tx_ref = tx_ref
+        self.contract.deposit_payment_status = Contract.DEPOSIT_STATUS_CHECKOUT_CREATED
+        self.contract.save()
+        payload = {"tx_ref": tx_ref, "status": status}
+        if amount is not None:
+            payload["amount"] = amount
+        overrides = {"MOCK_PAYMENTS": True, "PAYCHANGU_WEBHOOK_SECRET": "", **settings_kw}
+        with self.settings(**overrides):
+            return self.client.post(reverse("contract_deposit_webhook"), data=json.dumps(payload).encode(),
+                                    content_type="application/json")
+
+    def test_webhook_refuses_to_credit_when_paychangu_not_configured(self):
+        """Previously any caller who knew a tx_ref could mark a deposit paid in production."""
+        resp = self._post_deposit_webhook("dep-NOKEYS-aabbccdd")
+        self.assertEqual(resp.status_code, 503)
+        self.contract.refresh_from_db()
+        self.assertFalse(self.contract.deposit_paid)
+        self.assertNotEqual(self.contract.status, Contract.STATUS_COMPLETE)
+
+    def test_webhook_without_amount_is_held_not_credited(self):
+        """Previously a missing/zero amount skipped the amount check entirely."""
+        resp = self._post_deposit_webhook("dep-NOAMT-aabbccdd", amount=None, PAYCHANGU_WEBHOOK_ALLOW_MOCK=True)
+        self.assertEqual(resp.status_code, 200)
+        self.contract.refresh_from_db()
+        self.assertFalse(self.contract.deposit_paid)
+        self.assertEqual(self.contract.deposit_payment_status, Contract.DEPOSIT_STATUS_MISMATCH)
+
+    def test_webhook_off_by_one_kwacha_is_held(self):
+        resp = self._post_deposit_webhook("dep-OFFBY1-aabbccdd", amount="44999.00", PAYCHANGU_WEBHOOK_ALLOW_MOCK=True)
+        self.assertEqual(resp.status_code, 200)
+        self.contract.refresh_from_db()
+        self.assertFalse(self.contract.deposit_paid)
+
+    def test_webhook_rejects_bad_signature_when_secret_configured(self):
+        resp = self._post_deposit_webhook("dep-BADSIG-aabbccdd", PAYCHANGU_WEBHOOK_SECRET="s3cret",
+                                          PAYCHANGU_WEBHOOK_ALLOW_MOCK=True)
+        self.assertEqual(resp.status_code, 401)
+        self.contract.refresh_from_db()
+        self.assertFalse(self.contract.deposit_paid)
+
+    def test_webhook_uses_verified_amount_not_pushed_amount(self):
+        """With PayChangu keys, the payload is a hint; verification decides."""
+        with patch("integrations.paychangu_client.is_mock_mode", return_value=False),              patch("integrations.paychangu_client.verify_transaction",
+                   return_value={"status": "SUCCESS", "amount": "100.00", "currency": "MWK"}):
+            self._post_deposit_webhook("dep-VERIFY-aabbccdd", amount="45000.00")
+        self.contract.refresh_from_db()
+        self.assertFalse(self.contract.deposit_paid)
+        self.assertEqual(self.contract.deposit_payment_status, Contract.DEPOSIT_STATUS_MISMATCH)
+
+        with patch("integrations.paychangu_client.is_mock_mode", return_value=False),              patch("integrations.paychangu_client.verify_transaction",
+                   return_value={"status": "SUCCESS", "amount": "45000.00", "currency": "MWK"}):
+            self._post_deposit_webhook("dep-VERIFY-aabbccdd")
+        self.contract.refresh_from_db()
+        self.assertTrue(self.contract.deposit_paid)
+
+    def test_status_poll_never_marks_paid_in_mock_mode(self):
+        """Previously mock verification (SUCCESS, amount 0) completed the contract on a page poll."""
+        self.contract.deposit_payment_tx_ref = "dep-POLL-aabbccdd"
+        self.contract.deposit_payment_status = Contract.DEPOSIT_STATUS_CHECKOUT_CREATED
+        self.contract.save()
+        with self.settings(MOCK_PAYMENTS=True, PAYCHANGU_SECRET_KEY=""):
+            resp = self.client.get(reverse("contract_deposit_status", args=[self.contract.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.json()["deposit_paid"])
+        self.contract.refresh_from_db()
+        self.assertFalse(self.contract.deposit_paid)
 
     def test_deposit_status_endpoint(self):
         url = reverse("contract_deposit_status", args=[self.contract.id])
@@ -1931,10 +1979,12 @@ class SpinMoneyEarningsTests(TestCase):
         self.client.force_login(self.merchant)
 
     def test_earnings_page_shows_spin_money_section(self):
-        response = self.client.get(reverse("earnings_home"))
+        # Rewards moved into their own Earnings tab in the tabbed redesign.
+        response = self.client.get(reverse("earnings_home") + "?tab=rewards")
         self.assertEqual(response.status_code, 200)
-        content = response.content.decode()
-        self.assertIn("spin-money-card", content.lower().replace("-", "-"))
+        self.assertContains(response, 'data-testid="spin-money-card"')
+        overview = self.client.get(reverse("earnings_home"))
+        self.assertContains(overview, "?tab=rewards")
 
     def test_earnings_page_shows_available_spins(self):
         response = self.client.get(reverse("earnings_home"))

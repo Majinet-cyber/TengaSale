@@ -1,134 +1,217 @@
+"""Regression locks for the dark public landing page.
+
+These guard the corrections the owner asked for (Dec 2026) so they cannot
+silently regress: purpose-led hero with equal phone and solar actions, a real
+"Why Tenga" section with sourced facts, solar as a live enquiry (never "coming
+soon"), the fixed itel / TECNO / Samsung brand row, an automatic one-control
+lock demo, an automatic sourced regional map, readable dark disclosures, and
+phone cards whose rows line up. Rendered-page checks use synthetic offers only.
+"""
+import re
+from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+
+BASE = Path(settings.BASE_DIR)
 
 
-class LandingPageRegressionGuardTests(SimpleTestCase):
-    """Source-level guards for the public landing page's approved structure."""
+def read(rel):
+    return (BASE / rel).read_text(encoding="utf-8")
 
+
+class LandingSourceLocks(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.base = Path(settings.BASE_DIR)
-        cls.template = (cls.base / "templates/website/landing.html").read_text(encoding="utf-8")
-        cls.script = (cls.base / "static/js/tenga-landing-v4.js").read_text(encoding="utf-8")
-        cls.styles = (cls.base / "static/css/tenga-landing-v4.css").read_text(encoding="utf-8")
+        cls.template = read("templates/website/landing.html")
+        cls.script = read("static/js/tenga-landing-v4.js")
+        cls.styles = read("static/css/tenga-landing-v4.css")
+        cls.map_svg = read("templates/website/partials/region_map.svg")
+        cls.phone = read("templates/website/partials/paygo_phone.html")
 
-    def test_landing_has_exactly_one_approved_map_and_no_retired_map(self):
-        self.assertEqual(self.template.count('class="map-section'), 1)
-        self.assertEqual(self.template.count('class="approved-market-map"'), 1)
-        self.assertEqual(self.template.count("africa-map-approved-v4.png"), 1)
-        self.assertNotIn("africa-expansion-map", self.template)
-        self.assertNotIn('class="map-canvas"', self.template)
-        self.assertNotIn('class="map-sidebar"', self.template)
+    # --- theme / header ---------------------------------------------------
+    def test_every_landing_rule_is_scoped_to_the_dark_landing(self):
+        rules = re.findall(r"(?m)^([^@/\s}][^{]*)\{", self.styles)
+        def selectors(rule):  # split on top-level commas only, not those inside :is()/:has()
+            depth, part, out = 0, "", []
+            for ch in rule:
+                depth += ch == "("
+                depth -= ch == ")"
+                if ch == "," and depth == 0:
+                    out.append(part)
+                    part = ""
+                else:
+                    part += ch
+            return out + [part]
+        scoped = (".tl-dark", "body.tl-dark", "html:has(body.tl-dark)", ".tl-reduced .tl-dark")
+        unscoped = [r.strip() for r in rules if not r.strip().startswith(("from", "to", "0%", "100%")) and not all(
+            part.strip().startswith(scoped) for part in selectors(r))]
+        self.assertEqual(unscoped, [], "landing CSS must never restyle staff or payment pages")
 
-    def test_approved_map_is_constrained_by_viewport_height_without_scaling_mobile(self):
-        self.assertIn("calc((100svh - 190px) * 703 / 559)", self.styles)
-        self.assertIn("(min-width:701px) and (max-height:900px)", self.styles)
-        self.assertIn("(min-width:701px) and (max-height:760px)", self.styles)
-        self.assertIn(".approved-market-map{aspect-ratio:3/5}", self.styles)
-        self.assertNotIn(".approved-market-map{transform:scale", self.styles)
+    def test_header_has_why_tenga_and_one_payment_destination(self):
+        header = self.template[self.template.index('<header class="site-header"'):self.template.index("</header>")]
+        self.assertIn('<a href="#why">Why Tenga</a>', header)
+        self.assertIn('<a href="#solar">Solar</a>', header)
+        self.assertEqual(header.count("portal_search"), 1)
 
-    def test_approved_map_always_contains_the_full_africa_artwork(self):
-        self.assertIn("object-fit:contain;object-position:center", self.styles)
-        self.assertIn("object-position:center top", self.styles)
-        self.assertNotIn(".approved-market-map__base{object-fit:cover", self.styles)
+    # --- hero + why -------------------------------------------------------
+    def test_hero_purpose_and_equal_phone_and_solar_actions(self):
+        self.assertIn("Phones and power, paid over time.", self.template)
+        self.assertIn("Choose a smartphone or a solar home system. See what you’ll pay upfront and over time with mobile money.", self.template)
+        self.assertIn('class="button button-primary button-large" href="#phones" data-testid="hero-explore-phones">Explore phones', self.template)
+        self.assertIn('class="button button-solar button-large" href="#solar" data-testid="hero-explore-solar">Explore solar', self.template)
 
-    def test_redmi_and_samsung_have_dedicated_non_overlapping_visuals(self):
-        self.assertIn("phone.image", self.script)
-        self.assertIn("phone.image_note", self.script)
-        self.assertNotIn("visualForPhone", self.script)
-        self.assertNotIn("phone-tecno-camon.png", self.script)
+    def test_why_tenga_sits_right_after_the_hero_and_is_brief(self):
+        hero = self.template.index('class="hero section-dark"')
+        why = self.template.index('id="why"')
+        phones = self.template.index('id="phones"')
+        self.assertTrue(hero < why < phones)
+        self.assertIn("What good is a signal without a phone?", self.template)
+        self.assertIn("A smartphone can cost months of pay.", self.template)
+        self.assertIn("Tenga lets you spread the cost of a phone or solar home system over time.", self.template)
+        self.assertNotIn("pay-packet", self.template, "the repeated salary boxes were removed")
+
+    # --- solar ------------------------------------------------------------
+    def test_solar_is_live_enquiry_never_coming_soon(self):
+        everything = " ".join([self.template, self.script, read("website/views.py"), read("website/forms.py")]).lower()
+        for retired in ("coming soon", "coming next", "will launch", "tell me when solar"):
+            self.assertNotIn(retired, everything)
+        self.assertIn("Light after sunset. Power for your phone.", self.template)
+        self.assertIn('data-support-category="solar_quote"', self.template)
+        self.assertIn("Request a solar quote", self.template)
+
+    def test_no_cartoon_solar_illustration(self):
+        self.assertNotIn("solar_home_system.svg", self.template)
+        self.assertFalse((BASE / "templates/website/partials/solar_home_system.svg").exists())
+
+    # --- catalogue --------------------------------------------------------
+    def test_brand_row_is_always_rendered_with_backplates(self):
+        self.assertIn('data-testid="brand-row"', self.template)
+        self.assertIn("All phones", self.template)
+        self.assertIn('class="brand-plate"', self.template)
+        self.assertIn('id="brandEmpty"', self.template)
+        self.assertIn("Ask about ${label}", self.script)
+        brand_row = self.template[self.template.index('data-testid="brand-row"'):self.template.index("{% endfor %}", self.template.index('data-testid="brand-row"'))]
+        self.assertNotIn("{% if public_phone_offers %}", brand_row)
+
+    def test_cards_share_rows_and_columns_follow_container_width(self):
+        self.assertIn("grid-template-rows: subgrid", self.styles)
+        self.assertIn("container-type: inline-size", self.styles)
+        self.assertIn("@container catalogue (min-width: 600px)", self.styles)
+        self.assertIn("repeat(2, minmax(0, 1fr))", self.styles)
+        for row in ("Deposit today", "Payments", "Final payment", "Duration", "Total payable"):
+            self.assertIn(f"<dt>{row}</dt>", self.script)
+        self.assertIn("phone.final_installment ?? phone.installment", self.script)
+        self.assertIn("Number.isFinite(phone.deposit)", self.script, "a zero deposit is valid")
+        self.assertNotIn("Number(phone.deposit) > 0", self.script)
+
+    def test_selected_offer_keeps_stable_identifiers(self):
+        self.assertIn('url.searchParams.set("offer", phone.id)', self.script)
+        self.assertIn('url.searchParams.set("v", phone.version)', self.script)
+
+    # --- lock demo ---------------------------------------------------------
+    def test_demo_is_automatic_with_a_single_pause_control(self):
+        self.assertIn("A reminder first. A clear way back.", self.template)
+        self.assertIn("See how access can return after a confirmed payment.", self.template)
+        self.assertIn("Demo only · No money moves", self.template)
+        self.assertEqual(self.template.count('id="simPause"'), 1)
+        for retired in ("lockButton", "simToggle", "simReplay", "Simulate payment", "Next step", "Replay"):
+            self.assertNotIn(retired, self.template)
+        self.assertEqual(self.phone.count('class="glass"'), 1)
+        for testid in ("on-device-lock-reminder", "unlocked-phone-content"):
+            self.assertIn(f'data-testid="{testid}"', self.phone)
+        for needle in ("IntersectionObserver", "document.hidden", "sessionStorage", "prefers-reduced-motion", "requestAnimationFrame", "const CYCLE = 16"):
+            self.assertIn(needle, self.script)
+
+    def test_motion_code_never_touches_the_network(self):
+        start = self.script.index("Shared motion timebase")
+        end = self.script.index("Solar quote: carry")
+        motion = self.script[start:end]
+        for forbidden in ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", ".submit("):
+            self.assertNotIn(forbidden, motion)
+        self.assertNotRegex(motion, r"\bPIN\b|(?i:password)|(?i:mobile.?money.?pin)")
+
+    # --- map ---------------------------------------------------------------
+    def test_map_tours_automatically_with_sourced_figures(self):
+        self.assertIn("The need across the region", self.template)
+        self.assertIn('{% include "website/partials/region_map.svg" %}', self.template)
+        self.assertEqual(self.template.count('id="mapPause"'), 1)
+        self.assertIn("const STOP = 6.5", self.script)
+        self.assertNotIn('id="marketTour"', self.template)
+        for code, key in (("MWI", "malawi"), ("ZMB", "zambia"), ("ZWE", "zimbabwe"), ("KEN", "kenya")):
+            self.assertIn(f'id="land-{code}" class="market-country market-country--{key}"', self.map_svg)
+        self.assertIn("{% for m in markets %}", self.map_svg, "all four names are always drawn")
+        self.assertNotIn("base64", self.map_svg)
+
+    # --- readability -------------------------------------------------------
+    def test_disclosures_are_dark_with_one_icon(self):
+        self.assertIn(".tl-dark .faq-item summary:hover, .tl-dark .faq-item[open] summary { background: #18203a; color: var(--text); }", self.styles)
+        self.assertIn("background: none;", self.styles)
+        self.assertNotIn('content: "+"', self.styles)
+        self.assertIn("::placeholder", self.styles)
 
 
-    def test_phone_cards_have_no_external_time_badges(self):
-        for source in (self.template, self.script, self.styles):
-            self.assertNotIn("phone-art-time", source)
+class LandingRenderedLocks(TestCase):
+    """The rendered page, with synthetic offers in the database."""
 
-    def test_current_phone_cards_offer_one_authoritative_pricing_cadence_at_a_time(self):
-        for marker in (
-            'data-testid="phone-pricing"',
-            'role="radiogroup"',
-            'role="radio"',
-            'data-amount="${Number(phone.payments[cadence])}"',
-            'aria-checked="${cadence === "daily"}"',
-            'class="phone-pricing__selected"',
-            "phone.deposit",
-            "Pricing available during application",
-        ):
-            self.assertIn(marker, self.script)
-        self.assertIn("repeat(3,minmax(0,1fr))", self.styles)
-        self.assertNotIn('class="phone-pricing__rhythms"', self.script)
+    @classmethod
+    def setUpTestData(cls):
+        from deals.models import DeviceBrand, DeviceDeal
 
-    def test_mobile_market_access_card_reuses_dynamic_market_state(self):
-        self.assertIn("approved-tam__mobile-label", self.template)
-        self.assertIn("Market access", self.template)
-        self.assertIn("Population <b>114M</b>", self.template)
-        self.assertIn("Avg gap <b>26 pts</b>", self.template)
-        self.assertIn('getElementById("approvedContributionLabel")', self.script)
-        self.assertIn('getElementById("approvedContribution")', self.script)
-        self.assertIn(".approved-tam{display:block", self.styles)
+        cls.user = get_user_model().objects.create_user("landing_hq", password="x-Synthetic-1")
+        for name in ("Tecno", "Samsung", "Itel"):
+            DeviceBrand.objects.get_or_create(name=name)
 
-    def test_hero_uses_corrected_groceries_asset(self):
-        self.assertIn("phone-banking-groceries.png", self.template)
-        self.assertIn("Groceries transaction", self.template)
-        self.assertNotIn("Croseries", self.template)
+    def get(self, **params):
+        return self.client.get(reverse("website_landing"), params)
 
-    def test_public_brand_navigation_and_hero_why_are_locked_in(self):
-        self.assertEqual(self.template.count("partials/tenga_brand.html"), 2)
-        self.assertIn("website_careers", self.template)
-        self.assertIn("{% url 'login' %}", self.template)
-        self.assertIn('section class="hero section-dark"', self.template)
-        self.assertIn("Phones and power,", self.template)
-        self.assertIn("paid over time.", self.template)
-        for removed in ("hero-inline-stats", "metric-ribbon", "scroll-hint"):
-            self.assertNotIn(removed, self.template)
+    def test_brand_row_shows_itel_tecno_samsung_even_without_itel_stock(self):
+        response = self.get()
+        html = response.content.decode()
+        for key in ("itel", "tecno", "samsung"):
+            self.assertIn(f'data-testid="brand-chip-{key}"', html)
+        self.assertLess(html.index("brand-chip-itel"), html.index("brand-chip-tecno"))
+        self.assertLess(html.index("brand-chip-tecno"), html.index("brand-chip-samsung"))
+        self.assertNotIn("Coming soon", html)
 
+    def test_markets_carry_world_bank_2024_values(self):
+        markets = {m["key"]: m for m in self.get().context["markets"]}
+        self.assertEqual([m for m in markets], ["malawi", "zambia", "zimbabwe", "kenya"])
+        expected = {"malawi": (19, 15.6, 84.4), "zambia": (17, 53.6, 46.4), "zimbabwe": (42, 62.0, 38.0), "kenya": (35, 77.0, 23.0)}
+        for key, (net, el, without) in expected.items():
+            self.assertEqual((markets[key]["internet"], markets[key]["electricity"], markets[key]["without_electricity"]), (net, el, without))
+            self.assertEqual(markets[key]["year"], 2024)
+            self.assertTrue(markets[key]["source"].startswith("https://data.worldbank.org/"))
 
-    def test_payment_preview_uses_a_real_phone_asset(self):
-        self.assertIn('class="lock-device-photo"', self.template)
-        self.assertIn("images/phone-realistic.png", self.template)
-        self.assertIn('id="lockUi"', self.template)
-        self.assertIn('id="lockButton"', self.template)
+    def test_why_facts_have_their_sources(self):
+        html = self.get().content.decode()
+        self.assertIn("87%", html)
+        self.assertIn("About 4 in 5", html)
+        self.assertIn("gsma.com/newsroom/press-release/80-of-malawians", html)
+        self.assertIn("worldbank.org/en/news/feature/2026/05/13", html)
+        self.assertNotIn("80% own no phone", html)
 
-    def test_payment_preview_has_on_device_locked_and_unlocked_states(self):
-        self.assertIn('data-testid="payment-simulation-phone"', self.template)
-        self.assertIn('data-testid="on-device-lock-reminder"', self.template)
-        self.assertIn('data-testid="unlocked-phone-content"', self.template)
-        self.assertIn('data-state="locked"', self.template)
-        self.assertIn('lockUi.dataset.state = "unlocked"', self.script)
-        self.assertIn('unlockConfirmation.setAttribute("aria-hidden", "false")', self.script)
-        self.assertIn(".lock-screen.paid", self.styles)
+    def test_deep_links_render_their_sections(self):
+        html = self.get().content.decode()
+        for anchor in ('id="phones"', 'id="solar"', 'id="why"', 'id="map"', 'id="support"'):
+            self.assertIn(anchor, html)
 
-    def test_landing_footer_restores_complete_professional_sitemap(self):
-        footer = self.template.split("{% block site_footer %}", 1)[1]
-        self.assertIn("footer-layout--complete", footer)
-        for test_id in ("footer-product", "footer-support", "footer-company", "footer-region", "footer-legal"):
-            self.assertIn(f'data-testid="{test_id}"', footer)
-        for route in ("website_terms", "website_privacy", "website_payment_terms", "website_merchant_terms"):
-            self.assertIn(route, footer)
-        for status in ("Malawi — Live", "Zambia — Next", "Zimbabwe — Planned", "Kenya — Explore"):
-            self.assertIn(status, footer)
-
-    def test_landing_has_no_public_apply_link_or_removed_clutter(self):
-        self.assertNotRegex(self.template, r'<a[^>]*href=["\']/?apply["\'][^>]*>')
-        self.assertNotIn('href="#trade-upgrade"', self.template)
-        self.assertNotIn('class="calculator-section', self.template)
-        self.assertEqual(self.template.count('class="map-section'), 1)
-
-    def test_access_section_keeps_the_approved_headline_and_refined_copy(self):
-        self.assertEqual(self.template.count('id="why"'), 1)
-        self.assertIn("Get what you need now.", self.template)
-        self.assertIn("Pay for it over time.", self.template)
-        self.assertIn('id="solar"', self.template)
-        self.assertIn("Coming soon", self.template)
-        self.assertNotIn("≈78%", self.template)
-
-
-    def test_bottom_application_area_is_compact_and_not_a_duplicate_form(self):
-        self.assertEqual(self.template.count('id="apply"'), 1)
-        self.assertIn("apply-section--compact", self.template)
-        self.assertNotIn('id="applyForm"', self.template)
-        self.assertNotIn('id="deviceSelect"', self.template)
-        self.assertEqual(self.template.count('id="protection"'), 1)
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                       TENGA_SUPPORT_EMAIL_DELIVERY_ENABLED=True, TENGA_SOLAR_ENQUIRY_EMAIL="solar@example.test")
+    def test_solar_quote_goes_to_the_solar_inbox_and_requires_a_phone(self):
+        url = reverse("website_contact")
+        data = {"full_name": "Synthetic Person", "email": "person@example.test", "category": "solar_quote",
+                "subject": "Solar home system quote", "message": "I would like to power: Lights.", "consent": "on"}
+        missing_phone = self.client.post(url, data)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertIn(missing_phone.status_code, (200, 400))
+        data["phone"] = "0999000111"
+        self.client.post(url, data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["solar@example.test"])
+        self.assertIn("Solar home system quote", mail.outbox[0].subject)

@@ -14,10 +14,12 @@ class WebsiteEnquiryForm(forms.Form):
     CATEGORY_TRADE_UPGRADE = "trade_in_upgrade"
     CATEGORY_CERTIFIED = "tenga_certified"
     CATEGORY_GENERAL = "general"
+    CATEGORY_SOLAR = "solar_quote"
 
     CATEGORY_CHOICES = (
         (CATEGORY_CUSTOMER, "Customer support"),
         (CATEGORY_APPLICATION, "New phone / application"),
+        (CATEGORY_SOLAR, "Solar home system quote"),
         (CATEGORY_PAYMENT, "Payment help"),
         (CATEGORY_MERCHANT, "Merchant partnership"),
         (CATEGORY_INVESTOR, "Investor or media"),
@@ -29,6 +31,7 @@ class WebsiteEnquiryForm(forms.Form):
     )
     PHONE_REQUIRED_CATEGORIES = {
         CATEGORY_APPLICATION,
+        CATEGORY_SOLAR,
         CATEGORY_PAYMENT,
         CATEGORY_MERCHANT,
         CATEGORY_TRADE_UPGRADE,
@@ -66,6 +69,8 @@ class WebsiteEnquiryForm(forms.Form):
     consent = forms.BooleanField(
         label="I agree that Tenga may use these details to respond to my enquiry."
     )
+    offer = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput(attrs={"id": "id_offer"}))
+    offer_version = forms.IntegerField(required=False, min_value=0, widget=forms.HiddenInput(attrs={"id": "id_offer_version"}))
     website = forms.CharField(
         label="Website",
         required=False,

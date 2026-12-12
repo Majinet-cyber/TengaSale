@@ -72,11 +72,14 @@ class Command(BaseCommand):
             )
             brands[brand_name] = brand
 
+        # Demo catalogue for local development. Existing rows are never changed
+        # (HQ owns prices), and new rows start as drafts: nothing here is sold
+        # until HQ reviews and publishes it in Products & Pricing.
         created = 0
         updated = 0
         for brand_name, model_name, specs, min_price, max_price, default_price in deals:
             total_loan = Decimal(default_price) * Decimal("2.5")
-            deal, was_created = DeviceDeal.objects.update_or_create(
+            deal, was_created = DeviceDeal.objects.get_or_create(
                 brand=brands[brand_name],
                 model_name=model_name,
                 specs=specs,
@@ -90,6 +93,7 @@ class Command(BaseCommand):
                     "term_months": 12,
                     "total_12_month_price": total_loan,
                     "is_active": True,
+                    "publication_status": DeviceDeal.STATUS_DRAFT,
                 },
             )
             if was_created:
@@ -98,5 +102,5 @@ class Command(BaseCommand):
                 updated += 1
 
         self.stdout.write(
-            self.style.SUCCESS(f"Seeded TengaSale deals: {created} created, {updated} updated.")
+            self.style.SUCCESS(f"Seeded TengaSale demo deals: {created} created as drafts, {updated} already present (left unchanged).")
         )

@@ -111,6 +111,11 @@
   {% endif %}
 
   <section class="profile-settings-actions" aria-label="Profile quick links">
+    {% if profile_role == "underwriter" %}
+      <a href="{% url 'sales_wallet' %}" class="profile-settings-link" data-testid="account-earnings"><span><i class="bi bi-wallet2" aria-hidden="true"></i> Earnings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    {% elif profile_role == "merchant" %}
+      <a href="{% url 'earnings_home' %}" class="profile-settings-link"><span><i class="bi bi-wallet2" aria-hidden="true"></i> Earnings &amp; settlements</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    {% endif %}
     <a href="{% url 'ticket_create' %}" class="profile-settings-link"><span><i class="bi bi-life-preserver" aria-hidden="true"></i> Report issue</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
     {% if profile_role == "hq" or request.user.is_staff or request.user.is_superuser %}
       <a href="{% url 'notifications_list' %}" class="profile-settings-link"><span><i class="bi bi-bell" aria-hidden="true"></i> Notifications</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>

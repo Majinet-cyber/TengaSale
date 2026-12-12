@@ -244,6 +244,11 @@ class FinancingApplication(models.Model):
         default=12,
         help_text="Selected contract term in months: 3, 6, or 12",
     )
+    # Exact offer the customer was shown (deals.quote.Quote.snapshot()). Contract
+    # generation uses this, so a later HQ price change never alters a signed deal.
+    quote_snapshot = models.JSONField(default=dict, blank=True)
+    quote_pricing_version = models.PositiveIntegerField(null=True, blank=True)
+    quoted_at = models.DateTimeField(null=True, blank=True)
     imei_number = models.CharField(max_length=80, blank=True)
     imei_number_2 = models.CharField(max_length=80, blank=True)
     device_serial_number = models.CharField(max_length=120, blank=True)
@@ -736,15 +741,23 @@ class FinancingApplication(models.Model):
     def apply_deal_selection(self, deal, selected_cash_price, term_months=None):
         from core.commercial import normalize_term_months
 
+        from django.utils import timezone
+        from deals.quote import quote_for_deal
+
         self.deal = deal
         self.selected_cash_price = selected_cash_price
         self.selected_deposit_percent = deal.deposit_percent
         self.selected_loan_multiplier = deal.loan_multiplier
         self.term_months = normalize_term_months(term_months or self.term_months or deal.term_months, for_new_contract=True)
-        self.calculated_total_loan = deal.calculated_total_loan(selected_cash_price)
-        self.calculated_deposit_amount = deal.calculated_deposit(selected_cash_price)
-        self.calculated_monthly_payment = deal.calculated_monthly_payment(selected_cash_price, self.term_months)
-        self.calculated_daily_payment = deal.calculated_daily_payment(selected_cash_price, self.term_months)
+        # One shared calculation (deals.quote): deposit + instalments == contract total.
+        offer = quote_for_deal(deal, cash_price=selected_cash_price, term_months=self.term_months)
+        self.calculated_total_loan = offer.contract_total
+        self.calculated_deposit_amount = offer.deposit
+        self.calculated_monthly_payment = offer.monthly_equivalent
+        self.calculated_daily_payment = offer.installment if offer.frequency == "daily" else offer.daily_equivalent
+        self.quote_snapshot = offer.snapshot()
+        self.quote_pricing_version = deal.pricing_version
+        self.quoted_at = timezone.now()
         self.calculated_6_month_total = deal.calculated_6_month_total(selected_cash_price)
         self.calculated_6_month_monthly = deal.calculated_6_month_monthly(selected_cash_price)
         self.calculated_6_month_daily = deal.calculated_6_month_daily(selected_cash_price)
@@ -767,11 +780,19 @@ class FinancingApplication(models.Model):
         return round(daily * 14, 2)
 
     @property
-    def calculated_two_month_payment(self):
+    def calculated_two_month_payment(self):  # noqa: D401 (kept for templates)
         """Convenience: 2 × monthly repayment."""
         from decimal import Decimal
         monthly = self.calculated_monthly_payment or Decimal("0")
         return round(monthly * 2, 2)
+
+    @property
+    def quote_is_stale(self) -> bool:
+        """True when HQ re-priced the offer after this draft was quoted."""
+        return bool(
+            self.deal_id and self.quote_pricing_version is not None
+            and self.deal.pricing_version != self.quote_pricing_version
+        )
 
     def __str__(self):
         return f"{self.application_number} - {self.customer_name}"

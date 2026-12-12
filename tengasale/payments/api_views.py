@@ -33,7 +33,8 @@ from .airtel_services import (
     AirtelTransactionEnquiryService,
     mask_msisdn,
 )
-from .models import AirtelCallbackLog, AirtelTransaction, USSDSessionLog
+from .at_security import callback_is_authentic
+from .models import AirtelCallbackLog, AirtelTransaction, USSDEvent, USSDSession, USSDSessionLog, mask_phone
 from .ussd import TengaUssdService, UssdProviderAdapter
 from .callback_diagnostics import extract_callback_source_ip
 
@@ -55,31 +56,91 @@ def plain_ussd_response(message: str) -> HttpResponse:
 @csrf_exempt
 @require_POST
 def ussd_callback(request):
-    adapter = UssdProviderAdapter()
+    """Africa's Talking USSD menu callback. Replies text/plain CON/END."""
+    started = time.monotonic()
+    event = None
+    outcome = "error"
     try:
-        event = adapter.parse_request(request)
-        response = TengaUssdService().handle(event)
+        event = UssdProviderAdapter().parse_request(request)
     except ValueError:
         return plain_ussd_response("END Invalid USSD request.")
+    try:
+        response, outcome = TengaUssdService().handle(event, authenticated=callback_is_authentic(request))
     except Exception:
         logger.exception("ussd_request_failed")
         response = "END Tenga is temporarily unavailable. Please try again shortly."
-        event = None
-
-    finally:
-        if 'event' in locals() and event:
-            try:
-                USSDSessionLog.objects.create(
-                    session_id=event.session_id,
-                    service_code=event.service_code,
-                    phone_number=event.phone_number,
-                    text=event.text,
-                    response=response,
-                )
-            except Exception:
-                logger.exception("ussd_session_log_failed session_id=%s", event.session_id)
-
+    try:
+        session = USSDSession.objects.filter(session_id=event.session_id).only("correlation_id").first()
+        USSDSessionLog.objects.create(
+            session_id=event.session_id,
+            service_code=event.service_code,
+            phone_number=mask_phone(event.phone_number),
+            text=event.text,
+            response=response,
+            outcome=outcome[:40],
+            correlation_id=getattr(session, "correlation_id", "") or "",
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
+    except Exception:
+        logger.exception("ussd_session_log_failed")
     return plain_ussd_response(response)
+
+
+def _int_or_none(value):
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+@csrf_exempt
+@require_POST
+def ussd_events_callback(request):
+    """Africa's Talking USSD end-of-session events. Diagnostics only:
+    an event is never treated as proof that any payment happened."""
+    if not callback_is_authentic(request):
+        return HttpResponse("Forbidden", status=403, content_type="text/plain")
+    data = request.POST
+    session_id = (data.get("sessionId") or "").strip()[:128]
+    if not session_id:
+        return HttpResponse("Bad request", status=400, content_type="text/plain")
+    fingerprint = hashlib.sha256("|".join(
+        str(data.get(name) or "") for name in ("sessionId", "status", "date", "input", "hopsCount", "durationInMillis")
+    ).encode()).hexdigest()
+    USSDEvent.objects.get_or_create(
+        fingerprint=fingerprint,
+        defaults={
+            "session_id": session_id,
+            "service_code": (data.get("serviceCode") or "")[:64],
+            "network_code": (data.get("networkCode") or "")[:20],
+            "phone_masked": mask_phone(data.get("phoneNumber")),
+            "status": (data.get("status") or "")[:40],
+            "cost": (data.get("cost") or "")[:40],
+            "duration_ms": _int_or_none(data.get("durationInMillis")),
+            "hops_count": _int_or_none(data.get("hopsCount")),
+            "input": (data.get("input") or "")[:200],
+            "last_app_response": (data.get("lastAppResponse") or "")[:1000],
+            "error_message": (data.get("errorMessage") or "")[:1000],
+            "provider_date": (data.get("date") or "")[:40],
+        },
+    )
+    return HttpResponse("OK", content_type="text/plain")
+
+
+@csrf_exempt
+@require_POST
+def sms_delivery_report_callback(request):
+    """Africa's Talking SMS delivery reports. Duplicates and out-of-order
+    reports are stored but never move a message backwards."""
+    if not callback_is_authentic(request):
+        return HttpResponse("Forbidden", status=403, content_type="text/plain")
+    from communications.outbox import record_delivery_report
+
+    try:
+        record_delivery_report(request.POST)
+    except ValueError:
+        return HttpResponse("Bad request", status=400, content_type="text/plain")
+    return HttpResponse("OK", content_type="text/plain")
 
 
 @csrf_exempt
@@ -253,6 +314,19 @@ def _migrations_applied() -> bool:
         return False
 
 
+def _callback_url_valid(url: str) -> bool:
+    """HTTPS, the exact callback path, and the expected host when one is pinned."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme != "https" or not parsed.netloc or parsed.path != "/api/payments/airtel/callback/":
+        return False
+    if parsed.query or parsed.fragment:
+        return False
+    expected_host = str(getattr(settings, "AIRTEL_CALLBACK_EXPECTED_HOST", "") or "").strip().lower()
+    return not expected_host or parsed.hostname == expected_host
+
+
 def airtel_readiness_status() -> tuple[dict, int]:
     missing = []
     try:
@@ -290,8 +364,7 @@ def airtel_readiness_status() -> tuple[dict, int]:
         "merchant_code_configured": bool(config.merchant_code),
         "allowed_test_numbers_configured": bool(config.allowed_test_msisdns),
         "callback_configured": bool(getattr(settings, "AIRTEL_CALLBACK_URL", "")),
-        "callback_url_exact": getattr(settings, "AIRTEL_CALLBACK_URL", "").strip()
-        == "https://tengasale.onrender.com/api/payments/airtel/callback/",
+        "callback_url_exact": _callback_url_valid(getattr(settings, "AIRTEL_CALLBACK_URL", "")),
         "country_is_mw": config.country == "MW",
         "currency_is_mwk": config.currency == "MWK",
         "test_max_configured": bool(
