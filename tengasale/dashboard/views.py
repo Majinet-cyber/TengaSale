@@ -742,7 +742,13 @@ def hq_dashboard(request):
         glance_days = int(request.GET.get("period", 1))
     except ValueError:
         glance_days = 1
-    context["glance"] = today_at_a_glance(glance_days if glance_days in (1, 7, 30) else 1)
+    glance_days = glance_days if glance_days in (1, 7, 30) else 1
+    try:
+        context["glance"] = today_at_a_glance(glance_days)
+    except Exception:  # never show an error as zero: the page offers a retry instead
+        logger.exception("HQ glance figures failed")
+        context["glance"] = None
+    context["glance_days"] = glance_days
     return render(request, "dashboard/hq.html", context)
 
 
@@ -1445,8 +1451,11 @@ def staff_discipline_dispute(request, period_id):
 
 @hq_required
 def hq_users(request):
+    """People: a searchable directory first; + Add user opens the short form in place."""
     from core.models import AuditLog
+    from accounts.forms import ROLE_ACCESS, ROLE_LABELS, user_role_code
     User = get_user_model()
+    open_add = request.GET.get("add") == "1"
     if request.method == "POST":
         form = HQUserForm(request.POST, creating=True)
         if form.is_valid():
@@ -1463,13 +1472,23 @@ def hq_users(request):
                 },
             )
             messages.success(request, f"User '{new_user.username}' created successfully.")
-            return redirect("hq_users")
+            return redirect(f"{reverse('hq_users')}?created={new_user.pk}")
+        open_add = True
     else:
         form = HQUserForm(creating=True)
 
-    users = User.objects.select_related("profile").prefetch_related("groups").order_by("username")
-    rows = [{"user": user, "role": primary_role(user) or "unassigned"} for user in users]
-    return render(request, "dashboard/hq_users.html", {"form": form, "rows": rows})
+    users = User.objects.select_related("profile", "profile__staff_role").prefetch_related("groups").order_by("username")
+    rows = []
+    for user in users:
+        code = user_role_code(user)
+        rows.append({"user": user, "role": code or "unassigned", "role_label": ROLE_LABELS.get(code, "No role")})
+    created = None
+    if request.GET.get("created", "").isdigit():
+        created = User.objects.filter(pk=int(request.GET["created"])).first()
+    return render(request, "dashboard/hq_users.html", {
+        "form": form, "rows": rows, "open_add": open_add, "created": created,
+        "role_access": ROLE_ACCESS,
+    })
 
 
 @hq_required
@@ -3629,10 +3648,8 @@ def hq_payment_collections(request):
     today = timezone.now().date()
     month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    collections_today = (
-        PaymentTransaction.objects.filter(status="paid", paid_at__date=today)
-        .aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    )
+    from .today import collected
+    collections_today = collected(1)[0]
     collections_month = (
         PaymentTransaction.objects.filter(status="paid", paid_at__gte=month_start)
         .aggregate(t=Sum("amount"))["t"] or Decimal("0")
@@ -3651,6 +3668,20 @@ def hq_payment_collections(request):
     date_to = request.GET.get("date_to", "")
 
     txns_qs = PaymentTransaction.objects.select_related("payment_contract").order_by("-created_at")
+    # Drill-through from HQ Home: exactly the confirmed payments the glance counted
+    # (status paid, paid_at inside the local reporting window), not created_at.
+    paid_period = None
+    try:
+        paid_period = int(request.GET.get("period", ""))
+    except ValueError:
+        paid_period = None
+    if paid_period not in (1, 7, 30):
+        paid_period = None
+    if paid_period:
+        from .today import period_bounds
+        period_start, period_end = period_bounds(paid_period)
+        txns_qs = txns_qs.filter(status="paid", paid_at__gte=period_start, paid_at__lt=period_end).order_by("-paid_at")
+        status_filter = "paid"
     if status_filter:
         txns_qs = txns_qs.filter(status=status_filter)
     if provider_filter:
@@ -3734,6 +3765,9 @@ def hq_payment_collections(request):
         "provider_filter": provider_filter,
         "date_from": date_from,
         "date_to": date_to,
+        "paid_period": paid_period,
+        "paid_period_count": txns_qs.count() if paid_period else None,
+        "paid_period_total": (txns_qs.aggregate(t=Sum("amount"))["t"] or Decimal("0")) if paid_period else None,
     })
 
 

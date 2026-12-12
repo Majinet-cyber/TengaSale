@@ -266,3 +266,17 @@ def timedelta_short(value):
     if seconds < 86400:
         return f"{seconds // 3600} h"
     return f"{seconds // 86400} d"
+
+
+@register.filter
+def mwk_axis(value):
+    """Short chart-axis label: 90000 -> 90k, 1500000 -> 1.5M, 0 -> 0."""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return ""
+    for size, suffix in ((1_000_000, "M"), (1_000, "k")):
+        if abs(value) >= size:
+            text = f"{value / size:.1f}".rstrip("0").rstrip(".")
+            return f"{text}{suffix}"
+    return f"{value:.0f}"

@@ -1,0 +1,18 @@
+.tabout { display: grid; gap: 18px; max-width: 760px; }
+.tabout__head h1 { margin: 0; font-size: 1.75rem; font-weight: 750; }
+.tabout__head p { margin: 6px 0 0; }
+.tabout__card { padding: 18px 22px; border: 1px solid var(--hq-line, #e4e8ef); border-radius: 14px; background: var(--hq-surface, #fff); color: var(--hq-ink, #1c2230); }
+.tp .tabout__card { border-color: var(--tp-line, #26304d); background: var(--tp-surface, #111a2e); color: inherit; }
+.tabout__card h2 { margin: 0 0 4px; font-size: 1.0625rem; font-weight: 700; }
+.tabout__card > p { margin: 0 0 12px; opacity: .8; font-size: .875rem; }
+.tabout__build { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tabout__build code { padding: 8px 12px; border-radius: 8px; background: rgba(127, 140, 160, .14); font-size: .9375rem; letter-spacing: .03em; }
+.tabout button { min-height: 44px; padding: 0 16px; border: 1px solid var(--hq-line, #d5dbe5); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.tabout__check { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.tabout__check span { font-size: .875rem; opacity: .85; }
+.tabout__history { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.tabout__history > li + li { padding-top: 14px; border-top: 1px solid rgba(127, 140, 160, .2); }
+.tabout__history p { margin: 0 0 6px; }
+.tabout__history small { opacity: .7; margin-left: 6px; }
+.tabout__history ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: .9375rem; }
+.tabout__tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e8f0fd; color: #1d5fd1; font-size: .75rem; font-weight: 650; }

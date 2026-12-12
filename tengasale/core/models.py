@@ -166,6 +166,7 @@ class AppVersion(models.Model):
         help_text="If True, show 'What's New' modal to users who haven't seen it",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    broadcast_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -184,15 +185,21 @@ class AppVersion(models.Model):
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        if self.is_active:
+        # Announce a release once. Editing notes or re-saving an active version
+        # must never send the broadcast again.
+        if self.is_active and self.broadcast_at is None:
+            claimed = AppVersion.objects.filter(pk=self.pk, broadcast_at__isnull=True).update(broadcast_at=timezone.now())
+            if not claimed:
+                return
+            self.broadcast_at = timezone.now()
             try:
                 from notifications.models import Notification
                 Notification.broadcast(
                     notification_type=Notification.TYPE_APP_UPDATE,
-                    title=f"TengaSale {self.version} — {self.title}",
+                    title=f"Tenga {self.version} — {self.title}",
                     body=self.notes[:500] if self.notes else "",
                     level=Notification.LEVEL_INFO,
-                    link="/notifications/",
+                    link="/about/",
                 )
             except Exception:
                 pass
@@ -216,3 +223,22 @@ class AppVersionSeen(models.Model):
     class Meta:
         unique_together = [("user", "version")]
         verbose_name = "App version seen"
+
+
+class StoredMedia(models.Model):
+    """Private uploads (ID photos, faces, signatures, CVs) kept in the database so
+    they survive restarts and redeploys on hosts without a persistent disk. Served
+    only through config.media_views, which enforces per-application permissions."""
+
+    name = models.CharField(max_length=255, unique=True)
+    content = models.BinaryField()
+    size = models.PositiveIntegerField(default=0)
+    content_type = models.CharField(max_length=100, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Stored media file"
+        verbose_name_plural = "Stored media files"
+
+    def __str__(self):
+        return self.name

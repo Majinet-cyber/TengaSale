@@ -194,7 +194,15 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 _TESTING = "test" in sys.argv or "pytest" in sys.modules
 
 
-def _build_storages(*, debug: bool, testing: bool) -> dict:
+MEDIA_BACKENDS = {
+    "filesystem": "django.core.files.storage.FileSystemStorage",
+    # Private uploads in the app database: survive restarts and redeploys on hosts
+    # without a persistent disk (core.storage).
+    "database": "core.storage.DatabaseMediaStorage",
+}
+
+
+def _build_storages(*, debug: bool, testing: bool, media: str | None = None) -> dict:
     # In development or test runs, serve source static files directly; production
     # uses WhiteNoise's compressed manifest storage for hashed assets.
     staticfiles_backend = (
@@ -204,7 +212,7 @@ def _build_storages(*, debug: bool, testing: bool) -> dict:
     )
     return {
         "default": {
-            "BACKEND": "django.core.files.storage.FileSystemStorage",
+            "BACKEND": MEDIA_BACKENDS.get(media or os.environ.get("TENGA_MEDIA_STORAGE", "filesystem"), MEDIA_BACKENDS["filesystem"]),
         },
         "staticfiles": {
             "BACKEND": staticfiles_backend,
@@ -515,7 +523,8 @@ ALLOWED_AUDIO_MIME_TYPES = [
 # Customer correction token expiry (hours)
 CORRECTION_TOKEN_EXPIRY_HOURS = int(os.environ.get("CORRECTION_TOKEN_EXPIRY_HOURS", "72"))
 
-APP_VERSION = "1.0.0"
+# The running release: VERSION is the single source (change it only with `manage.py release`).
+APP_VERSION = (BASE_DIR / "VERSION").read_text(encoding="utf-8").strip()
 
 # ── TengaSale Legal / Company Details ─────────────────────────────────────────
 TENGASALE_COMPANY_NAME = os.environ.get("TENGASALE_COMPANY_NAME", "Emajinet Limited t/a TengaSale")

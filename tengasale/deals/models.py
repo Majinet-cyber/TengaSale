@@ -91,6 +91,10 @@ class DeviceDeal(models.Model):
     )
     loan_multiplier = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("2.5"))
     term_months = models.PositiveIntegerField(default=12)
+    # Plan lengths HQ offers at sale, each with its discount off the 12-month
+    # reference total (cash price x multiplier), e.g. {"3": "25", "6": "15", "12": "0"}.
+    # Empty = legacy offer: only `term_months` is offered, at the reference total.
+    term_discounts = models.JSONField(default=dict, blank=True)
     unlock_days = models.PositiveIntegerField(
         default=7,
         help_text="Number of days of device access granted by the deposit payment.",
@@ -338,6 +342,19 @@ class DeviceDeal(models.Model):
         cash, default = Decimal(self.cash_price or 0), Decimal(self.default_cash_price or 0)
         return cash > 0 and default > 0 and cash != default
 
+    def offered_terms(self, term_discounts=None) -> list[int]:
+        """Plan lengths a merchant may sell, shortest first."""
+        from .quote import parse_term_discounts
+
+        discounts = parse_term_discounts(self.term_discounts if term_discounts is None else term_discounts)
+        return sorted(discounts) if discounts else [int(self.term_months or 12)]
+
+    def term_discount_for(self, term_months, term_discounts=None):
+        from .quote import parse_term_discounts
+
+        discounts = parse_term_discounts(self.term_discounts if term_discounts is None else term_discounts)
+        return discounts.get(int(term_months), Decimal("0"))
+
     def publication_blockers(self) -> list[str]:
         """Reasons this offer may not be published. Empty list = publishable."""
         blockers = []
@@ -352,6 +369,8 @@ class DeviceDeal(models.Model):
             blockers.append("Brand has no verified logo.")
         if not self.model_name.strip():
             blockers.append("Model name is missing.")
+        from .quote import term_plan_problems
+        blockers.extend(term_plan_problems(self.selling_price, self.loan_multiplier, self.term_discounts))
         return blockers
 
     def pricing_warnings(self) -> list[str]:
@@ -367,6 +386,14 @@ class DeviceDeal(models.Model):
             )
         if self.procurement_cost and self.selling_price and self.procurement_cost >= self.selling_price:
             warnings.append("Cash price is not above the handset cost.")
+        from .quote import term_plan_problems
+        if not self.term_discounts:
+            if int(self.term_months or 12) < 12:
+                warnings.append(f"Legacy plan: only a {self.term_months}-month plan is offered, at the full 12-month total. Set plan prices to review it.")
+            else:
+                warnings.append("Only the 12-month plan is offered. Set prices for 3- and 6-month plans to offer them.")
+        else:
+            warnings.extend(term_plan_problems(self.selling_price, self.loan_multiplier, self.term_discounts))
         from .brand_utils import canonical_brand
         if canonical_brand(self.brand.name) != self.brand.name.strip():
             warnings.append(f"Brand is stored as “{self.brand.name}”; it should be {canonical_brand(self.brand.name)}.")

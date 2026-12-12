@@ -1,0 +1,13 @@
+{
+  "releases": [
+    {
+      "version": "1.1.0",
+      "date": "2026-12-12",
+      "notes": [
+        "A new HQ workspace: one clear Home, a left menu and a searchable list of every tool.",
+        "Sign-in shows a spinner and never ends on an expired-page error.",
+        "Tenga now shows its version and tells you when an update is ready."
+      ]
+    }
+  ]
+}

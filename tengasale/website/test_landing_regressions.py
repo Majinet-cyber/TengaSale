@@ -62,7 +62,10 @@ class LandingSourceLocks(SimpleTestCase):
     # --- hero + why -------------------------------------------------------
     def test_hero_purpose_and_equal_phone_and_solar_actions(self):
         self.assertIn("Phones and power, paid over time.", self.template)
-        self.assertIn("Choose a smartphone or a solar home system. See what you’ll pay upfront and over time with mobile money.", self.template)
+        # Why Tenga brief: keep the offer, give it a human reason on the next line.
+        self.assertIn("Phones and power, paid over time.", self.template)
+        self.assertIn("Take orders on your phone. Study after sunset. Pay for a smartphone or solar home system in instalments with mobile money.", self.template)
+        self.assertLess(self.template.index('id="heroTitle"'), self.template.index('data-testid="hero-purpose"'))
         self.assertIn('class="button button-primary button-large" href="#phones" data-testid="hero-explore-phones">Explore phones', self.template)
         self.assertIn('class="button button-solar button-large" href="#solar" data-testid="hero-explore-solar">Explore solar', self.template)
 
@@ -72,9 +75,17 @@ class LandingSourceLocks(SimpleTestCase):
         phones = self.template.index('id="phones"')
         self.assertTrue(hero < why < phones)
         self.assertIn("What good is a signal without a phone?", self.template)
-        self.assertIn("A smartphone can cost months of pay.", self.template)
-        self.assertIn("Tenga lets you spread the cost of a phone or solar home system over time.", self.template)
+        self.assertIn("School notes, health advice and banking are moving online. A smartphone can cost months of pay. Without electricity at home, even keeping it charged is a challenge.", self.template)
+        self.assertIn("With Tenga, you can pay in instalments for a phone to get online or a solar kit to charge it and light your home.", self.template)
         self.assertNotIn("pay-packet", self.template, "the repeated salary boxes were removed")
+        # Visible by default (not collapsed, not hidden) and reachable from desktop and mobile nav.
+        section = self.template[why:phones]
+        self.assertNotIn(" hidden", section.split(">", 1)[0])
+        self.assertNotIn("<details", section)
+        nav = self.template[self.template.index('id="navLinks"'):self.template.index('class="nav-actions"')]
+        self.assertIn('<a href="#why">Why Tenga</a>', nav)
+        # Unsupported precise claims stay out unless a dated Malawi source is added.
+        self.assertNotIn("twice monthly earnings", self.template)
 
     # --- solar ------------------------------------------------------------
     def test_solar_is_live_enquiry_never_coming_soon(self):
@@ -116,9 +127,12 @@ class LandingSourceLocks(SimpleTestCase):
 
     # --- lock demo ---------------------------------------------------------
     def test_demo_is_automatic_with_a_single_pause_control(self):
-        self.assertIn("A reminder first. A clear way back.", self.template)
-        self.assertIn("See how access can return after a confirmed payment.", self.template)
-        self.assertIn("Demo only · No money moves", self.template)
+        self.assertIn('<h2 id="protectionTitle">How access works</h2>', self.template)
+        self.assertIn("Access returns after payment and device confirmation.", self.template)
+        # Reported defect: "Demo" wording in rendered copy, badges and accessible names.
+        for retired in ("Demo only", "demo shortens", "Need to pay for real", "phone demo", "Animated demo", "<span>Demo</span>"):
+            self.assertNotIn(retired, self.template + self.phone + self.script)
+        self.assertEqual(self.template.count('data-testid="access-make-payment"'), 1)
         self.assertEqual(self.template.count('id="simPause"'), 1)
         for retired in ("lockButton", "simToggle", "simReplay", "Simulate payment", "Next step", "Replay"):
             self.assertNotIn(retired, self.template)
@@ -190,8 +204,12 @@ class LandingRenderedLocks(TestCase):
 
     def test_why_facts_have_their_sources(self):
         html = self.get().content.decode()
-        self.assertIn("87%", html)
         self.assertIn("About 4 in 5", html)
+        self.assertIn("About 1 in 4", html)
+        self.assertIn("25.9%", html)
+        self.assertIn(">GSMA, 2026</a>", html)
+        self.assertIn(">World Bank, May 2026</a>", html)
+        self.assertNotIn("Most Malawians", html)
         self.assertIn("gsma.com/newsroom/press-release/80-of-malawians", html)
         self.assertIn("worldbank.org/en/news/feature/2026/05/13", html)
         self.assertNotIn("80% own no phone", html)

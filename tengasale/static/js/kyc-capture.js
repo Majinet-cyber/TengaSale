@@ -442,7 +442,7 @@
           }
           st.saved = true;
           c.saved = true;
-          updatePreviews(slot, res.data.preview_url || res.data.url);
+          updatePreviews(slot, res.data.preview_url || res.data.url, seq);
           setStatus(slot, 'Captured', 'ok');
           alertSlot(slot, '');
           closeCheck(true);
@@ -465,11 +465,29 @@
     }
   }
 
-  function updatePreviews(slot, url) {
+  // Review card ids use the card type: the face slot is "selfie" there.
+  var REVIEW_KEY = { id_front: 'id_front', id_back: 'id_back', customer_face: 'selfie' };
+  var shownSeq = {};
+
+  // Show a saved photo only after it has really downloaded and decoded; the old
+  // photo stays visible meanwhile, and a slower older response never wins.
+  function updatePreviews(slot, url, seq) {
+    var probe = new Image();
+    probe.decoding = 'async';
+    var done = function () {
+      if (seq && shownSeq[slot.key] && seq < shownSeq[slot.key]) return;
+      if (!probe.naturalWidth || !probe.naturalHeight) { previewFailed(slot); return; }
+      shownSeq[slot.key] = seq || Date.now();
+      applyPreview(slot, url);
+    };
+    probe.onload = function () { (probe.decode ? probe.decode().catch(function () {}) : Promise.resolve()).then(done); };
+    probe.onerror = function () { previewFailed(slot); };
+    probe.src = url;
+  }
+
+  function applyPreview(slot, url) {
     form.querySelectorAll('[data-preview-for="' + slot.key + '"]').forEach(function (img) {
-      img.src = url;
-      img.hidden = false;
-      img.style.display = '';
+      img.src = url; img.hidden = false; img.style.display = '';
       var empty = document.getElementById(img.id + '-empty');
       if (empty) { empty.hidden = true; empty.style.display = 'none'; }
     });
@@ -479,10 +497,38 @@
       var card = section.querySelector('[data-preview-card]');
       if (card) card.classList.add('is-visible');
     }
-    var reviewImg = document.getElementById(slot.key === 'customer_face' ? 'kyc-img-selfie' : 'kyc-img-' + slot.key);
-    if (reviewImg) { reviewImg.src = url; reviewImg.hidden = false; reviewImg.style.display = ''; }
-    var reviewEmpty = document.getElementById((slot.key === 'customer_face' ? 'kyc-img-selfie' : 'kyc-img-' + slot.key) + '-empty');
-    if (reviewEmpty) { reviewEmpty.hidden = true; reviewEmpty.style.display = 'none'; }
+    var ct = REVIEW_KEY[slot.key];
+    var frame = document.querySelector('[data-kyc-frame="' + ct + '"]');
+    var img = document.getElementById('kyc-img-' + ct);
+    if (frame && !img) { // defensive: older markup without a stable target
+      img = document.createElement('img');
+      img.id = 'kyc-img-' + ct; img.alt = slot.label; img.className = 'kyc-smart-card__img kyc-preview-img';
+      frame.insertBefore(img, frame.firstChild);
+    }
+    if (img) {
+      img.src = url; img.hidden = false; img.style.display = '';
+      img.style.transform = ''; img.setAttribute('data-rotate-deg', '0');
+      img.setAttribute('data-lightbox-img', url);
+    }
+    if (frame) {
+      frame.dataset.state = 'ready';
+      frame.querySelectorAll('[data-photo-empty], [data-photo-fallback]').forEach(function (n) { n.hidden = true; n.style.display = 'none'; });
+    }
+    document.querySelectorAll('[data-kyc-full="' + ct + '"]').forEach(function (a) { a.href = url.split('?')[0]; a.hidden = false; });
+  }
+
+  function previewFailed(slot) {
+    var ct = REVIEW_KEY[slot.key];
+    var frame = document.querySelector('[data-kyc-frame="' + ct + '"]');
+    var img = document.getElementById('kyc-img-' + ct);
+    // Keep a previous valid image; never leave an empty frame.
+    if (img && img.getAttribute('src') && !img.hidden) return;
+    if (frame) {
+      frame.dataset.state = 'broken';
+      var fb = frame.querySelector('[data-photo-fallback]'); if (fb) { fb.hidden = false; fb.style.display = ''; }
+      var em = frame.querySelector('[data-photo-empty]'); if (em) { em.hidden = true; em.style.display = 'none'; }
+    }
+    alertSlot(slot, 'The photo saved but its preview did not load. Tap Try again on the review screen, or retake it.');
   }
 
   // ── Wire slot buttons ───────────────────────────────────────────────────

@@ -451,12 +451,12 @@ class LandingPageUIRegressionTests(TestCase):
             self.assertNotIn(cls, content,
                 f"Blue Bootstrap class '{cls}' found on landing page")
 
-    def test_landing_css_version_1_3(self):
-        """Landing page must reference the v1.3 CSS to bust stale caches."""
+    def test_landing_css_version_is_current(self):
+        """Landing page must reference the current CSS to bust stale caches."""
         response = self._get_landing()
         content = response.content.decode()
         self.assertIn("website", content, "Page should reference website CSS")
-        self.assertIn("v=1.3", content, "CSS cache-bust version must be v=1.3")
+        self.assertIn("css/website.css?v=1.4", content, "website.css cache-bust must be v=1.4 (flag styles)")
 
     # ── Portals still work ────────────────────────────────────────
 

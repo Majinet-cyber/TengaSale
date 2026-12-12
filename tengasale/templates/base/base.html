@@ -5,21 +5,23 @@
     <meta charset="UTF-8">
     <title>{% block page_title %}TengaSale | {{ tenga_motto }}{% endblock %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="tenga-version" content="{{ app_version }}">
+    <meta name="tenga-build" content="{{ app_build }}">
     <meta name="theme-color" content="#f4511e">
     <meta name="description" content="TengaSale — {{ tenga_motto }} Smartphone financing made simple for Malawi.">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="TengaSale">
-    <link rel="manifest" href="{% static 'manifest.webmanifest' %}?v=20260809c">
-    <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}?v=20260809c">
-    <link rel="icon" type="image/png" href="{% static 'images/icon-32.png' %}?v=20260809c" sizes="32x32">
-    <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=20260809c">
+    <link rel="manifest" href="{% static 'manifest.webmanifest' %}?v=20261212">
+    <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}?v=20261212">
+    <link rel="icon" type="image/png" href="{% static 'images/icon-32.png' %}?v=20261212" sizes="32x32">
+    <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=20261212">
     <link rel="stylesheet" href="{% static 'css/style.css' %}?v=1.0.3">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" crossorigin="anonymous">
     <link rel="stylesheet" href="{% static 'css/tengasale.css' %}?v=1.0.4">
     <link rel="stylesheet" href="{% static 'css/motion.css' %}?v=1.0.1">
-    <link rel="stylesheet" href="{% static 'css/premium.css' %}?v=2.0.0">
+    <link rel="stylesheet" href="{% static 'css/premium.css' %}?v=2.0.1">
     <link rel="stylesheet" href="{% static 'css/hq-shell.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/recommerce.css' %}?v=1.0.0">
     {% block extra_head %}{% endblock %}
@@ -29,8 +31,8 @@
     <link rel="stylesheet" href="{% static 'css/tenga-card-system.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-signal.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-type-system.css' %}?v=2.0.0">
-    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.4.0">
-    {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-sales-pulse.css' %}?v=2.1.0" data-testid="hq-sales-pulse-theme">{% endif %}
+    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.5.4">
+    {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-workspace.css' %}?v=1.2.1" data-testid="hq-workspace-theme">{% endif %}
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
     <style>
     /* ── Global top progress bar ─────────────────────────────────── */
@@ -99,7 +101,7 @@
     .ts-toast--warning { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
     </style>
 </head>
-<body class="role-{{ current_tengasale_role|default:'public' }}">
+<body class="role-{{ current_tengasale_role|default:'public' }}{% if current_tengasale_role == 'hq' %} hq-ws{% endif %}">
 
 <div id="ts-top-loader" aria-hidden="true" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
 <div id="ts-toast-container" aria-live="polite" aria-atomic="false"></div>
@@ -198,36 +200,16 @@
                         <span>More</span>
                     </button>
                 </nav>
-                <div class="hq-more-sheet" id="hq-more-sheet" aria-hidden="true">
-                    <button class="hq-more-sheet__scrim" type="button" data-hq-more-close aria-label="Close menu"></button>
-                    <section class="hq-more-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="hq-more-title">
-                        <div class="hq-more-sheet__handle" aria-hidden="true"></div>
-                        <div class="hq-more-sheet__head"><div><span>HQ</span><h2 id="hq-more-title">All tools</h2></div><button type="button" data-hq-more-close aria-label="Close"><i class="bi bi-x-lg"></i></button></div>
-                        <div class="hq-more-sheet__grid">
-                            <a href="#hq-all-tools" data-hq-more-directory><i class="bi bi-grid"></i><span>All HQ tools</span></a>
-                            <a href="{% url 'hq_portfolio' %}" data-testid="more-portfolio"><i class="bi bi-bar-chart"></i><span>Portfolio</span></a>
-                            <a href="{% url 'device_lock:hq_lock_centre' %}" data-testid="more-locks"><i class="bi bi-lock"></i><span>Locks</span></a>
-                            <a href="{% url 'hq_products' %}" data-testid="more-products"><i class="bi bi-phone"></i><span>Products &amp; Pricing</span></a>
-                            <a href="{% url 'hq_communications' %}" data-testid="more-communications"><i class="bi bi-chat-dots"></i><span>Messages &amp; sessions</span></a>
-                            <a href="{% url 'hq_underwriter_queue' %}"><i class="bi bi-person-check"></i><span>Underwriters</span></a>
-                            <a href="{% url 'hq_payment_collections' %}"><i class="bi bi-credit-card"></i><span>Finance</span></a>
-                            <a href="{% url 'upya_portfolio' %}" data-testid="more-upya"><i class="bi bi-cloud-check"></i><span>Upya</span></a>
-                            <a href="{% url 'hq_reports' %}"><i class="bi bi-file-earmark-bar-graph"></i><span>Reports</span></a>
-                            <a href="{% url 'hq_fraud_checks' %}"><i class="bi bi-shield-check"></i><span>Risk</span></a>
-                            <a href="{% url 'notifications_list' %}"><i class="bi bi-bell"></i><span>Notifications</span></a>
-                            <a href="{% url 'hq_users' %}"><i class="bi bi-people"></i><span>Users</span></a>
-                            <a href="{% url 'profile_settings' %}"><i class="bi bi-gear"></i><span>Settings</span></a>
-                        </div>
-                    </section>
-                </div>
+                {% include "dashboard/partials/hq_more_sheet.html" %}
             {% endif %}
         {% endwith %}
     {% endif %}
 
     {% block page_footer %}
     <footer class="footer">
-        <span>{% if app_version %}v{{ app_version }}{% else %}v1.0.0{% endif %}</span>
-        <span>&copy; TengaSale</span>
+        <a class="tenga-version-label" href="{% url 'about_tenga' %}" data-testid="version-label">Tenga v{{ app_version }}</a>
+        <button type="button" class="tenga-update-pill" data-tenga-update-open hidden>Update available</button>
+        <span>&copy; Tenga</span>
     </footer>
     {% endblock page_footer %}
 </div>
@@ -235,31 +217,48 @@
 {% block extra_scripts %}{% endblock %}
 <script src="{% static 'js/tengasale-motion.js' %}?v=1.2.0" defer></script>
 <script src="{% static 'js/tenga-safe-submit.js' %}?v=2.0.0" defer></script>
+{% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/tenga-update.css' %}?v=1.0.0"><script src="{% static 'js/tenga-update.js' %}?v=1.0.1" defer></script>{% endif %}
 <script src="{% static 'js/mobile-select-sheet.js' %}?v=2.0.0" defer></script>
 <script src="{% static 'js/premium-animations.js' %}?v=2.0.0" defer></script>
 <script>
   (function () {
     var moreSheet = document.getElementById('hq-more-sheet');
-    var moreOpen = document.querySelector('[data-hq-more-open]');
+    var moreOpeners = document.querySelectorAll('[data-hq-more-open]');
+    var lastOpener = null;
     function setMore(open) {
       if (!moreSheet) return;
       moreSheet.classList.toggle('is-open', open);
       moreSheet.setAttribute('aria-hidden', open ? 'false' : 'true');
-      if (moreOpen) moreOpen.setAttribute('aria-expanded', open ? 'true' : 'false');
+      moreOpeners.forEach(function (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
       document.body.classList.toggle('hq-more-open', open);
+      if (open) { var search = moreSheet.querySelector('[data-hq-tool-search]'); if (search) search.focus(); }
+      else if (lastOpener) lastOpener.focus();
     }
-    if (moreOpen) moreOpen.addEventListener('click', function () { setMore(true); var close = moreSheet.querySelector('[data-hq-more-close]'); if (close) close.focus(); });
-    document.querySelectorAll('[data-hq-more-directory]').forEach(function (link) { link.addEventListener('click', function () { setMore(false); var directory = document.getElementById('hq-all-tools'); if (directory) { directory.open = true; directory.querySelector('summary').focus(); } }); });
+    moreOpeners.forEach(function (b) { b.addEventListener('click', function () { lastOpener = b; setMore(true); }); });
+    var toolSearch = moreSheet && moreSheet.querySelector('[data-hq-tool-search]');
+    if (toolSearch) toolSearch.addEventListener('input', function () {
+      var q = toolSearch.value.trim().toLowerCase(), shown = 0;
+      moreSheet.querySelectorAll('.hq-tool-group').forEach(function (group) {
+        var any = false;
+        group.querySelectorAll('a').forEach(function (a) { var hit = !q || a.textContent.toLowerCase().indexOf(q) > -1; a.hidden = !hit; if (hit) { any = true; shown++; } });
+        group.hidden = !any;
+      });
+      var empty = moreSheet.querySelector('[data-hq-tool-empty]'); if (empty) empty.hidden = shown > 0;
+    });
     if (moreSheet) moreSheet.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') { setMore(false); if (moreOpen) moreOpen.focus(); }
+      if (event.key === 'Escape') { setMore(false); }
       if (event.key === 'Tab' && moreSheet.classList.contains('is-open')) {
-        var items = Array.from(moreSheet.querySelectorAll('a[href],button')).filter(function (el) { return el.getClientRects().length; });
+        var items = Array.from(moreSheet.querySelectorAll('a[href],button,input')).filter(function (el) { return el.getClientRects().length; });
         var first = items[0], last = items[items.length - 1];
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     });
     document.querySelectorAll('[data-hq-more-close]').forEach(function (el) { el.addEventListener('click', function () { setMore(false); }); });
+    document.querySelectorAll('.hq-account').forEach(function (menu) {
+      document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+      menu.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+    });
     /* HQ shell: add fallback class for browsers without :has() support */
     if (document.querySelector('.hq-page-shell')) {
       var shell = document.querySelector('.app-shell');

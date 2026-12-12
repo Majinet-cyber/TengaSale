@@ -122,7 +122,11 @@ def pricing_from_application(application) -> dict[str, Any] | None:
         total = contract_total_from_cash(cash, mult)
 
     deposit = _money(getattr(application, "calculated_deposit_amount", 0))
-    if deposit <= 0 and application.deal_id:
+    snapshot = getattr(application, "quote_snapshot", None) or {}
+    zero_deposit_plan = bool(snapshot) and _money(snapshot.get("deposit_percent")) == 0
+    # A plan quoted with 0% deposit keeps its zero deposit; only legacy rows with no
+    # quote snapshot are repaired from the offer.
+    if deposit <= 0 and application.deal_id and not zero_deposit_plan:
         deal = application.deal
         deposit = deposit_from_total(total, getattr(application, "selected_deposit_percent", None) or deal.deposit_percent)
 
@@ -170,7 +174,9 @@ def validate_application_pricing(application) -> tuple[bool, list[str]]:
         if _money(application.calculated_daily_payment) <= 0:
             missing.append("daily repayment")
     else:
-        if pricing["deposit_required"] <= 0 and application.deal_id:
+        snapshot = getattr(application, "quote_snapshot", None) or {}
+        zero_deposit_plan = bool(snapshot) and _money(snapshot.get("deposit_percent")) == 0
+        if pricing["deposit_required"] <= 0 and application.deal_id and not zero_deposit_plan:
             missing.append("deposit required")
         term = getattr(application, "term_months", None)
         if not term or int(term) not in ALLOWED_CONTRACT_TERMS:

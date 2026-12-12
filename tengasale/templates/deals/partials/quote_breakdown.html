@@ -1,7 +1,7 @@
 {% load tenga_catalog %}
 <div class="tg-quote" data-testid="quote-breakdown" aria-live="polite">
   {% if errors %}
-    <p class="tg-quote__invalid">Fix the highlighted fields to see the customer quote.</p>
+    <p class="tg-quote__invalid">{% if errors.terms %}{{ errors.terms }}{% else %}Fix the highlighted fields to see the customer quote.{% endif %}</p>
   {% elif offer.errors %}
     <p class="tg-quote__invalid">{{ offer.errors|join:" " }}</p>
   {% else %}
@@ -26,5 +26,29 @@
   </dl>
   <p class="tg-quote__note">Cash price minus handset cost is not profit: it excludes credit losses, commissions, lock fees and operating costs.</p>
   {% endif %}
+  {% endif %}
+  {% if show_internal and plans and not errors %}
+  <div class="tg-plan-preview" data-testid="plan-preview">
+    <h3>Every plan the merchant can sell</h3>
+    <div class="tg-plan-preview__scroll">
+    <table>
+      <thead><tr><th scope="col">Plan</th><th scope="col">12-month total</th><th scope="col">Discount</th><th scope="col">Total</th><th scope="col">Pay today</th><th scope="col">Then pay</th><th scope="col">Final</th></tr></thead>
+      <tbody>
+      {% for p in plans %}
+        {% if p.errors %}<tr><th scope="row">{{ p.term_months }} months</th><td colspan="6">{{ p.errors|join:" " }}</td></tr>
+        {% else %}<tr data-testid="plan-row-{{ p.term_months }}">
+          <th scope="row">{{ p.term_months }} months</th>
+          <td>{{ p.reference_total|mwk }}</td>
+          <td>{% if p.term_discount_percent %}{{ p.term_discount_percent|floatformat:"-2" }}% · −{{ p.term_saving|mwk }}{% else %}—{% endif %}</td>
+          <td><strong>{{ p.total_payable|mwk }}</strong></td>
+          <td>{{ p.deposit|mwk }}</td>
+          <td>{{ p.installment_count|add:"-1" }} × {{ p.installment|mwk }} / {{ p.frequency_label }}</td>
+          <td>{{ p.final_installment|mwk }}</td>
+        </tr>{% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
   {% endif %}
 </div>

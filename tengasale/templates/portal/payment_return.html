@@ -17,7 +17,7 @@
 </style>
 {% endblock %}
 
-{% block content %}
+{% block content %}{% if status == "pending" %}<span hidden data-update-guard="payment-in-progress"></span>{% endif %}
 <div class="tp-card pr-card">
 
 {% if status == "success" %}

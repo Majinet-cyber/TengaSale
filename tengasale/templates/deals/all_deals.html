@@ -128,13 +128,13 @@
 
 
             <div class="ts-section-label" style="padding:0 0 2px;font-size:10px;">Choose term</div>
-            <p style="font-size:11px;color:#667085;margin:0 0 6px;">Pay early, pay less — shorter terms attract discounts.</p>
+            <p style="font-size:11px;color:#667085;margin:0 0 6px;">Plans HQ offers for this phone. Final amounts are confirmed when you choose it in an application.</p>
             <div class="term-selector" id="term-selector">
-                {% for option in term_options %}<button class="term-chip{% if option.months == 12 %} active{% endif %}" type="button" data-term="{{ option.months }}">{{ option.months }} months<span class="term-chip__discount">{% if option.discount_percent %}{{ option.discount_percent }}% discount{% else %}Standard plan{% endif %}</span></button>{% endfor %}
+                {% for option in term_options %}<button class="term-chip{% if option.months == 12 %} active{% endif %}" type="button" data-term="{{ option.months }}">{{ option.months }} months<span class="term-chip__discount" data-term-note></span></button>{% endfor %}
             </div>
 
             <div class="deal-savings-summary" id="dd-savings-summary" aria-live="polite">
-                <span>Verified early-payment saving</span>
+                <span>Saving compared with 12 months</span>
                 <strong id="dd-savings">MWK 0</strong>
                 <small>Based on TengaSale’s approved term policy.</small>
             </div>
@@ -352,12 +352,17 @@
         document.getElementById("dd-max-cash").textContent = money(deal.max_cash_price);
 
         // Reset term chips to deal default
-        const defaultTerm = deal.term_months || 12;
+        const offered = deal.offered_terms || [deal.term_months || 12];
+        const defaultTerm = offered[offered.length - 1];
         selectedTerm = defaultTerm;
         document.querySelectorAll(".term-chip").forEach(c => {
             const t = parseInt(c.dataset.term, 10);
+            const on = offered.indexOf(t) !== -1;
+            c.hidden = !on; // a plan HQ has not priced is never offered
             c.classList.toggle("active", t === defaultTerm);
-            // Show/hide 3 and 6 month options always; highlight default
+            const pct = Number((deal.term_discounts || {})[String(t)] || 0);
+            const note = c.querySelector("[data-term-note]");
+            if (note) note.textContent = pct > 0 ? pct + "% less than 12 months" : (t === 12 ? "Standard plan" : "");
         });
         document.getElementById("dd-term-label").textContent = selectedTerm;
 
@@ -372,14 +377,14 @@
         if (!selectedDeal) return;
         const cash = Number(document.getElementById("dd-cash-slider").value) || Number(selectedDeal.default_cash_price);
         const totalLoan = cash * Number(selectedDeal.loan_multiplier);
-        const deposit = totalLoan * Number(selectedDeal.deposit_percent) / 100;
-
         const discountPercent = Number((selectedDeal.term_discounts || {})[String(selectedTerm)] || 0);
         const contractTotal = totalLoan * (1 - discountPercent / 100);
         const savings = totalLoan - contractTotal;
+        // Deposit is a share of the chosen plan's total (the same rule as deals.quote).
+        const deposit = contractTotal * Number(selectedDeal.deposit_percent) / 100;
 
-        const monthly = contractTotal / selectedTerm;
-        const daily   = contractTotal / (selectedTerm * 30);
+        const monthly = (contractTotal - deposit) / selectedTerm;
+        const daily   = (contractTotal - deposit) / (selectedTerm * 30);
 
         var weekly    = daily * 7;
         var biweekly  = daily * 14;

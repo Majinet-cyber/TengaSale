@@ -4,16 +4,20 @@
   <meta charset="UTF-8">
   <title>{% block page_title %}Tenga{% endblock %}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="tenga-version" content="{{ app_version }}">
+  <meta name="tenga-build" content="{{ app_build }}">
   <meta name="theme-color" content="#0b0f1a">
   <meta name="color-scheme" content="dark">
-  <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}?v=20260809c">
-  <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=20260809c">
+  <link rel="manifest" href="{% static 'manifest.webmanifest' %}?v=20261212">
+  <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}?v=20261212">
+  <link rel="icon" type="image/png" href="{% static 'images/icon-32.png' %}?v=20261212" sizes="32x32">
+  <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=20261212">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   {% block extra_head %}{% endblock %}
-  <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.4.0">
-  <link rel="stylesheet" href="{% static 'css/tenga-public.css' %}?v=1.0.2">
+  <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.5.4">
+  <link rel="stylesheet" href="{% static 'css/tenga-public.css' %}?v=1.0.3">
 </head>
 <body class="tp {% block body_class %}{% endblock %}">
   <a class="tp-skip" href="#main">Skip to content</a>
@@ -42,9 +46,12 @@
     <a href="{% url 'website_terms' %}">Terms</a>
     <a href="{% url 'website_privacy' %}">Privacy</a>
     <a href="/#support">Support</a>
+    <a class="tenga-version-label" href="{% url 'about_tenga' %}" data-testid="version-label">Tenga v{{ app_version }}</a>
   </footer>
   {% endblock page_footer %}
   {% block extra_scripts %}{% endblock %}
   <script src="{% static 'js/tenga-safe-submit.js' %}?v=2.0.0" defer></script>
+  <link rel="stylesheet" href="{% static 'css/tenga-update.css' %}?v=1.0.0">
+  <script src="{% static 'js/tenga-update.js' %}?v=1.0.1" defer></script>
 </body>
 </html>

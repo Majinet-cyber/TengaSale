@@ -191,19 +191,5 @@
 </div>
 
 <script src="{% static 'js/kyc-crop.js' %}?v=1.0.0"></script>
-<script src="{% static 'js/kyc-capture.js' %}?v=1.0.0"></script>
-<script>
-(function () {
-    // Review cards: never bind load/error handlers to an empty src.
-    document.querySelectorAll('.kyc-smart-card img').forEach(function (img) {
-        var src = (img.getAttribute('src') || '').trim();
-        if (!src || src === window.location.href) return;
-        img.addEventListener('error', function () {
-            var empty = document.getElementById(img.id + '-empty');
-            img.hidden = true;
-            if (empty) { empty.hidden = false; empty.style.display = ''; empty.textContent = 'Photo saved, but the preview could not load.'; }
-        });
-    });
-}());
-</script>
+<script src="{% static 'js/kyc-capture.js' %}?v=1.1.0"></script>
 {% endblock %}

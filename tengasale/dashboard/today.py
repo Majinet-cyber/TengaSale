@@ -47,6 +47,43 @@ def collected(days: int = 1):
     return row["total"] or Decimal("0"), row["count"] or 0
 
 
+def daily_collected(days: int = 7):
+    """Confirmed money per local day for the rolling window ending today (oldest first)."""
+    from portal.models import PaymentTransaction
+
+    start, end = period_bounds(days)
+    tz = timezone.get_current_timezone()
+    totals = {}
+    for paid_at, amount in PaymentTransaction.objects.filter(
+        status="paid", paid_at__gte=start, paid_at__lt=end
+    ).values_list("paid_at", "amount"):
+        day = timezone.localtime(paid_at, tz).date()
+        totals[day] = totals.get(day, Decimal("0")) + (amount or Decimal("0"))
+    today = timezone.localdate()
+    rows = []
+    for offset in range(days - 1, -1, -1):
+        day = today - timedelta(days=offset)
+        rows.append({"date": day, "amount": totals.get(day, Decimal("0")), "is_today": offset == 0})
+    peak = max((row["amount"] for row in rows), default=Decimal("0"))
+    scale = int(nice_ceiling(peak))
+    for row in rows:
+        row["percent"] = int(row["amount"] * 100 / scale) if scale else 0
+    return {"rows": rows, "scale": scale, "ticks": [scale * i // 3 for i in (3, 2, 1, 0)] if scale else [],
+            "has_data": peak > 0}
+
+
+def nice_ceiling(value):
+    """Round a chart maximum up to 1, 2, 2.5, 5 or 10 times a power of ten (divisible by 3 steps)."""
+    if not value:
+        return Decimal("0")
+    value = Decimal(value)
+    magnitude = Decimal(10) ** (len(str(int(value))) - 1)
+    for step in (Decimal("1.5"), Decimal("3"), Decimal("6"), Decimal("9"), Decimal("12")):
+        if value <= step * magnitude:
+            return step * magnitude
+    return Decimal("15") * magnitude
+
+
 def oldest_age(queryset, field="created_at"):
     first = queryset.order_by(field).values_list(field, flat=True).first()
     return timezone.now() - first if first else None
@@ -67,15 +104,15 @@ def today_at_a_glance(days: int = 1):
 
     review_count, reconcile_count = review.count(), reconcile.count()
     attention = [
-        {"key": "review", "label": "Applications awaiting review", "count": review_count,
+        {"key": "review", "label": "Review applications", "icon": "clipboard-check", "count": review_count,
          "age": oldest_age(review), "url_name": "hq_applications", "query": "status=awaiting_review"},
-        {"key": "payments", "label": "Payments to match", "count": reconcile_count,
+        {"key": "payments", "label": "Match payments", "icon": "receipt", "count": reconcile_count,
          "age": oldest_age(reconcile), "url_name": "hq_reconciliation", "query": ""},
-        {"key": "ussd", "label": "USSD payments held for review", "count": ussd_review.count(),
+        {"key": "ussd", "label": "Review held USSD payments", "icon": "phone", "count": ussd_review.count(),
          "age": oldest_age(ussd_review), "url_name": "hq_communications", "query": "tab=payments"},
-        {"key": "products", "label": "Products to check", "count": len(products), "age": None,
+        {"key": "products", "label": "Check products", "icon": "tag", "count": len(products), "age": None,
          "url_name": "hq_products", "query": "status=attention"},
-        {"key": "sms", "label": "Messages needing attention", "count": sms_attention.count(),
+        {"key": "sms", "label": "Check failed messages", "icon": "chat-left-text", "count": sms_attention.count(),
          "age": oldest_age(sms_attention), "url_name": "hq_communications", "query": "tab=sms&status=attention"},
     ]
     return {
@@ -86,4 +123,5 @@ def today_at_a_glance(days: int = 1):
         "awaiting_review": review_count,
         "to_reconcile": reconcile_count,
         "attention": [row for row in attention if row["count"]],
+        "daily": daily_collected(7),
     }

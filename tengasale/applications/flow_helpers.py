@@ -37,6 +37,53 @@ def stored_file_exists(field_file):
         return kyc_image_field_present(field_file)
 
 
+EVIDENCE_READY = "ready"
+EVIDENCE_MISSING = "missing"          # no reference, or the stored object is gone
+EVIDENCE_CORRUPT = "corrupt"          # the object exists but is not a usable image
+EVIDENCE_UNAVAILABLE = "unavailable"  # storage could not be reached right now
+
+
+def kyc_evidence_status(field_file) -> str:
+    """Open and decode the stored image. A filename alone is never evidence."""
+    if not kyc_image_field_present(field_file):
+        return EVIDENCE_MISSING
+    try:
+        if not field_file.storage.exists(field_file.name):
+            return EVIDENCE_MISSING
+        with field_file.storage.open(field_file.name, "rb") as fh:
+            data = fh.read()
+    except Exception:
+        logger.exception("KYC evidence could not be read: %s", field_file.name)
+        return EVIDENCE_UNAVAILABLE
+    try:
+        from io import BytesIO
+
+        from PIL import Image
+
+        with Image.open(BytesIO(data)) as img:
+            img.load()
+            if not img.width or not img.height:
+                return EVIDENCE_CORRUPT
+    except Exception:
+        return EVIDENCE_CORRUPT
+    return EVIDENCE_READY
+
+
+def kyc_evidence_problems(app) -> list[str]:
+    """Plain-language problems that block final submission."""
+    problems = []
+    for field_name in KYC_IMAGE_FIELDS:
+        status = kyc_evidence_status(getattr(app, field_name))
+        label = KYC_IMAGE_LABELS[field_name]
+        if status == EVIDENCE_MISSING:
+            problems.append(f"{label} (retake)")
+        elif status == EVIDENCE_CORRUPT:
+            problems.append(f"{label} (unreadable, retake)")
+        elif status == EVIDENCE_UNAVAILABLE:
+            problems.append(f"{label} (could not be checked, try again)")
+    return problems
+
+
 def kyc_image_field_ready(field_file) -> bool:
     """True when an uploaded image reference is stored on the application."""
     return kyc_image_field_present(field_file)

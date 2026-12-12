@@ -258,7 +258,7 @@
   reduceMotion.addEventListener?.("change", () => { document.documentElement.classList.toggle("tl-reduced", reduceMotion.matches); renderStill(); });
   document.documentElement.classList.toggle("tl-reduced", reduceMotion.matches);
 
-  /* ---------- Lock / unlock demo ---------- */
+  /* ---------- How access works: lock / unlock illustration ---------- */
   (() => {
     const root = $("#lockSim");
     if (!root) return;
@@ -330,7 +330,7 @@
     const fit = () => { if (frame && device) device.style.transform = `scale(${frame.getBoundingClientRect().width / 278})`; };
     if ("ResizeObserver" in window && frame) new ResizeObserver(fit).observe(frame);
     fit();
-    const player = makePlayer({ id: "phone", root, button: $("#simPause"), label: "phone demo", draw, still: 13.8 });
+    const player = makePlayer({ id: "phone", root, button: $("#simPause"), label: "access animation", draw, still: 13.8 });
     window.tengaLandingMotion = window.tengaLandingMotion || {};
     window.tengaLandingMotion.phone = player;
   })();

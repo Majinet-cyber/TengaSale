@@ -1,14 +1,17 @@
 /**
  * TengaSale Service Worker — v1.0
  *
+ * Release updates are detected by /api/app-version/ (static/js/tenga-update.js),
+ * never by this worker. This worker caches public /static/ files only.
+ *
  * Caching strategy:
- *   Static assets (CSS/JS/images): cache-first
+ *   /static/ assets: cache-first
  *   HTML pages: network-first with offline fallback
  *   Payment / contract pages: never cached (privacy-sensitive)
  *   Admin / API / media: always skipped
  */
 
-const CACHE_VERSION = "v1.1.0"; // bump purges every older cache, including stale login pages
+const CACHE_VERSION = "v1.2.0"; // bump purges every older cache, including stale login pages
 const STATIC_CACHE = `tengasale-static-${CACHE_VERSION}`;
 const HTML_CACHE   = `tengasale-html-${CACHE_VERSION}`;
 const OFFLINE_URL  = "/offline/";
@@ -62,7 +65,8 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => !currentCaches.includes(key))
+          // Only Tenga's own obsolete caches; never anything another app stored.
+          .filter((key) => key.startsWith("tengasale-") && !currentCaches.includes(key))
           .map((key) => caches.delete(key))
       )
     )
@@ -82,14 +86,10 @@ self.addEventListener("fetch", (event) => {
   // Never intercept sensitive paths — let them go straight to network
   if (shouldNeverCache(url)) return;
 
-  // Cache-first for static assets
-  if (
-    url.pathname.startsWith("/static/") ||
-    request.destination === "image" ||
-    request.destination === "font" ||
-    request.destination === "style" ||
-    request.destination === "script"
-  ) {
+  // Cache-first only for public, versioned files under /static/ (WhiteNoise
+  // fingerprints them in production). Images or scripts from any other path,
+  // including media and ID photos, always go to the network.
+  if (request.method === "GET" && url.pathname.startsWith("/static/") && url.pathname !== "/static/sw.js") {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

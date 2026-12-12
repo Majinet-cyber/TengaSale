@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}KPI Scorecards — TengaSale{% endblock %}
+{% block page_title %}KPI Scorecards — Tenga HQ{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/premium.css' %}">
@@ -34,7 +34,6 @@
 {% block content %}
 <div class="kpi-page">
   <header class="kpi-head">
-    <div style="margin-bottom:4px;"><a href="{% url 'hq_dashboard' %}" style="color:#ff5a00;text-decoration:none;font-size:0.82rem;font-weight:600;">← HQ</a></div>
     <div class="kpi-kicker">KPI Library</div>
     <h1 class="kpi-title">Founder, staff and operational scorecards</h1>
     <p class="kpi-sub">Quality, discipline and results scores come from measurable templates and reviewed results.</p>

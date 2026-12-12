@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{% static 'css/payment-status.css' %}?v=2.0.0">
 {% endblock %}
 
-{% block content %}
+{% block content %}<span hidden data-update-guard="payment-in-progress"></span>
 <main class="pay-status-page {% if not status_data.is_final %}is-payment-pending{% elif status_data.status == 'successful' %}is-payment-success{% else %}is-payment-failed{% endif %}" data-payment-wait data-status-url="{{ status_url }}" data-state="{{ status_data.status }}" data-current-step="{{ status_data.current_step }}">
   <div class="pay-status-wrap">
     <header class="pay-status-header">

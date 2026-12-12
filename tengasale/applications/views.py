@@ -1,7 +1,6 @@
 import logging
 import time
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -14,7 +13,6 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import merchant_required
 from core.business_hours import business_hours_context
-from core.commercial import EARLY_PAYOFF_DISCOUNTS
 from deals.models import DeviceDeal
 from geography.models import Region
 
@@ -32,6 +30,7 @@ from .flow_helpers import (
     KYC_IMAGE_FIELDS,
     application_has_complete_deal,
     kyc_completion_flags,
+    kyc_evidence_problems,
     kyc_images_complete,
     kyc_missing_image_labels,
     location_step_complete,
@@ -298,6 +297,17 @@ def verify_phone_otp(request, app_id):
     return redirect("edit_customer_details", app_id=app.id)
 
 
+def _plan_payload(deal, cash_price=None):
+    """Plan buttons: each offered length with its total and genuine saving vs 12 months."""
+    from deals.quote import plan_options
+
+    return [
+        {"term": q.term_months, "total": str(q.total_payable), "saving": str(q.term_saving),
+         "deposit": str(q.deposit), "installment": str(q.installment)}
+        for q in plan_options(deal, cash_price=cash_price) if q.is_valid
+    ]
+
+
 @merchant_required
 def choose_device(request, app_id):
     app = merchant_application(request, app_id)
@@ -320,10 +330,7 @@ def choose_device(request, app_id):
             "stock_status": deal.get_stock_status_display(),
             "is_lock_ready": deal.is_lock_ready,
             "condition": deal.get_condition_display(),
-            "term_discounts": {
-                str(term): str(discount)
-                for term, discount in EARLY_PAYOFF_DISCOUNTS.items()
-            },
+            "plans": _plan_payload(deal),
         }
         for deal in deals
     ]
@@ -373,11 +380,18 @@ def choose_device(request, app_id):
                 from core.commercial import ALLOWED_CONTRACT_TERMS, normalize_term_months
 
                 try:
-                    term_months = int(term_months_raw or 12)
+                    term_months = int(term_months_raw or deal.offered_terms()[-1])
                 except (TypeError, ValueError):
-                    term_months = 12
-                if term_months not in ALLOWED_CONTRACT_TERMS:
-                    form_error = "Contract term must be 3, 6, or 12 months."
+                    term_months = 0
+                try:
+                    seen_version = int(request.POST.get("pricing_version") or deal.pricing_version)
+                except (TypeError, ValueError):
+                    seen_version = -1
+                if term_months not in ALLOWED_CONTRACT_TERMS or term_months not in deal.offered_terms():
+                    form_error = "Choose one of the plan lengths offered for this phone."
+                elif seen_version != deal.pricing_version:
+                    # HQ re-priced while the merchant was choosing: show the new offer first.
+                    form_error = "HQ updated this phone's price. Check the new amounts with the customer, then continue."
                 else:
                     term_months = normalize_term_months(term_months, for_new_contract=True)
                     previous_quote = dict(app.quote_snapshot or {})
@@ -454,11 +468,10 @@ def choose_device_quote(request, app_id):
     if not offer.is_valid:
         return JsonResponse({"ok": False, "error": " ".join(offer.errors)}, status=400)
     data = offer.snapshot()
-    data["early_payoff"] = {
-        str(t): str((offer.contract_total * (Decimal("100") - d) / Decimal("100")).quantize(Decimal("1")))
-        for t, d in EARLY_PAYOFF_DISCOUNTS.items() if t < offer.term_months
-    }
-    return JsonResponse({"ok": True, "quote": data})
+    data["term_saving"] = str(offer.term_saving)
+    # Early settlement of a signed contract is calculated from that contract later;
+    # it is never shown here as another amount the customer owes.
+    return JsonResponse({"ok": True, "quote": data, "plans": _plan_payload(deal, price)})
 
 
 @merchant_required
@@ -715,8 +728,8 @@ def application_review(request, app_id):
         for field_name, label in required_pairs:
             if not getattr(app, field_name, None):
                 missing.append(label)
-        if not kyc_images_complete(app):
-            missing.extend(kyc_missing_image_labels(app))
+        # Final submission needs evidence that really opens and decodes.
+        missing.extend(kyc_evidence_problems(app))
         if not location_step_complete(app):
             missing.append("Location")
         if not work_step_complete(app):

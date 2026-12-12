@@ -5,7 +5,11 @@ and contract generation all call quote_for_deal(); nobody re-derives prices.
 
 Terms (all MWK, Decimal):
   cash_price      – published cash selling price (merchant settlement basis)
-  contract_total  – what the customer pays in total = cash_price x loan_multiplier
+  reference_total – the 12-month total = cash_price x loan_multiplier
+  term discount   – HQ's sale discount for the plan length chosen at sale (3 or 6
+                    months cost less than 12); never the early-settlement discount
+                    of an existing contract, which is calculated separately.
+  contract_total  – what the customer pays in total = reference_total less the term discount
   deposit         – contract_total x deposit_percent, paid up front (part of the total)
   amount_financed – contract_total - deposit, paid by scheduled instalments
   instalments     – installment_count equal whole-kwacha payments; the final one carries
@@ -34,6 +38,46 @@ def _money(value) -> Decimal:
         return Decimal(str(value if value not in (None, "") else 0)).quantize(CENT, rounding=ROUND_HALF_UP)
     except Exception:
         return Decimal("0.00")
+
+
+def parse_term_discounts(raw) -> dict[int, Decimal]:
+    """{"3": "25", ...} -> {3: Decimal("25")}; ignores unknown terms and junk."""
+    out = {}
+    for key, value in (raw or {}).items():
+        try:
+            term, pct = int(key), Decimal(str(value))
+        except Exception:
+            continue
+        if term in ALLOWED_CONTRACT_TERMS:
+            out[term] = pct
+    return out
+
+
+def term_total(reference_total: Decimal, discount_percent) -> Decimal:
+    pct = Decimal(str(discount_percent or 0))
+    return (reference_total * (Decimal("100") - pct) / Decimal("100")).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def term_plan_problems(cash_price, loan_multiplier, term_discounts) -> list[str]:
+    """Why a set of plan prices may not be published. Shorter plans must cost less."""
+    discounts = parse_term_discounts(term_discounts)
+    raw_keys = {str(k) for k in (term_discounts or {})}
+    problems = []
+    if raw_keys - {str(t) for t in discounts}:
+        problems.append("Plan lengths must be 3, 6 or 12 months.")
+    if not discounts:
+        return problems
+    for term, pct in sorted(discounts.items()):
+        if not Decimal("0") <= pct < Decimal("100"):
+            problems.append(f"The {term}-month discount must be between 0% and 99%.")
+    if 12 in discounts and discounts[12] != 0:
+        problems.append("The 12-month plan is the reference price: its discount must be 0%.")
+    reference = _money(cash_price) * Decimal(str(loan_multiplier or 0))
+    totals = [(term, term_total(reference, pct)) for term, pct in sorted(discounts.items())]
+    for (short, short_total), (long, long_total) in zip(totals, totals[1:]):
+        if short_total >= long_total:
+            problems.append(f"The {short}-month total must be lower than the {long}-month total.")
+    return problems
 
 
 def installment_count(frequency: str, term_months: int) -> int:
@@ -65,6 +109,14 @@ class Quote:
     monthly_equivalent: Decimal
     procurement_cost: Decimal | None = None
     errors: tuple = field(default_factory=tuple)
+    reference_total: Decimal = Decimal("0.00")
+    term_discount_percent: Decimal = Decimal("0")
+    unlock_days: int = 0
+
+    @property
+    def term_saving(self) -> Decimal:
+        """Genuine saving against the 12-month total on the same offer and cash price."""
+        return max(self.reference_total - self.contract_total, Decimal("0.00"))
 
     @property
     def is_valid(self) -> bool:
@@ -98,8 +150,9 @@ class Quote:
 
 
 def quote(*, cash_price, loan_multiplier, deposit_percent, term_months, frequency="daily",
-          deal_id=None, pricing_version=0, label="", procurement_cost=None) -> Quote:
-    errors = []
+          deal_id=None, pricing_version=0, label="", procurement_cost=None,
+          term_discount_percent=0, unlock_days=0, extra_errors=()) -> Quote:
+    errors = list(extra_errors)
     cash = _money(cash_price)
     multiplier = Decimal(str(loan_multiplier or 0))
     pct = Decimal(str(deposit_percent if deposit_percent not in (None, "") else 0))
@@ -116,7 +169,12 @@ def quote(*, cash_price, loan_multiplier, deposit_percent, term_months, frequenc
         errors.append("Unknown instalment frequency.")
         frequency = "daily"
 
-    total = (cash * multiplier).quantize(CENT, rounding=ROUND_HALF_UP) if multiplier > 0 else Decimal("0.00")
+    discount_pct = Decimal(str(term_discount_percent or 0))
+    if not Decimal("0") <= discount_pct < Decimal("100"):
+        errors.append("Plan discount must be between 0% and 99%.")
+        discount_pct = Decimal("0")
+    reference = (cash * multiplier).quantize(CENT, rounding=ROUND_HALF_UP) if multiplier > 0 else Decimal("0.00")
+    total = term_total(reference, discount_pct)
     deposit = (total * pct / Decimal("100")).quantize(CENT, rounding=ROUND_HALF_UP)
     financed = total - deposit
     count = installment_count(frequency, term)
@@ -137,23 +195,40 @@ def quote(*, cash_price, loan_multiplier, deposit_percent, term_months, frequenc
         deposit=deposit, amount_financed=financed, frequency=frequency, term_months=term,
         installment_count=count, installment=base, final_installment=final, total_payable=payable,
         daily_equivalent=daily_eq, monthly_equivalent=monthly_eq, procurement_cost=cost,
-        errors=tuple(errors),
+        errors=tuple(errors), reference_total=reference, term_discount_percent=discount_pct,
+        unlock_days=int(unlock_days or 0),
     )
 
 
 def quote_for_deal(deal, *, cash_price=None, term_months=None, overrides=None) -> Quote:
     """Quote a catalogue offer. `overrides` lets the HQ editor preview unsaved values."""
+    overrides = dict(overrides or {})
+    discounts = overrides.pop("term_discounts", None)
     values = {
         "cash_price": deal.selling_price if cash_price is None else cash_price,
         "loan_multiplier": deal.loan_multiplier,
         "deposit_percent": deal.deposit_percent,
-        "term_months": term_months or deal.term_months,
+        "term_months": deal.term_months,
         "frequency": deal.installment_frequency,
         "procurement_cost": deal.procurement_cost,
     }
-    values.update({k: v for k, v in (overrides or {}).items() if k in values})
+    values.update({k: v for k, v in overrides.items() if k in values})
+    if term_months:
+        values["term_months"] = term_months
+    term = normalize_term_months(values["term_months"])
+    offered = deal.offered_terms(discounts)
+    extra = () if term in offered else (f"The {term}-month plan is not offered for this phone.",)
     return quote(
         deal_id=deal.pk, pricing_version=deal.pricing_version,
         label=deal.display_name + (f" · {deal.spec_label}" if deal.specs else ""),
+        term_discount_percent=deal.term_discount_for(term, discounts) if not extra else 0,
+        unlock_days=getattr(deal, "unlock_days", 0) or 0, extra_errors=extra,
         **values,
     )
+
+
+def plan_options(deal, *, cash_price=None, overrides=None) -> list[Quote]:
+    """One quote per offered plan length, shortest first (term buttons, HQ preview)."""
+    discounts = (overrides or {}).get("term_discounts")
+    return [quote_for_deal(deal, cash_price=cash_price, term_months=term, overrides=overrides)
+            for term in deal.offered_terms(discounts)]

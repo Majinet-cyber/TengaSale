@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from accounts.decorators import merchant_required
-from core.commercial import ALLOWED_CONTRACT_TERMS, EARLY_PAYOFF_DISCOUNTS
+from core.commercial import ALLOWED_CONTRACT_TERMS
 from .brand_utils import BRAND_STATIC_LOGOS, PREFERRED_BRAND_ORDER, brand_logo_url, canonical_brand, ordered_brand_names
 from .models import DeviceDeal  # noqa: F401
 
@@ -35,10 +35,9 @@ def all_deals(request):
             "loan_multiplier": str(deal.loan_multiplier),
             "term_months": deal.term_months,
             "is_lock_ready": deal.is_lock_ready,
-            "term_discounts": {
-                str(term): str(EARLY_PAYOFF_DISCOUNTS.get(term, 0))
-                for term in ALLOWED_CONTRACT_TERMS
-            },
+            # Only the plan lengths HQ published for this offer, with their sale discount.
+            "offered_terms": deal.offered_terms(),
+            "term_discounts": {str(t): str(deal.term_discount_for(t)) for t in deal.offered_terms()},
         }
         for deal in deals
     ]
@@ -74,12 +73,6 @@ def all_deals(request):
             "deal_options": deal_options,
             "brand_names": brand_names,
             "brand_info": brand_info,
-            "term_options": [
-                {
-                    "months": term,
-                    "discount_percent": EARLY_PAYOFF_DISCOUNTS.get(term, 0),
-                }
-                for term in ALLOWED_CONTRACT_TERMS
-            ],
+            "term_options": [{"months": term} for term in ALLOWED_CONTRACT_TERMS],
         },
     )

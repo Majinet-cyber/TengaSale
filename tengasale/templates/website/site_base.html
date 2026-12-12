@@ -7,19 +7,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4511e">
   <meta name="description" content="{% block site_description %}Tenga provides flexible PayGo access to smartphones in Malawi, with solar home systems coming next.{% endblock %}">
-  <link rel="manifest" href="{% static 'manifest.webmanifest' %}?v=20260809c">
-  <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}?v=20260809c">
-  <link rel="icon" type="image/png" href="{% static 'images/icon-32.png' %}?v=20260809c" sizes="32x32">
-  <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=20260809c">
+  <link rel="manifest" href="{% static 'manifest.webmanifest' %}?v=20261212">
+  <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}?v=20261212">
+  <link rel="icon" type="image/png" href="{% static 'images/icon-32.png' %}?v=20261212" sizes="32x32">
+  <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=20261212">
   <!-- Inter font -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/website.css' %}?v=1.3">
+  <link rel="stylesheet" href="{% static 'css/website.css' %}?v=1.4">
   {% block site_head %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/tenga-card-system.css' %}?v=2.0.0">
   <link rel="stylesheet" href="{% static 'css/tenga-type-system.css' %}?v=2.0.0">
-  <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.4.0">
+  <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.5.4">
 </head>
 <body class="site-body {% block site_body_class %}{% endblock %}">
 
@@ -47,24 +47,7 @@
     <!-- Desktop CTA buttons + country pill -->
     <div class="sitenav__actions">
       <span class="site-country-pill" title="Operating country: Malawi">
-        <!-- Malawi flag: black, red, green horizontal stripes with rising sun -->
-        <svg class="site-country-flag" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect width="20" height="14" fill="#339E35"/>
-          <rect width="20" height="9.33" fill="#CE1126"/>
-          <rect width="20" height="4.67" fill="#000000"/>
-          <!-- Rising sun -->
-          <g transform="translate(10,4.9)">
-            <circle r="2.4" fill="#000000"/>
-            <circle r="1.9" fill="#CE1126"/>
-            <!-- sun rays -->
-            <line x1="0" y1="-3.2" x2="0" y2="-4.2" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-            <line x1="2.26" y1="-2.26" x2="2.97" y2="-2.97" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-            <line x1="3.2" y1="0" x2="4.2" y2="0" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-            <line x1="2.26" y1="2.26" x2="2.97" y2="2.97" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-            <line x1="-2.26" y1="-2.26" x2="-2.97" y2="-2.97" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-            <line x1="-3.2" y1="0" x2="-4.2" y2="0" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-          </g>
-        </svg>
+{% include "portal/_malawi_flag.html" %}
         Malawi
       </span>
       <a href="{% url 'portal_search' %}" class="sitenav__cta sitenav__cta--primary">Make Payment</a>
@@ -151,15 +134,7 @@
   <div class="sitefooter__bottom">
     <span>&copy; 2026 TengaSale. All rights reserved.</span>
     <span style="display:inline-flex;align-items:center;gap:6px;">
-      <svg viewBox="0 0 20 14" width="20" height="14" xmlns="http://www.w3.org/2000/svg" style="border-radius:3px;overflow:hidden;" aria-hidden="true">
-        <rect width="20" height="14" fill="#339E35"/>
-        <rect width="20" height="9.33" fill="#CE1126"/>
-        <rect width="20" height="4.67" fill="#000000"/>
-        <g transform="translate(10,4.9)">
-          <circle r="2.4" fill="#000000"/>
-          <circle r="1.9" fill="#CE1126"/>
-        </g>
-      </svg>
+      {% include "portal/_malawi_flag.html" %}
       Malawi
     </span>
   </div>

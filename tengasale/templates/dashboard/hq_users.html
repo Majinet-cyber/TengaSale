@@ -1,223 +1,143 @@
 {% extends "base/base.html" %}
-
-{% block page_title %}HQ Users{% endblock %}
-
+{% block page_title %}People · Tenga HQ{% endblock %}
 {% block content %}
-<div class="hq-page-wrap">
-
-  <div class="hq-page-hdr">
+<div class="hqp" data-testid="hq-people">
+  <header class="hq-page-head">
     <div>
-      <a href="{% url 'hq_dashboard' %}" class="hq-back-link">← Dashboard</a>
-      <h1 class="hq-page-title">Users</h1>
-      <p class="hq-page-sub">Create and manage TengaSale platform users and roles.</p>
+      <h1>People</h1>
+      <p class="hq-page-head__sub">Staff and partner accounts. Financed customers are under Portfolio.</p>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <a href="{% url 'ma_dashboard' %}" class="hq-quick-card hq-quick-card--sm">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        Merchant Admin Portal
-      </a>
-      <a href="{% url 'support_dashboard' %}" class="hq-quick-card hq-quick-card--sm">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        Tech Support Portal
-      </a>
+    <div class="hq-page-head__actions">
+      <a class="hq-btn" href="{% url 'ma_dashboard' %}">Merchant admin</a>
+      <button type="button" class="hq-btn hq-btn--primary" data-add-user-toggle aria-controls="add-user" aria-expanded="{% if open_add %}true{% else %}false{% endif %}" data-testid="people-add-user"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add user</button>
     </div>
-  </div>
+  </header>
 
-  {% if messages %}
-  <div style="margin-bottom:16px">
-    {% for msg in messages %}
-    <div class="hq-msg hq-msg--{{ msg.tags }}">{{ msg }}</div>
-    {% endfor %}
-  </div>
+  {% if created %}
+  <section class="hq-card hqp-created" role="status" data-testid="people-created">
+    <i class="bi bi-check-circle" aria-hidden="true"></i>
+    <p><strong>{{ created.get_full_name|default:created.username }}</strong> can now sign in as <strong>{{ created.username }}</strong>.</p>
+    <a class="hq-btn" href="{% url 'hq_user_edit' created.id %}" data-testid="people-view-user">View user</a>
+    <a class="hq-btn hq-btn--primary" href="?add=1#add-user" data-testid="people-add-another">Add another</a>
+  </section>
   {% endif %}
 
-  <!-- Create user form -->
-  <div class="hq-card" style="margin-bottom:28px">
-    <div class="hq-card-hdr"><h3>Add New User</h3></div>
-    <form method="post">
+  <section class="hq-card hqp-add" id="add-user" {% if not open_add %}hidden{% endif %} aria-labelledby="add-user-title" data-testid="people-add-form">
+    <header class="hq-card__head"><h2 id="add-user-title">Add user</h2><button type="button" class="hq-icon-btn" data-add-user-toggle aria-label="Close add user"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+    <form method="post" action="{% url 'hq_users' %}" data-single-submit novalidate>
       {% csrf_token %}
-      {{ form.non_field_errors }}
-      <div class="hq-form-row">
-        <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.username.label }}</label>
-          {{ form.username }}{{ form.username.errors }}
+      {% if form.non_field_errors %}<div class="hqp-error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="hqp-grid">
+        <div class="hqp-field">
+          <label for="{{ form.full_name.id_for_label }}">Full name</label>
+          {{ form.full_name }}
+          {% for e in form.full_name.errors %}<small class="hqp-field__error">{{ e }}</small>{% endfor %}
         </div>
-        <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.full_name.label }}</label>
-          {{ form.full_name }}{{ form.full_name.errors }}
+        <div class="hqp-field">
+          <label for="{{ form.username.id_for_label }}">Username</label>
+          {{ form.username }}
+          <small class="hqp-field__hint">Used to sign in. Suggested from the name; you can change it.</small>
+          {% for e in form.username.errors %}<small class="hqp-field__error">{{ e }}</small>{% endfor %}
         </div>
-        <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.email.label }}</label>
-          {{ form.email }}{{ form.email.errors }}
+        <div class="hqp-field">
+          <label for="{{ form.email.id_for_label }}">Email <span>(optional)</span></label>
+          {{ form.email }}
+          {% for e in form.email.errors %}<small class="hqp-field__error">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="hqp-field">
+          <label for="{{ form.role.id_for_label }}">Role</label>
+          {{ form.role }}
+          {% for e in form.role.errors %}<small class="hqp-field__error">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="hqp-field">
+          <label for="{{ form.password.id_for_label }}">Temporary password</label>
+          <div class="hqp-password">{{ form.password }}<button type="button" class="hq-icon-btn" data-password-toggle aria-label="Show password"><i class="bi bi-eye" aria-hidden="true"></i></button></div>
+          <small class="hqp-field__hint">Share it privately. They can change it after signing in.</small>
+          {% for e in form.password.errors %}<small class="hqp-field__error">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="hqp-field hqp-field--check">
+          <label class="hqp-check">{{ form.is_active }} <span>Account is active</span></label>
         </div>
       </div>
-      <div class="hq-form-row">
-        <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.password.label }}</label>
-          {{ form.password }}{{ form.password.errors }}
-        </div>
-        <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.role.label }}</label>
-          {{ form.role }}{{ form.role.errors }}
-        </div>
-        <div class="hq-form-field" style="align-self:flex-end;padding-bottom:4px">
-          <label class="hq-checkbox-row">
-            {{ form.is_active }} <span>Active</span>
-          </label>
-        </div>
+      <div class="hqp-access" aria-live="polite">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        <p><strong>What this role can open</strong><span data-role-access></span></p>
       </div>
-      <div class="hq-form-actions">
-        <button type="submit" class="hq-btn hq-btn--primary">Create User</button>
+      <div class="hqp-actions">
+        <button type="button" class="hq-btn" data-add-user-toggle>Cancel</button>
+        <button type="submit" class="hq-btn hq-btn--primary" data-loading-text="Creating user…" data-testid="people-create">Create user</button>
       </div>
     </form>
-  </div>
+    {{ role_access|json_script:"roleAccess" }}
+  </section>
 
-  <!-- User list -->
-  <div class="hq-section">
-    <div class="hq-section-hdr">
-      <h2 class="hq-section-title">All Users ({{ rows|length }})</h2>
-    </div>
-
-
-    <div class="hq-table-wrap hq-users-desktop">
-      <table class="hq-table">
-        <thead>
-          <tr><th>Username</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
-          <tr>
-            <td><strong>{{ row.user.username }}</strong></td>
-            <td>{{ row.user.get_full_name|default:"—" }}</td>
-            <td class="hq-td-muted" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ row.user.email|default:"—" }}</td>
-            <td>
-              <span class="hq-badge
-                {% if row.role == 'hq' %}hq-badge--black
-                {% elif row.role == 'merchant_admin' %}hq-badge--blue
-                {% elif row.role == 'tech_support' %}hq-badge--indigo
-                {% elif row.role == 'underwriter' %}hq-badge--purple
-                {% elif row.role == 'merchant' %}hq-badge--orange
-                {% else %}hq-badge--gray{% endif %}">
-                {{ row.role|title }}
-              </span>
-            </td>
-            <td>
-              {% if row.user.is_active %}
-              <span class="hq-badge hq-badge--green">Active</span>
-              {% else %}
-              <span class="hq-badge hq-badge--red">Inactive</span>
-              {% endif %}
-            </td>
-            <td class="hq-td-muted">{{ row.user.date_joined|date:"d M Y" }}</td>
-            <td><a href="{% url 'hq_user_edit' row.user.id %}" class="hq-table-link">Edit →</a></td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="7" class="hq-td-empty">No users found.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-
-
-    <div class="hq-users-mobile ts-stagger">
-      {% for row in rows %}
-      <div class="hq-user-card ts-slide-up">
-        <div class="hq-user-card__top">
-          <div class="hq-user-card__avatar">
-            {{ row.user.username|first|upper }}
-          </div>
-          <div class="hq-user-card__info">
-            <div class="hq-user-card__name">{{ row.user.get_full_name|default:row.user.username }}</div>
-            <div class="hq-user-card__username">@{{ row.user.username }}</div>
-            <div class="hq-user-card__email" title="{{ row.user.email }}">{{ row.user.email|default:"No email" }}</div>
-          </div>
-          <div class="hq-user-card__badges">
-            <span class="hq-badge
-              {% if row.role == 'hq' %}hq-badge--black
-              {% elif row.role == 'merchant_admin' %}hq-badge--blue
-              {% elif row.role == 'tech_support' %}hq-badge--indigo
-              {% elif row.role == 'underwriter' %}hq-badge--purple
-              {% elif row.role == 'merchant' %}hq-badge--orange
-              {% else %}hq-badge--gray{% endif %}">
-              {{ row.role|title }}
-            </span>
-            {% if row.user.is_active %}
-            <span class="hq-badge hq-badge--green">Active</span>
-            {% else %}
-            <span class="hq-badge hq-badge--red">Inactive</span>
-            {% endif %}
-          </div>
-        </div>
-        <div class="hq-user-card__bottom">
-          <span class="hq-user-card__joined">Joined {{ row.user.date_joined|date:"d M Y" }}</span>
-          <a href="{% url 'hq_user_edit' row.user.id %}" class="hq-user-card__edit-btn">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            Edit User
-          </a>
-        </div>
-      </div>
-      {% empty %}
-      <div class="ts-empty-state" style="padding:32px 16px;">
-        <p>No users found.</p>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-
+  <section class="hq-card hqp-directory" aria-labelledby="directory-title">
+    <header class="hq-card__head">
+      <h2 id="directory-title">Directory <span class="hq-card__meta">{{ rows|length }} account{{ rows|length|pluralize }}</span></h2>
+      <label class="hqp-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Search people</span><input type="search" placeholder="Search name, username, role" data-people-search data-testid="people-search"></label>
+    </header>
+    <table class="hqp-table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Joined</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr data-people-row data-search="{{ row.user.get_full_name|lower }} {{ row.user.username|lower }} {{ row.role_label|lower }} {{ row.user.email|lower }}">
+          <td><span class="hqp-avatar" aria-hidden="true">{% if row.user.first_name %}{{ row.user.first_name|first|upper }}{{ row.user.last_name|first|upper }}{% else %}{{ row.user.username|slice:":2"|upper }}{% endif %}</span><span class="hqp-name"><strong>{{ row.user.get_full_name|default:row.user.username }}</strong><small>@{{ row.user.username }}{% if row.user.email %} · {{ row.user.email }}{% endif %}</small></span></td>
+          <td data-testid="people-role-{{ row.user.username }}">{{ row.role_label }}</td>
+          <td>{% if row.user.is_active %}<span class="hq-status hq-status--ok">Active</span>{% else %}<span class="hq-status hq-status--off">Suspended</span>{% endif %}</td>
+          <td class="hqp-muted">{{ row.user.date_joined|date:"j M Y" }}</td>
+          <td class="hqp-edit"><a href="{% url 'hq_user_edit' row.user.id %}" aria-label="Edit {{ row.user.get_full_name|default:row.user.username }}">Edit <i class="bi bi-chevron-right" aria-hidden="true"></i></a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="hqp-muted">No accounts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hqp-muted hqp-nomatch" data-people-empty hidden>No one matches that search.</p>
+  </section>
 </div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+(function () {
+  var panel = document.getElementById("add-user");
+  var toggles = document.querySelectorAll("[data-add-user-toggle]");
+  function setOpen(open) {
+    panel.hidden = !open;
+    toggles.forEach(function (t) { if (t.hasAttribute("aria-expanded")) t.setAttribute("aria-expanded", open ? "true" : "false"); });
+    if (open) { var first = panel.querySelector("input:not([type=hidden])"); if (first) first.focus(); }
+  }
+  toggles.forEach(function (t) { t.addEventListener("click", function () { setOpen(panel.hidden); }); });
+  if (location.hash === "#add-user" && !panel.hidden) { var f = panel.querySelector("input:not([type=hidden])"); if (f) f.focus(); }
 
-<style>
-  /* ── Role & status pills — soft, not harsh ── */
-  .hq-badge--black   { background:rgba(26,26,26,.10);   color:#1a1a1a;   border:1px solid rgba(26,26,26,.20);   }
-  .hq-badge--blue    { background:rgba(37,99,235,.10);  color:#1d4ed8;   border:1px solid rgba(37,99,235,.20);  }
-  .hq-badge--indigo  { background:rgba(67,56,202,.10);  color:#4338ca;   border:1px solid rgba(67,56,202,.20);  }
-  .hq-badge--purple  { background:rgba(124,58,237,.10); color:#7c3aed;   border:1px solid rgba(124,58,237,.20); }
-  .hq-badge--orange  { background:rgba(255,90,0,.10);   color:#ff5a00;   border:1px solid rgba(255,90,0,.20);   }
-  .hq-badge--green   { background:rgba(22,163,74,.10);  color:#16a34a;   border:1px solid rgba(22,163,74,.20);  }
-  .hq-badge--red     { background:rgba(220,38,38,.10);  color:#dc2626;   border:1px solid rgba(220,38,38,.20);  }
-  .hq-badge--yellow  { background:rgba(217,119,6,.10);  color:#b45309;   border:1px solid rgba(217,119,6,.20);  }
-  .hq-badge--gray    { background:#f1f5f9;               color:#64748b;   border:1px solid #e2e8f0;              }
+  var name = document.getElementById("{{ form.full_name.auto_id }}");
+  var user = document.getElementById("{{ form.username.auto_id }}");
+  var edited = !!(user && user.value);
+  if (user) user.addEventListener("input", function () { edited = true; });
+  if (name && user) name.addEventListener("input", function () {
+    if (edited) return;
+    user.value = name.value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 .]/g, "").trim().replace(/\s+/g, ".").slice(0, 30);
+  });
 
-  /* ── User card layout (mobile) ── */
-  .hq-users-mobile { display:none; padding: 4px 0; }
-  .hq-user-card {
-    background:#fff; border-radius:14px; border:1px solid #e5e7eb;
-    margin-bottom:10px; overflow:hidden;
-    box-shadow: 0 1px 4px rgba(15,23,42,0.06);
-    transition: box-shadow 200ms ease;
-  }
-  .hq-user-card:hover { box-shadow: 0 4px 16px rgba(15,23,42,0.10); }
-  .hq-user-card__top {
-    display:flex; align-items:flex-start; gap:12px; padding:14px 16px;
-  }
-  .hq-user-card__avatar {
-    width:44px;height:44px;border-radius:50%;
-    background:linear-gradient(135deg,#ff5a00,#e64d00);
-    color:#fff;font-size:18px;font-weight:800;
-    display:flex;align-items:center;justify-content:center;flex-shrink:0;
-  }
-  .hq-user-card__info { flex:1; min-width:0; }
-  .hq-user-card__name { font-size:15px;font-weight:700;color:#101828;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-  .hq-user-card__username { font-size:12px;color:#667085;margin-top:1px; }
-  .hq-user-card__email { font-size:12px;color:#94a3b8;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-  .hq-user-card__badges { display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex-shrink:0; }
-  .hq-user-card__bottom {
-    display:flex;align-items:center;justify-content:space-between;
-    padding:10px 16px;background:#f8fafc;border-top:1px solid #f1f5f9;
-  }
-  .hq-user-card__joined { font-size:11px;color:#94a3b8; }
-  .hq-user-card__edit-btn {
-    display:inline-flex;align-items:center;gap:5px;
-    font-size:13px;font-weight:600;color:#ff5a00;
-    text-decoration:none;padding:5px 10px;
-    border:1.5px solid rgba(255,90,0,0.25);border-radius:8px;
-    background:#fff8f5;transition:background 150ms,border-color 150ms;
-  }
-  .hq-user-card__edit-btn:hover { background:#fff0e8;border-color:#ff5a00; }
+  var access = JSON.parse(document.getElementById("roleAccess").textContent);
+  var role = document.getElementById("{{ form.role.auto_id }}");
+  var out = document.querySelector("[data-role-access]");
+  function showAccess() { if (role && out) out.textContent = access[role.value] || ""; }
+  if (role) { role.addEventListener("change", showAccess); showAccess(); }
 
-  @media (max-width: 640px) {
-    .hq-users-desktop { display:none; }
-    .hq-users-mobile  { display:block; }
-  }
-</style>
+  var pw = panel.querySelector("[data-password-toggle]");
+  if (pw) pw.addEventListener("click", function () {
+    var input = panel.querySelector("input[name=password]");
+    var show = input.type === "password"; input.type = show ? "text" : "password";
+    pw.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    pw.querySelector("i").className = show ? "bi bi-eye-slash" : "bi bi-eye";
+  });
+
+  var search = document.querySelector("[data-people-search]");
+  if (search) search.addEventListener("input", function () {
+    var q = search.value.trim().toLowerCase(), shown = 0;
+    document.querySelectorAll("[data-people-row]").forEach(function (r) { var hit = !q || r.dataset.search.indexOf(q) > -1; r.hidden = !hit; if (hit) shown++; });
+    document.querySelector("[data-people-empty]").hidden = shown > 0;
+  });
+})();
+</script>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}Payment Collections — TengaSale HQ{% endblock %}
+{% block page_title %}Payment Collections — Tenga HQ{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/premium.css' %}">
@@ -34,19 +34,24 @@
 
 {% block content %}
 <div class="col-wrap" data-testid="hq-dashboard">
+  {% if paid_period %}
+  <div class="alert alert-info" role="status" data-testid="collections-paid-period">
+    Showing the {{ paid_period_count }} confirmed payment{{ paid_period_count|pluralize }} counted on HQ Home for {% if paid_period == 1 %}today{% else %}the last {{ paid_period }} days{% endif %}: MWK {{ paid_period_total|floatformat:0 }} (paid date, local time).
+    <a href="{% url 'hq_payment_collections' %}">Show all payments</a>
+  </div>
+  {% endif %}
 
   <div class="col-hdr">
     <div>
-      <div style="margin-bottom:4px;"><a href="{% url 'hq_dashboard' %}" style="color:#ff5a00;text-decoration:none;font-size:0.82rem;font-weight:600;">← HQ</a></div>
-      <h1 class="col-title">Payment Collections</h1>
+            <h1 class="col-title">Payment Collections</h1>
       <p class="col-sub">Track and monitor all payment activity across the platform.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a href="?export=csv&status={{ status_filter|urlencode }}&provider={{ provider_filter|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}" class="col-export">
+    <a href="?export=csv{% if paid_period %}&period={{ paid_period }}{% endif %}&status={{ status_filter|urlencode }}&provider={{ provider_filter|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}" class="col-export">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       Export CSV
     </a>
-    <a href="?export=pdf&status={{ status_filter|urlencode }}&provider={{ provider_filter|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}" class="col-export" style="color:#334155;border-color:#cbd5e1;background:#fff;">
+    <a href="?export=pdf{% if paid_period %}&period={{ paid_period }}{% endif %}&status={{ status_filter|urlencode }}&provider={{ provider_filter|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}" class="col-export" style="color:#334155;border-color:#cbd5e1;background:#fff;">
       Export PDF
     </a>
     </div>

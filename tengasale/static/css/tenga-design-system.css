@@ -403,8 +403,12 @@ body.role-underwriter :is(.uw-canvas,.ts-review-page) :is(.uw-header,h1,h2,p,str
 
 .tg-brand-mark { display: inline-block; height: auto; max-width: 100%; vertical-align: middle; object-fit: contain; }
 .tg-brand-mark--text { font-weight: 700; color: var(--tenga-ink); }
-.tg-device-photo { display: grid; place-items: center; background: var(--tenga-surface-soft); border-radius: var(--tenga-radius-md); overflow: hidden; aspect-ratio: 4 / 3; }
-.tg-device-photo img { width: 100%; height: 100%; object-fit: contain; padding: 6%; box-sizing: border-box; }
+/* A bounded, centred media box. The image is pinned to the box (not sized by its
+   own width/height attributes), so a tall source can never outgrow and get cropped. */
+.tg-device-photo { position: relative; display: grid; place-items: center; background: var(--tenga-surface-soft); border-radius: var(--tenga-radius-md); overflow: hidden; aspect-ratio: 4 / 3; min-width: 0; }
+.tg-device-photo img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; object-fit: contain; object-position: center; padding: 8%; box-sizing: border-box; }
+.tg-device-photo--card { aspect-ratio: 1 / 1; }
+.tg-device-photo--card img { padding: 6%; }
 .tg-device-photo--thumb { width: 64px; height: 64px; aspect-ratio: auto; flex: none; border-radius: 12px; }
 .tg-device-photo--thumb img { padding: 4px; }
 .tg-device-photo--hero { width: 100%; max-width: 420px; }
@@ -597,3 +601,40 @@ button.is-loading { cursor: progress !important; opacity: .92 !important; }
 button.is-loading .ts-btn-label { white-space: normal; }
 @keyframes ts-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ts-spinner { animation-duration: 1.6s; } }
+
+/* HQ plan editor: one row per plan length; preview of every plan before publishing */
+.tg-plans { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; border: 0; }
+.tg-plans legend { padding: 0; margin-bottom: 4px; font-weight: 650; font-size: .875rem; }
+.tg-plans__help { margin: 0 0 4px; color: var(--tenga-muted, #5b6577); font-size: .8125rem; }
+.tg-plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 48px; padding: 4px 12px; border: 1px solid var(--tenga-line, #e4e8ef); border-radius: 10px; }
+.tg-plan-row.has-error, .tg-plans.has-error .tg-plan-row { border-color: var(--tenga-danger, #c62828); }
+.tg-plan-row__toggle { display: inline-flex; align-items: center; gap: 10px; min-width: 120px; min-height: 44px; font-weight: 650; cursor: pointer; }
+.tg-plan-row__toggle input { width: 20px; height: 20px; accent-color: var(--tenga-brand-orange, #f4511e); }
+.tg-plan-row__discount { display: inline-flex; align-items: center; gap: 8px; }
+.tg-plan-row__discount input { width: 90px; min-height: 40px; }
+.tg-plan-row__fixed { color: var(--tenga-muted, #5b6577); font-size: .875rem; }
+.tg-plan-row .tg-field__error { flex-basis: 100%; }
+.tg-plan-preview h3 { margin: 12px 0 6px; font-size: .9375rem; }
+.tg-plan-preview__scroll { overflow-x: auto; }
+.tg-plan-preview table { width: 100%; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.tg-plan-preview th, .tg-plan-preview td { padding: 8px 6px; border-bottom: 1px solid var(--tenga-line, #e4e8ef); text-align: left; white-space: nowrap; }
+.tg-plan-preview thead th { color: var(--tenga-muted, #5b6577); font-weight: 600; }
+
+/* Merchant plan buttons and pay summary */
+.tg-plan-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.tg-plan-chip { display: grid; gap: 2px; justify-items: start; min-height: 64px; padding: 10px 12px; border: 1.5px solid var(--tenga-line, #d5dbe5); border-radius: 12px; background: var(--tenga-surface, #fff); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tg-plan-chip strong { font-size: .9375rem; }
+.tg-plan-chip span { font-variant-numeric: tabular-nums; font-size: .875rem; }
+.tg-plan-chip__save { color: #16794f; font-weight: 650; font-size: .75rem; }
+.tg-plan-chip.is-selected { border-color: var(--tenga-brand-orange, #f4511e); box-shadow: 0 0 0 3px rgba(244, 81, 30, .15); }
+.tg-plan-chip:focus-visible { outline: 2px solid #1d5fd1; outline-offset: 2px; }
+.tg-pay-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.tg-pay-summary > div { padding: 10px 12px; border-radius: 10px; background: var(--tenga-surface-2, #f5f7fa); min-width: 0; }
+.tg-pay-summary dt { font-size: .75rem; color: var(--tenga-muted, #5b6577); font-weight: 600; }
+.tg-pay-summary dd { margin: 2px 0 0; font-size: 1.0625rem; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tg-pay-summary dd small { font-size: .75rem; font-weight: 500; }
+.tg-pay-summary .is-total { background: #fff4ee; }
+.tg-schedule summary { min-height: 44px; display: flex; align-items: center; font-weight: 650; cursor: pointer; }
+
+/* One Malawi flag everywhere: full 3:2 flag, never cropped. */
+.tenga-flag { display: inline-block; flex: none; width: 21px; height: 14px; object-fit: contain; border-radius: 2px; box-shadow: 0 0 0 1px rgba(127, 127, 127, .35); vertical-align: middle; }

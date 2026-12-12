@@ -23,7 +23,10 @@ import os
 # ──────────────────────────────────────────────────────────────────────────────
 
 DEBUG = False
-STORAGES = _build_storages(debug=DEBUG, testing=False)
+# Render's filesystem is wiped on every deploy and restart, so private uploads
+# (ID photos, faces, signatures) are stored in the database by default. Set
+# TENGA_MEDIA_STORAGE=filesystem only when MEDIA_ROOT is on a persistent disk.
+STORAGES = _build_storages(debug=DEBUG, testing=False, media=os.environ.get("TENGA_MEDIA_STORAGE", "database"))
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]  # Must be set — no default
 
