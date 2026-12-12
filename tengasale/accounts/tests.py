@@ -64,7 +64,8 @@ class LoginTemplateTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "accounts/login.html")
-        self.assertContains(response, "Why wait.")
+        self.assertContains(response, "Log in to Tenga")
+        self.assertTemplateUsed(response, "public/shell.html")
         self.assertNotContains(response, "Endless Possibilities")
 
     def test_login_page_contains_forgot_password_link(self):

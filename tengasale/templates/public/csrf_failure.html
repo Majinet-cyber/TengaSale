@@ -1,0 +1,14 @@
+{% extends "public/shell.html" %}
+
+{% block page_title %}Page expired · Tenga{% endblock %}
+
+{% block content %}
+<section class="tp-auth" aria-labelledby="expiredTitle">
+  <div class="tp-card tp-form">
+    <h1 id="expiredTitle">This page had expired</h1>
+    <p>For your security, nothing was sent. Open the page again and repeat the last step.</p>
+    <a class="tp-button tp-button--primary tp-button--block" href="{{ retry_url }}">Open the page again</a>
+    <a class="tp-link-center" href="/">Back to Home</a>
+  </div>
+</section>
+{% endblock %}

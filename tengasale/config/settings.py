@@ -67,6 +67,9 @@ CSRF_TRUSTED_ORIGINS = [
     "https://tenga.emajinet.africa",
 ]
 
+# A stale form (expired token) sends people back to a fresh page, not a bare 403.
+CSRF_FAILURE_VIEW = "config.csrf.csrf_failure"
+
 # Application definition
 
 INSTALLED_APPS = [

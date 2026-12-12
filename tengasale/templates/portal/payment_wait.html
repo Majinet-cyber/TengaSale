@@ -1,18 +1,17 @@
-{% extends "base/base.html" %}
+{% extends "public/shell.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}Payment confirmation | TengaSale{% endblock %}
+{% block page_title %}Payment confirmation | Tenga{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/portal-premium.css' %}?v=1.0.0">
 <link rel="stylesheet" href="{% static 'css/payment-status.css' %}?v=2.0.0">
 {% endblock %}
-{% block topbar %}{% endblock %}
 
 {% block content %}
 <main class="pay-status-page {% if not status_data.is_final %}is-payment-pending{% elif status_data.status == 'successful' %}is-payment-success{% else %}is-payment-failed{% endif %}" data-payment-wait data-status-url="{{ status_url }}" data-state="{{ status_data.status }}" data-current-step="{{ status_data.current_step }}">
   <div class="pay-status-wrap">
     <header class="pay-status-header">
-      <img class="pay-status-logo" src="{% static 'images/TENGASALEe.png' %}" alt="TengaSale">
+      <img class="pay-status-logo" src="{% static 'images/TENGASALEe.png' %}" alt="Tenga">
       <span class="pay-status-secure-pill">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Secure payment</span>
       </span>

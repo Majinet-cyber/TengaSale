@@ -1,57 +1,15 @@
-{% extends "base/base.html" %}
+{% extends "public/shell.html" %}
 {% load static %}
 
-{% block page_title %}Make Payment | TengaSale{% endblock %}
+{% block page_title %}Make Payment | Tenga{% endblock %}
 
-{% block topbar %}
-
-<header class="topbar app-topbar portal-pay-topbar">
-  <div class="brand-left">
-    <a href="{% url 'portal_search' %}" class="brand-lockup" aria-label="TengaSale home">
-      <img
-        src="{% static 'images/TENGASALEe.png' %}"
-        alt="TengaSale"
-        class="ts-logo-img portal-compact-logo ts-logo-wordmark"
-        onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
-      >
-      <span class="brand-lockup-fallback" style="display:none;">
-        <img src="{% static 'images/Tenga.png' %}" alt="" class="ts-logo ts-logo-icon">
-        <span class="brand-copy">
-          <img src="{% static 'images/TENGASALEe.png' %}" alt="TengaSale" class="brand-wordmark-img ts-logo-wordmark">
-          <span class="brand-tagline">Smartphone Financing</span>
-        </span>
-      </span>
-    </a>
-  </div>
-  <div class="portal-pay-topbar__right">
-    <span class="portal-country-pill" title="Operating in Malawi">
-      <svg viewBox="0 0 20 14" width="18" height="13" xmlns="http://www.w3.org/2000/svg" style="border-radius:2px;flex-shrink:0;" aria-hidden="true">
-        <rect width="20" height="14" fill="#339E35"/>
-        <rect width="20" height="9.33" fill="#CE1126"/>
-        <rect width="20" height="4.67" fill="#000000"/>
-        <g transform="translate(10,4.9)">
-          <circle r="2.4" fill="#000000"/>
-          <circle r="1.9" fill="#CE1126"/>
-          <line x1="0" y1="-3.2" x2="0" y2="-4.2" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-          <line x1="2.26" y1="-2.26" x2="2.97" y2="-2.97" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-          <line x1="3.2" y1="0" x2="4.2" y2="0" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-          <line x1="2.26" y1="2.26" x2="2.97" y2="2.97" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-          <line x1="-2.26" y1="-2.26" x2="-2.97" y2="-2.97" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-          <line x1="-3.2" y1="0" x2="-4.2" y2="0" stroke="#000" stroke-width="0.6" stroke-linecap="round"/>
-        </g>
-      </svg>
-      Malawi
-    </span>
-  </div>
-</header>
-{% endblock topbar %}
 
 {% block content %}
 <div class="portal-search-shell">
-  <h1 class="portal-heading">Make Payment or View Contract</h1>
+  <h1 class="portal-heading">Make a payment</h1>
 
   <div class="glass-card">
-    <form method="get" action="{% url 'portal_search_post' %}">
+    <form method="get" action="{% url 'portal_search_post' %}" data-single-submit>
       <div class="field-group">
         <label class="field-label">Choose your country</label>
         <select name="country" class="select">
@@ -71,7 +29,7 @@
           data-testid="payment-search"
         >
       </div>
-      <button type="submit" class="btn-primary btn-full">GO</button>
+      <button type="submit" class="btn-primary btn-full" data-loading-text="Finding your contract…">Find my contract</button>
     </form>
   </div>
 
@@ -89,7 +47,7 @@
   <div class="glass-card portal-support-card mt-8">
     <div class="portal-support-card__title">Need Help?</div>
     <p class="portal-support-card__desc">
-      For payment help, contract questions, or account support, contact TengaSale Support.
+      For payment help, contract questions, or account support, contact Tenga Support.
     </p>
     <a href="{{ tengasale_whatsapp_link|default:'#' }}"
        target="_blank" rel="noopener"

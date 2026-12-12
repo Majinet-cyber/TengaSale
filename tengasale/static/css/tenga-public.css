@@ -1,0 +1,143 @@
+/* Tenga public shell: sign-in, payment entry, contract and payment status.
+   Same dark surface, type and actions as the landing page. Everything is
+   scoped under body.tp, so staff workspaces are untouched. Older portal
+   stylesheets are themed through their own CSS variables. */
+
+.tp {
+  --tp-bg: #0b0f1a;
+  --tp-surface: #10162a;
+  --tp-surface-2: #151c33;
+  --tp-line: #232c48;
+  --tp-text: #f4f6fb;
+  --tp-text-2: #c3cde0;
+  --tp-text-3: #a3adc2;
+  --tp-orange: #ff6a1a;
+  --tp-orange-ink: #1a0b02;
+  --tp-focus: #ffb27a;
+  /* portal_customer.css / portal-premium.css */
+  --cpd-ink: #f4f6fb;
+  --cpd-ink2: #c3cde0;
+  --cpd-muted: #a3adc2;
+  --cpd-border: #232c48;
+  --cpd-divider: #232c48;
+  --cpd-surface: #10162a;
+  --cpd-bg: #0b0f1a;
+  --cpd-orange: #ff7a2e;
+  --cpd-green: #3ddc97;
+  --cpd-red: #ff7b7b;
+  --cpd-amber: #ffb84d;
+  --cpd-info: #7cc4ff;
+  --cpd-shadow: none;
+  --cpd-shadow-lg: none;
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(60% 40% at 80% 0%, rgba(109, 107, 255, .14), transparent 70%), var(--tp-bg);
+  color: var(--tp-text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+html:has(body.tp) { background: #0b0f1a; color-scheme: dark; }
+.tp *, .tp *::before, .tp *::after { box-sizing: border-box; }
+.tp img, .tp svg { max-width: 100%; }
+.tp a { color: var(--tp-focus); }
+.tp :focus-visible { outline: 3px solid var(--tp-focus); outline-offset: 3px; border-radius: 8px; }
+.tp h1, .tp h2, .tp h3 { color: var(--tp-text); letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+.tp-skip { position: absolute; left: 12px; top: -60px; z-index: 50; padding: 10px 14px; border-radius: 10px; background: var(--tp-orange); color: var(--tp-orange-ink) !important; font-weight: 700; }
+.tp-skip:focus { top: 12px; }
+
+/* ---------- Header + footer ---------- */
+.tp-header { position: sticky; top: 0; z-index: 20; background: rgba(11, 15, 26, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--tp-line); }
+.tp-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1180px; min-height: 64px; margin: 0 auto; padding: 0 16px; }
+.tp-brand { display: inline-flex; align-items: center; min-height: 44px; }
+.tp-brand img, .tp-logo { height: 34px; width: auto; }
+.tp-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.tp-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; color: var(--tp-text-2); font-weight: 600; font-size: .92rem; text-decoration: none; }
+.tp-links a:hover, .tp-links a[aria-current="page"] { color: var(--tp-text); background: rgba(255, 255, 255, .06); }
+@media (max-width: 520px) { .tp-links a:is([href="/#phones"], [href="/#solar"]) { display: none; } }
+.tp-main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+.tp-footer { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; padding: 20px 16px 28px; border-top: 1px solid var(--tp-line); color: var(--tp-text-3); font-size: .86rem; }
+.tp-footer a { color: var(--tp-text-2); text-decoration: none; }
+.tp-messages { display: grid; gap: 8px; margin-bottom: 16px; }
+.tp-message { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--tp-surface-2); color: var(--tp-text); }
+.tp-message--error { background: rgba(255, 90, 90, .14); }
+.tp-message--success { background: rgba(61, 220, 151, .14); }
+
+/* ---------- Shared parts ---------- */
+.tp-card { padding: 24px; border-radius: 22px; background: var(--tp-surface); border: 1px solid var(--tp-line); }
+.tp-form { display: grid; gap: 16px; }
+.tp-form h1 { font-size: 1.5rem; }
+.tp-form p { margin: 0; color: var(--tp-text-2); }
+.tp-field { display: grid; gap: 6px; font-weight: 600; color: var(--tp-text); }
+.tp-field input, .tp .tp-password input { width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 14px; border: 1px solid #2e3b5c; background: #0f1528; color: var(--tp-text); font: inherit; font-weight: 500; }
+.tp-field input:focus, .tp .tp-password input:focus { outline: 3px solid rgba(255, 178, 122, .45); outline-offset: 1px; border-color: var(--tp-focus); }
+.tp input::placeholder { color: #8f9ab2; opacity: 1; }
+.tp input:-webkit-autofill { -webkit-text-fill-color: var(--tp-text); box-shadow: 0 0 0 40px #0f1528 inset; caret-color: var(--tp-text); }
+.tp-password { position: relative; }
+.tp-password input { padding-right: 56px; }
+.tp-password__toggle { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--tp-text-2); cursor: pointer; }
+.tp-password__toggle svg { width: 22px; height: 22px; }
+.tp-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 12px 22px; border-radius: 999px; border: 1px solid transparent; font: inherit; font-weight: 700; font-size: 1rem; text-decoration: none; cursor: pointer; }
+.tp-button--primary { background: var(--tp-orange); color: var(--tp-orange-ink) !important; }
+.tp-button--primary:hover { background: #ff8240; }
+.tp-button--block { width: 100%; }
+.tp-link-center { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
+.tp-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--tp-text-2) !important; text-decoration: none; font-weight: 600; }
+.tp-notice { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: .95rem; }
+.tp-notice p { margin: 0; color: inherit !important; }
+.tp-notice--info { background: rgba(124, 196, 255, .12); color: #cfe7ff; }
+.tp-notice--error { background: rgba(255, 90, 90, .14); color: #ffd1d1; }
+
+/* ---------- Sign-in ---------- */
+.tp-auth { width: min(100%, 440px); margin: 8px auto 0; display: grid; gap: 16px; }
+.tp-auth__head { display: grid; gap: 8px; }
+.tp-auth__head h1 { font-size: clamp(1.7rem, 1.4rem + 1.4vw, 2.2rem); }
+.tp-auth__head p { margin: 0; color: var(--tp-text-2); }
+
+/* ---------- Payment portal (existing markup, themed) ---------- */
+.tp .portal-search-shell, .tp .cpd-page, .tp .pay-status-wrap { width: min(100%, 640px); margin: 0 auto; }
+.tp .portal-heading, .tp .cpd-page h1 { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.1rem); margin: 0 0 16px; color: var(--tp-text); overflow-wrap: anywhere; }
+.tp .glass-card, .tp .cpd-section, .tp .cpd-card-clean, .tp .cpd-device-card, .tp .cpd-completion-card, .tp .cpd-doc-item, .tp .pay-status-card:not(.pay-status-amount) {
+  background: var(--tp-surface) !important; border: 1px solid var(--tp-line) !important; box-shadow: none !important; color: var(--tp-text); border-radius: 20px; }
+.tp .glass-card { padding: 20px; }
+.tp .mt-8 { margin-top: 16px; }
+.tp .field-group { display: grid; gap: 6px; margin-bottom: 14px; }
+.tp .field-label, .tp .cpd-field-label, .tp .cpd-label { color: var(--tp-text); font-weight: 600; }
+.tp .cpd-field-hint, .tp .portal-support-card__desc { color: var(--tp-text-2); }
+.tp .input, .tp .select, .tp .cpd-input, .tp select, .tp input[type="text"], .tp input[type="tel"], .tp input[type="number"], .tp input[type="email"] {
+  width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 14px; border: 1px solid #2e3b5c !important; background: #0f1528 !important; color: var(--tp-text) !important; font: inherit; max-width: 100%; }
+.tp select option { color: #0b0f1a; background: #fff; }
+.tp .btn-primary, .tp .cpd-pay-btn, .tp .pay-status-button--primary, .tp .cpd-completion-btn:not(.cpd-completion-btn--ghost) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 0 !important; border-radius: 999px !important; background: var(--tp-orange) !important; color: var(--tp-orange-ink) !important; font-weight: 700; box-shadow: none !important; }
+.tp .btn-full { width: 100%; }
+.tp .pay-status-button:not(.pay-status-button--primary), .tp .cpd-completion-btn--ghost, .tp .cpd-doc-btn, .tp .cpd-filter-btn, .tp .cpd-seg-btn {
+  background: rgba(255, 255, 255, .06) !important; color: var(--tp-text) !important; border: 1px solid var(--tp-line) !important; }
+.tp .cpd-seg-btn[aria-pressed="true"], .tp .cpd-seg-btn.is-active, .tp .cpd-filter-btn.is-active { border-color: var(--tp-orange) !important; background: rgba(255, 106, 26, .14) !important; }
+.tp .portal-support-card__title { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: .78rem; color: var(--tp-orange); margin-bottom: 6px; }
+.tp .portal-support-link { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--tp-line); color: var(--tp-text) !important; text-decoration: none; font-weight: 600; }
+.tp .portal-support-link--whatsapp svg { fill: #3ddc97; }
+.tp .cpd-back-link { color: var(--tp-text-2) !important; }
+.tp .cpd-rows__label, .tp .cpd-detail-item, .tp .cpd-date-item { color: var(--tp-text-3); }
+.tp .cpd-rows__value, .tp .cpd-detail-val, .tp .cpd-date-val { color: var(--tp-text); }
+.tp .pay-status-page { --ps-navy: #f4f6fb; --ps-muted: #a3adc2; --ps-line: #232c48; background: transparent !important; min-height: 0; padding: 0; color: var(--tp-text); }
+.tp .pay-status-hero { background: linear-gradient(135deg, #1c1f33, #15192b) !important; }
+.tp .pay-status-copy, .tp .pay-status-detail-value { color: var(--tp-text-2) !important; }
+.tp .pay-status-step-icon, .tp .pay-status-live-core { background: var(--tp-surface-2) !important; border-color: var(--tp-line) !important; }
+.tp .pay-status-message { background: var(--tp-surface-2) !important; border-color: var(--tp-line) !important; color: var(--tp-text-2) !important; }
+.tp .pay-status-message.is-success { color: #a9f0cd !important; }
+.tp .pay-status-message.is-failed { color: #ffc4c4 !important; }
+.tp .pay-status-secure-pill, .tp .pay-status-badge { background: rgba(255, 255, 255, .06) !important; color: var(--tp-text-2) !important; border-color: var(--tp-line) !important; }
+.tp .pay-status-detail-icon { background: rgba(255, 106, 26, .14) !important; }
+.tp .pay-status-footer { color: var(--tp-text-3); }
+.tp .cpd-section { padding: 20px !important; margin-bottom: 14px; }
+.tp .cpd-fin__bar { background: #26304d !important; }
+.tp .cpd-notice { border-radius: 14px; }
+.tp .cpd-notice--info { background: rgba(124, 196, 255, .12) !important; color: #cfe7ff !important; }
+.tp .cpd-notice--info * { color: inherit !important; }
+.tp .cpd-notice--warning { background: rgba(255, 184, 77, .12) !important; color: #ffe1b0 !important; }
+.tp .cpd-notice--danger, .tp .cpd-notice--error { background: rgba(255, 90, 90, .14) !important; color: #ffd1d1 !important; }
+.tp .cpd-phone-prefix { background: #1b2540 !important; color: var(--tp-text-2) !important; border-color: #2e3b5c !important; }

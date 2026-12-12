@@ -8,7 +8,7 @@
  *   Admin / API / media: always skipped
  */
 
-const CACHE_VERSION = "v1.0.4";
+const CACHE_VERSION = "v1.1.0"; // bump purges every older cache, including stale login pages
 const STATIC_CACHE = `tengasale-static-${CACHE_VERSION}`;
 const HTML_CACHE   = `tengasale-html-${CACHE_VERSION}`;
 const OFFLINE_URL  = "/offline/";
@@ -33,6 +33,14 @@ const NEVER_CACHE_PATHS = [
 
 function shouldNeverCache(url) {
   return NEVER_CACHE_PATHS.some((p) => url.pathname.startsWith(p));
+}
+
+// HTML that may be served offline. Pages with forms (sign-in, payment, staff
+// workspaces) carry a one-time CSRF token: a cached copy would fail with
+// "403 CSRF verification failed", so they are never stored.
+const OFFLINE_HTML_PATHS = ["/", OFFLINE_URL];
+function mayCacheHtml(url) {
+  return OFFLINE_HTML_PATHS.includes(url.pathname) && !url.search;
 }
 
 // ── Install ────────────────────────────────────────────────────────────────
@@ -103,14 +111,14 @@ self.addEventListener("fetch", (event) => {
       fetch(request)
         .then((response) => {
           // Only cache publicly-accessible pages (not /pay/contract/*)
-          if (response.ok && !shouldNeverCache(url)) {
+          if (response.ok && mayCacheHtml(url)) {
             const clone = response.clone();
             caches.open(HTML_CACHE).then((cache) => cache.put(request, clone));
           }
           return response;
         })
         .catch(() =>
-          caches.match(request).then(
+          (mayCacheHtml(url) ? caches.match(request) : Promise.resolve(undefined)).then(
             (cached) =>
               cached ||
               caches.match(OFFLINE_URL) ||

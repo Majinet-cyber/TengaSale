@@ -1,7 +1,7 @@
-{% extends "base/base.html" %}
+{% extends "public/shell.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}{{ contract.payg_number|default:contract.contract_number }} | TengaSale PayG{% endblock %}
+{% block page_title %}{{ contract.payg_number|default:contract.contract_number }} | Tenga PayG{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/portal_customer.css' %}?v=2.1.0">
@@ -24,7 +24,7 @@
   <header class="cpd-section" style="border-top:none;padding-top:0;">
     <div class="cpd-summary-top">
       <div>
-        <div class="cpd-label">{% if deposit_focus %}TengaSale Contract{% else %}TengaSale PayG{% endif %}</div>
+        <div class="cpd-label">{% if deposit_focus %}Tenga Contract{% else %}Tenga PayG{% endif %}</div>
         {% if deposit_focus %}
         <h1 class="cpd-contract-num">{{ contract.contract_number }}</h1>
         {% if contract.payg_number %}<p class="cpd-payg-customer">PayG {{ contract.payg_number }}</p>{% endif %}
@@ -277,7 +277,7 @@
   }
 
   function detectNetwork(value) {
-    if (window.TengaSaleMobile) return window.TengaSaleMobile.normalize(value);
+    if (window.TengaMobile) return window.TengaMobile.normalize(value);
     var digits = String(value || '').replace(/\D/g, '');
     if (digits.indexOf('265') === 0) digits = digits.slice(3);
     digits = digits.replace(/^0+/, '');

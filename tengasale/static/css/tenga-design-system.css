@@ -590,3 +590,10 @@ body.role-underwriter :is(.uw-canvas,.ts-review-page) :is(.uw-header,h1,h2,p,str
 .tg-glance__attention li b { font-variant-numeric: tabular-nums; }
 .tg-glance__attention li small { color: #b54708; white-space: nowrap; }
 .tg-glance__attention .tg-btn { justify-self: start; }
+
+/* ---------- Shared loading spinner for submit buttons (tenga-safe-submit.js) ---------- */
+.ts-spinner { display: inline-block; flex: none; width: 1.05em; height: 1.05em; margin-right: .55em; vertical-align: -0.15em; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: ts-spin .7s linear infinite; }
+button.is-loading { cursor: progress !important; opacity: .92 !important; }
+button.is-loading .ts-btn-label { white-space: normal; }
+@keyframes ts-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ts-spinner { animation-duration: 1.6s; } }

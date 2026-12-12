@@ -31,11 +31,20 @@ def _csv_env(name, default):
     return [value.strip() for value in os.environ.get(name, default).split(",") if value.strip()]
 
 
+# The public domain is always served, whatever the env var lists.
+REQUIRED_HOSTS = ["tenga.emajinet.africa"]
 ALLOWED_HOSTS = _csv_env("ALLOWED_HOSTS", "tengasale-api.onrender.com,tengasale.emajinet.africa,.onrender.com")
+ALLOWED_HOSTS += [h for h in REQUIRED_HOSTS if h not in ALLOWED_HOSTS]
 CSRF_TRUSTED_ORIGINS = _csv_env(
     "CSRF_TRUSTED_ORIGINS",
     "https://tengasale-api.onrender.com,https://tengasale.emajinet.africa,https://*.onrender.com",
 )
+# Every concrete host we serve is a trusted HTTPS origin, so a sign-in POST from
+# a domain listed in ALLOWED_HOSTS but missing here can never fail CSRF.
+CSRF_TRUSTED_ORIGINS += [
+    f"https://{h}" for h in ALLOWED_HOSTS
+    if h and not h.startswith(".") and h != "*" and f"https://{h}" not in CSRF_TRUSTED_ORIGINS
+]
 
 # ──────────────────────────────────────────────────────────────────────────────
 # HTTPS enforcement

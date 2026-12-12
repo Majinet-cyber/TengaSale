@@ -1,32 +1,24 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Payment Status — TengaSale</title>
+{% extends "public/shell.html" %}
+
+{% block page_title %}Payment status · Tenga{% endblock %}
+
+{% block extra_head %}
 <style>
-  :root {--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--dark:#1e293b;--mid:#64748b;--light:#f8fafc;--white:#fff}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--light);color:var(--dark);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem}
-  .card{background:var(--white);border-radius:1rem;box-shadow:0 4px 24px rgba(0,0,0,.08);padding:2.5rem 2rem;max-width:460px;width:100%;text-align:center}
-  .icon{font-size:4rem;margin-bottom:1rem}
-  h1{font-size:1.5rem;font-weight:700;margin-bottom:.5rem}
-  .sub{color:var(--mid);margin-bottom:1.5rem}
-  .meta{background:var(--light);border-radius:.75rem;padding:1rem 1.25rem;text-align:left;margin-bottom:1.5rem;font-size:.9rem}
-  .meta dt{color:var(--mid);margin-bottom:.1rem}
-  .meta dd{font-weight:600;margin-bottom:.75rem}
-  .btn{display:inline-block;padding:.75rem 1.75rem;border-radius:.75rem;font-weight:600;text-decoration:none;font-size:1rem;margin:.25rem}
-  .btn-primary{background:#0f172a;color:var(--white)}
-  .btn-secondary{background:var(--light);color:var(--dark);border:1px solid #e2e8f0}
-  .spinner{width:48px;height:48px;border:4px solid #e2e8f0;border-top-color:var(--amber);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 1.5rem}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .success{color:var(--green)}
-  .pending{color:var(--amber)}
-  .failed{color:var(--red)}
+  .tp .pr-card { width: min(100%, 460px); margin: 8px auto 0; text-align: center; display: grid; gap: 12px; justify-items: center; }
+  .tp .pr-card .icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 2rem; font-weight: 800; background: rgba(255, 255, 255, .06); }
+  .tp .pr-card h1 { font-size: 1.5rem; }
+  .tp .pr-card .sub, .tp .pr-note { margin: 0; color: var(--tp-text-2); }
+  .tp .pr-card .meta { width: 100%; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--tp-surface-2); text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-variant-numeric: tabular-nums; }
+  .tp .pr-card .meta dt { color: var(--tp-text-3); }
+  .tp .pr-card .meta dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  .tp .pr-card .spinner { width: 48px; height: 48px; border: 4px solid var(--tp-line); border-top-color: #ffb84d; border-radius: 50%; animation: pr-spin 1s linear infinite; }
+  @keyframes pr-spin { to { transform: rotate(360deg); } }
+  .tp .success { color: #3ddc97; } .tp .pending { color: #ffb84d; } .tp .failed { color: #ff7b7b; }
 </style>
-</head>
-<body>
-<div class="card">
+{% endblock %}
+
+{% block content %}
+<div class="tp-card pr-card">
 
 {% if status == "success" %}
   <div class="icon success">✓</div>
@@ -47,7 +39,7 @@
     <dd>{{ tx.paid_at|date:"j M Y, H:i" }} CAT</dd>
     {% endif %}
   </dl>
-  <a href="/pay/contract/{{ contract.contract_number }}/" class="btn btn-primary">View Contract</a>
+  <a href="/pay/contract/{{ contract.contract_number }}/" class="tp-button tp-button--primary">View Contract</a>
   {% endif %}
 
 {% elif status == "failed" %}
@@ -59,16 +51,16 @@
     <dt>Reference</dt>
     <dd>{{ tx.internal_reference }}</dd>
   </dl>
-  <a href="/pay/contract/{{ tx.payment_contract.contract_number }}/" class="btn btn-primary">Try Again</a>
+  <a href="/pay/contract/{{ tx.payment_contract.contract_number }}/" class="tp-button tp-button--primary">Try Again</a>
   {% else %}
-  <a href="/pay/" class="btn btn-primary">Return to Portal</a>
+  <a href="/pay/" class="tp-button tp-button--primary">Back to payments</a>
   {% endif %}
 
 {% elif status == "not_found" %}
   <div class="icon pending">?</div>
   <h1>Payment Not Found</h1>
   <p class="sub">We couldn't find your payment reference. If you completed a payment, it may still be processing.</p>
-  <a href="/pay/" class="btn btn-primary">Return to Portal</a>
+  <a href="/pay/" class="tp-button tp-button--primary">Back to payments</a>
 
 {% else %}
   <!-- pending / processing -->
@@ -85,20 +77,22 @@
     {% endif %}
   </dl>
   {% endif %}
-  <p style="color:var(--mid);font-size:.85rem;margin-top:1rem">Checking automatically…</p>
+  <p class="pr-note">Checking automatically…</p>
 {% endif %}
 
 </div>
+{% endblock %}
 
+{% block extra_scripts %}
 {% if status == "pending" and tx_ref %}
 <script>
 (function(){
-  var ref = {{ tx_ref|safe|default:"null" }};
+  var ref = "{{ tx_ref|escapejs }}";
   if(!ref) return;
   var tries = 0, max = 30;
   function poll(){
     tries++;
-    fetch('/pay/payment-status/?tx_ref=' + encodeURIComponent("{{ tx_ref }}"))
+    fetch('/pay/payment-status/?tx_ref=' + encodeURIComponent(ref))
       .then(r=>r.json())
       .then(function(d){
         if(d.status==='success' && d.redirect){
@@ -115,5 +109,4 @@
 })();
 </script>
 {% endif %}
-</body>
-</html>
+{% endblock %}
