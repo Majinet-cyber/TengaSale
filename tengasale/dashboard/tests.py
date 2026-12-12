@@ -268,7 +268,7 @@ class HomePageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "website/landing.html")
-        self.assertContains(response, "Login")
+        self.assertContains(response, "Log in")
 
     def test_healthz_returns_lightweight_ok_json(self):
         response = self.client.get("/healthz/")

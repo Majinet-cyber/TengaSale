@@ -10,6 +10,41 @@
       <span>{% now "j M Y" %}</span>
     </header>
 
+    <section class="tg-glance" aria-labelledby="glance-title" data-testid="hq-today">
+      <header class="tg-glance__head">
+        <h2 id="glance-title">{% if glance.days == 1 %}Today at a glance{% else %}Last {{ glance.days }} days{% endif %}</h2>
+        <form method="get" class="tg-glance__period"><label class="visually-hidden" for="glance-period">Period</label>
+          <select id="glance-period" name="period" onchange="this.form.submit()">
+            <option value="1" {% if glance.days == 1 %}selected{% endif %}>Today</option>
+            <option value="7" {% if glance.days == 7 %}selected{% endif %}>Last 7 days</option>
+            <option value="30" {% if glance.days == 30 %}selected{% endif %}>Last 30 days</option>
+          </select><noscript><button type="submit">Show</button></noscript>
+        </form>
+      </header>
+      <a class="tg-glance__lead" href="{% url 'hq_payment_collections' %}" data-testid="glance-collected">
+        <small>Collected {% if glance.days == 1 %}today{% else %}in {{ glance.days }} days{% endif %}</small>
+        <strong>{{ glance.collected_total|mwk }}</strong>
+        <em>{{ glance.collected_count }} confirmed payment{{ glance.collected_count|pluralize }} · {{ glance.timezone }} time</em>
+      </a>
+      <div class="tg-glance__queues">
+        <a href="{% url 'hq_applications' %}?status=awaiting_review" data-testid="glance-review"><strong>{{ glance.awaiting_review }}</strong><span>Awaiting review</span><small>Now</small></a>
+        <a href="{% url 'hq_reconciliation' %}" data-testid="glance-reconcile"><strong>{{ glance.to_reconcile }}</strong><span>Payments to reconcile</span><small>Now</small></a>
+      </div>
+      <div class="tg-glance__attention" data-testid="glance-attention">
+        <h3>Needs your attention</h3>
+        {% if glance.attention %}
+        <ul>
+          {% for row in glance.attention %}
+          <li><a href="{% url row.url_name %}{% if row.query %}?{{ row.query }}{% endif %}" data-testid="attention-{{ row.key }}"><span>{{ row.label }}</span><b>{{ row.count }}</b>{% if row.age %}<small>oldest {{ row.age|timedelta_short }}</small>{% endif %}<i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="tg-muted">Nothing needs action right now.</p>
+        {% endif %}
+        <a class="tg-btn tg-btn--secondary tg-btn--sm" href="{% url 'hq_products' %}" data-testid="glance-manage-products">Manage products</a>
+      </div>
+    </section>
+
     <a class="hq-portfolio-hero hq-command-hero" href="{% url 'hq_portfolio' %}" aria-label="View financed portfolio">
       <span class="hq-portfolio-hero__copy"><small>Portfolio today</small><strong title="{{ total_portfolio_value|mwk }}">{{ total_portfolio_value|mwk_short }}</strong><em>Total financed portfolio</em></span>
       <span class="hq-portfolio-hero__signals"><b>{{ financed_contracts_count }} <small>financed</small></b><b>{{ active_contracts_count }} <small>active</small></b><b class="{% if overdue_contracts_count %}is-alert{% endif %}">{{ overdue_contracts_count }} <small>overdue</small></b><b class="{% if lock_locked_count %}is-alert{% endif %}">{{ lock_locked_count|default:'0' }} <small>locked</small></b></span>

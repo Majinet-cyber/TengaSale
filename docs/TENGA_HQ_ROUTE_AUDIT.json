@@ -83,7 +83,13 @@
     "hq_volts_action",
     "hq_volts_engine",
     "hq_volts_engine_alias",
-    "hq_whatsapp_bot"
+    "hq_whatsapp_bot",
+    "hq_products",
+    "hq_product_new",
+    "hq_product_edit",
+    "hq_product_quote",
+    "hq_communications",
+    "hq_sms_retry"
   ],
   "hq_template_destinations": [
     "admin:index",

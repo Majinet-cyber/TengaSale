@@ -90,17 +90,17 @@ class PublicSiteTests(TestCase):
 
     def test_landing_has_local_market_flags_and_accurate_statuses(self):
         response = self.client.get(reverse("website_landing"))
-        self.assertContains(response, "images/africa-map-approved-v4.png")
+        self.assertContains(response, "market-country--malawi")
         for country in ("malawi", "zambia", "zimbabwe", "kenya"):
             self.assertContains(response, f'data-market="{country}"')
-        self.assertContains(response, "Malawi live. Zambia next. Zimbabwe planned. Kenya in exploration.")
+        self.assertContains(response, "Malawi is live. Zambia is next, Zimbabwe planned and Kenya in exploration.")
 
     def test_tenga_loop_sits_between_phones_and_fair_protection(self):
         response = self.client.get(reverse("website_landing"))
         content = response.content.decode()
         self.assertLess(content.index('id="phones"'), content.index('id="solar"'))
         self.assertLess(content.index('id="solar"'), content.index('id="protection"'))
-        self.assertContains(response, "Coming soon")
+        self.assertNotContains(response, "Coming soon")
         self.assertContains(response, reverse("new_application"))
 
 

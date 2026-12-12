@@ -74,4 +74,4 @@ class PublicCatalogueTests(TestCase):
         published_deal(photo_key="", model_name="Pop 10")
         offer = _get_public_phone_offers()[0]
         self.assertEqual(offer["image"], "")
-        self.assertEqual(offer["image_note"], "Photo coming soon.")
+        self.assertEqual(offer["image_note"], "Photo not yet available.")

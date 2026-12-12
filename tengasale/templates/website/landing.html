@@ -2,44 +2,46 @@
 {% load static %}
 
 {% block site_title %}Tenga — PayGo Smartphones & Essential Technology{% endblock %}
-{% block site_description %}Tenga provides flexible PayGo access to smartphones in Malawi, with solar home systems coming next.{% endblock %}
+{% block site_description %}Choose a smartphone or a solar home system. See what you’ll pay upfront and over time with mobile money. Tenga is live in Malawi.{% endblock %}
 {% block site_head %}
+  <meta name="theme-color" content="#0b0f1a" />
+  <meta name="color-scheme" content="dark" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Tenga — PayGo Smartphones &amp; Essential Technology" />
-  <meta property="og:description" content="Tenga provides flexible PayGo access to smartphones in Malawi, with solar home systems coming next." />
+  <meta property="og:description" content="Choose a smartphone or a solar home system. See what you’ll pay upfront and over time with mobile money." />
   <meta property="og:url" content="{{ request.build_absolute_uri }}" />
   <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/Tenga.png' %}?v=20260809c" />
-  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=8.1" />
+  {% if hero_offer and hero_offer.image %}<link rel="preload" as="image" href="{{ hero_offer.image }}" imagesrcset="{{ hero_offer.image_srcset }}" imagesizes="(min-width: 900px) 360px, 70vw" />{% endif %}
+  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=10.5" />
 {% endblock %}
-{% block site_body_class %}tenga-landing-v4{% endblock %}
+{% block site_body_class %}tenga-landing-v4 tl-dark{% endblock %}
 {% block site_main_class %}tenga-landing-v4__main{% endblock %}
 
 {% block site_navigation %}
-  <div class="noise" aria-hidden="true"></div>
-  <div class="progress-bar" aria-hidden="true"><span id="pageProgress"></span></div>
-
+  <a class="tl-skip" href="#main">Skip to content</a>
   <header class="site-header" id="top">
     <nav class="nav shell" aria-label="Main navigation">
       <a class="brand" href="#top" aria-label="Tenga home">
         {% include 'partials/tenga_brand.html' with image_class='brand-logo brand-logo--canonical' %}
       </a>
 
-      <div class="nav-links" id="navLinks">
-        <a class="desktop-only" href="#why">Why</a>
-        <a class="desktop-only" href="#process">Process</a>
-        <a href="#phones">Products</a>
-        <a class="mobile-only" href="#solar">Solar PayGo</a>
-        <a class="desktop-only" href="#map">Map</a>
-        <a class="mobile-menu-keep" href="{% url 'website_careers' %}">Careers</a>
-        <a href="{% url 'portal_search' %}">Make a Payment</a>
+      <div class="nav-links" id="navLinks" data-open="false">
+        <a href="#why">Why Tenga</a>
+        <a href="#phones">Phones</a>
+        <a href="#solar">Solar</a>
+        <a href="#process">How it works</a>
         <a href="#support">Support</a>
-        <a class="mobile-menu-keep" href="{% url 'login' %}">Login</a>
+        <a href="{% url 'login' %}">Log in</a>
+        <span class="nav-links__secondary" aria-label="More">
+          <a href="#map">Markets</a>
+          <a href="{% url 'website_merchant_signup' %}">Become a merchant</a>
+          <a href="{% url 'website_careers' %}">Careers</a>
+        </span>
       </div>
 
       <div class="nav-actions">
-        <a class="button button-payment desktop-only" href="{% url 'portal_search' %}">Payment Gateway</a>
-        <a class="button button-primary" href="{% url 'new_application' %}">Get Started</a>
-        <button class="menu-button" id="menuButton" aria-label="Open menu" aria-controls="navLinks" aria-expanded="false">
+        <a class="button button-payment" href="{% url 'portal_search' %}" data-testid="header-make-payment">Make a payment</a>
+        <button class="menu-button" id="menuButton" type="button" aria-label="Open menu" aria-controls="navLinks" aria-expanded="false">
           <span></span><span></span>
         </button>
       </div>
@@ -49,284 +51,226 @@
 
 {% block site_content %}
 <!-- TENGA_PUBLIC_STRATEGY_SAFE_V1 -->
+    <div id="main" tabindex="-1"></div>
     <div id="landingRouteState" data-section="{{ section|default:'' }}" hidden></div>
-    <section class="hero section-dark">
-      <div class="hero-grid" aria-hidden="true"></div>
-      <div class="hero-glow glow-1" aria-hidden="true"></div>
-      <div class="hero-glow glow-2" aria-hidden="true"></div>
-      <div class="hero-orbit orbit-1" aria-hidden="true"></div>
-      <div class="hero-orbit orbit-2" aria-hidden="true"></div>
 
+    <section class="hero section-dark" aria-labelledby="heroTitle">
       <div class="shell hero-layout">
         <div class="hero-copy">
-          <div class="hero-badge"><span class="live-dot"></span> Live in Malawi. Built for Southern Africa.</div>
-          <p class="kicker">PayGo for everyday life</p>
-          <h1>Phones and power,<br />paid over time.</h1>
-          <p class="hero-text">
-            Tenga helps households access smartphones without paying the full cost upfront. Start with a deposit and pay over time through mobile money. Solar Home Systems are coming next through Tenga PayGo.
-          </p>
-
+          <p class="hero-badge"><span class="live-dot" aria-hidden="true"></span> Live in Malawi</p>
+          <h1 id="heroTitle">Phones and power, paid over time.</h1>
+          <p class="hero-text">Choose a smartphone or a solar home system. See what you’ll pay upfront and over time with mobile money.</p>
           <div class="hero-actions">
-            <a class="button button-primary button-large" href="#phones">Explore Phones</a>
-            <a class="button button-secondary button-large" href="#solar">Explore Solar PayGo</a>
+            <a class="button button-primary button-large" href="#phones" data-testid="hero-explore-phones">Explore phones</a>
+            <a class="button button-solar button-large" href="#solar" data-testid="hero-explore-solar">Explore solar</a>
           </div>
-
         </div>
 
-        <div class="hero-visual">
-          <div class="hero-card hero-card-top">
-            <span>Deposit</span>
-            <strong>Know your deposit</strong>
-            <small>Confirmed before you commit</small>
-          </div>
-
-          <div class="hero-card hero-card-bottom">
-            <span>Payment</span>
-            <strong>Daily · Weekly · Monthly</strong>
-            <small>Through mobile money</small>
-          </div>
-
-          <div class="device-stage" id="deviceStage">
-            <img class="hero-phone-photo" src="{% static 'images/phone-banking-groceries.png' %}" alt="Smartphone showing digital banking access, including a Groceries transaction" width="1024" height="1536" />
-          </div>
-
+        <div class="hero-products">
+        <figure class="hero-visual" data-testid="hero-product">
+          {% if hero_offer and hero_offer.image %}
+            <div class="hero-product">
+              <img class="hero-product__photo" src="{{ hero_offer.image }}" srcset="{{ hero_offer.image_srcset }}" sizes="(min-width: 900px) 360px, 70vw" alt="{{ hero_offer.image_alt }}" width="{{ hero_offer.image_width }}" height="{{ hero_offer.image_height }}" fetchpriority="high" decoding="async" />
+            </div>
+            <figcaption class="hero-caption">
+              <span>{{ hero_offer.name }}</span>
+              <span>{{ hero_offer.spec }}</span>
+              {% if hero_offer.payments %}<a href="#phones" data-offer-link="{{ hero_offer.id }}">See its plan</a>{% endif %}
+            </figcaption>
+          {% else %}
+            <div class="hero-product hero-product--empty"><p>Phones and prices are being updated.</p></div>
+          {% endif %}
+        </figure>
+        <a class="hero-solar-card" href="#solar" data-testid="hero-solar">
+          <span class="kicker">Solar PayGo</span>
+          <strong>Solar home systems</strong>
+          <span>Light after sunset. Power for your phone.</span>
+          <span class="hero-solar-card__cta">Request a solar quote →</span>
+        </a>
         </div>
       </div>
-
     </section>
 
-    <section class="why-section section-light" id="why">
-      <div class="shell">
-        <div class="section-head reveal centered compact-head">
+    <section class="why-section section-dark" id="why" aria-labelledby="whyTitle" data-testid="why-section">
+      <div class="shell why-layout">
+        <div class="why-story">
           <p class="kicker">Why Tenga</p>
-          <h2>Get what you need now.<br />Pay for it over time.</h2>
-          <p class="lead">A smartphone connects you to work, money and information. A solar home system brings power where electricity is expensive or unreliable. Both can cost too much upfront. Tenga turns that cost into structured PayGo payments through mobile money.</p>
+          <h2 id="whyTitle">What good is a signal without a phone?</h2>
+          <p class="lead">Your school sends revision notes on WhatsApp. A clinic shares health advice. A customer sends a bank transfer. To keep up, you need a phone you can afford and a way to keep it charged.</p>
+          <div class="why-point">
+            <h3>A smartphone can cost months of pay.</h3>
+            <p>Tenga lets you spread the cost of a phone or solar home system over time.</p>
+          </div>
         </div>
-        <div class="product-pathways">
-          <article class="product-pathway reveal">
-            <span class="product-availability">Available now</span>
-            <h3>Smartphones</h3>
-            <p>Access a smartphone with a deposit and a repayment plan agreed before you commit.</p>
-            <a href="#phones">Explore phones <span aria-hidden="true">→</span></a>
-          </article>
-          <article class="product-pathway reveal reveal-delay-sm">
-            <span class="product-availability">Coming soon · Solar PayGo</span>
-            <h3>Solar Home Systems</h3>
-            <p>Lighting, charging and household energy through the same PayGo approach.</p>
-            <a href="#solar">Learn about Solar PayGo <span aria-hidden="true">→</span></a>
-          </article>
+        <div class="why-facts" data-testid="why-facts">
+          <ul>
+            {% for fact in why_facts %}<li><strong>{{ fact.figure }}</strong><span>{{ fact.caption }}</span></li>{% endfor %}
+          </ul>
+          <details class="why-sources">
+            <summary>Sources</summary>
+            <ul>
+              {% for key, src in why_sources.items %}<li><a href="{{ src.1 }}" target="_blank" rel="noopener noreferrer">{{ src.0 }}</a></li>{% endfor %}
+            </ul>
+            <p>4G coverage and mobile-internet use are separate indicators with the whole population as denominator. Device cost is one of several barriers.</p>
+          </details>
         </div>
       </div>
     </section>
 
-    <section class="device-gallery section-light" id="phones" aria-label="Available Tenga devices">
+    <section class="device-gallery section-dark" id="phones" aria-labelledby="phonesTitle">
       <div class="shell">
-        <div class="section-head split reveal compact-split">
-          <div><p class="kicker">Tenga PayGo · Smartphones</p><h2>Choose your phone.</h2></div>
+        <div class="section-head split">
+          <div><p class="kicker">Tenga PayGo · Smartphones</p><h2 id="phonesTitle">Choose your phone.</h2></div>
           <p class="lead">See the deposit and payment plan for each phone.</p>
         </div>
-        {% if not public_phone_offers %}<p class="catalogue-notice" id="catalogueEmpty" data-testid="catalogue-empty">Phones and prices are being updated. <a href="{% url 'new_application' %}">Start an application</a> or ask us what is available.</p>{% endif %}
+        <div class="catalogue-tools">
+          <div class="brand-filter" role="group" aria-label="Filter by brand" id="brandFilter" data-testid="brand-row">
+            <button type="button" class="brand-chip brand-chip--all is-selected" data-brand="" aria-pressed="true">All phones</button>
+            {% for brand in public_brands %}
+              <button type="button" class="brand-chip" data-brand="{{ brand.key }}" data-count="{{ brand.count }}" aria-pressed="false" data-testid="brand-chip-{{ brand.key|lower }}"><span class="brand-plate">{% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.label }}" height="20" />{% else %}{{ brand.label }}{% endif %}</span></button>
+            {% endfor %}
+          </div>
+          {% if public_phone_offers %}<label class="catalogue-search"><span class="visually-hidden">Search model or storage</span><input type="search" id="catalogueSearch" placeholder="Search model or storage" autocomplete="off" /></label>{% endif %}
+        </div>
+        {% if public_phone_offers %}
+          <p class="catalogue-count" id="catalogueCount" aria-live="polite"></p>
+        {% else %}
+          <p class="catalogue-notice" id="catalogueEmpty" data-testid="catalogue-empty">Phones and prices are being updated. <a href="#support" data-support-category="new_application">Ask us what is available</a>.</p>
+        {% endif %}
         {{ public_phone_offers|json_script:"publicPhoneOffers" }}
-        <div class="phone-grid" id="phoneGrid" data-static-prefix="{% get_static_prefix %}" data-application-url="{% url 'new_application' %}"></div>
-        <noscript><p>Contact Tenga for available phones and payment plans, or <a href="{% url 'new_application' %}">start your application</a>.</p></noscript>
+        <div class="brand-empty" id="brandEmpty" hidden data-testid="brand-empty"><p><strong id="brandEmptyTitle"></strong> <span>No phones from this brand are on sale right now.</span></p><a class="button button-ghost" href="#support" id="brandEmptyAsk" data-support-category="new_application">Ask about this brand</a></div>
+        <div class="phone-grid" id="phoneGrid" data-static-prefix="{% get_static_prefix %}" data-selected-offer="{{ selected_offer_id|default:'' }}"></div>
+        <p class="catalogue-notice" id="catalogueError" hidden>We could not show the phones. <button type="button" class="link-button" id="catalogueRetry">Try again</button> or <a href="#support" data-support-category="new_application">contact support</a>.</p>
+        <noscript><p class="catalogue-notice">Contact Tenga for available phones and payment plans, or ask a Tenga merchant to start your application.</p></noscript>
       </div>
     </section>
 
-    <section class="solar-section section-light" id="solar" aria-labelledby="solarTitle">
+    <section class="solar-section section-dark" id="solar" aria-labelledby="solarTitle" data-testid="solar-section">
       <div class="shell solar-layout">
-        <div class="solar-copy reveal">
-          <p class="kicker">Solar PayGo · Coming soon</p>
-          <h2 id="solarTitle">Power that can be paid for over time.</h2>
-          <p class="lead">Tenga is extending PayGo beyond smartphones to solar home systems — helping households access lighting, charging and essential power without the full upfront cost.</p>
-          <p class="solar-note">Packages, availability and pricing will be announced when ready.</p>
-          <a class="button button-primary" href="#support" data-support-category="general" data-support-subject="Solar PayGo interest">Talk to Tenga about solar</a>
+        <div class="solar-copy">
+          <p class="kicker">Solar PayGo</p>
+          <h2 id="solarTitle">Light after sunset. Power for your phone.</h2>
+          <p class="lead">Tell us what you need to power at home. Our team can help you choose a solar system and explain what you’d pay over time.</p>
+          <fieldset class="solar-uses" id="solarUses">
+            <legend>What do you want to power?</legend>
+            <label><input type="checkbox" value="Lights"> Lights</label>
+            <label><input type="checkbox" value="Phone charging"> Phone charging</label>
+            <label><input type="checkbox" value="Radio"> Radio</label>
+            <label><input type="checkbox" value="TV"> TV</label>
+            <label><input type="checkbox" value="Fan"> Fan</label>
+            <label><input type="checkbox" value="Small business"> Small business</label>
+          </fieldset>
+          <a class="button button-solar button-large" href="#support" id="solarQuote" data-support-category="solar_quote" data-support-subject="Solar home system quote" data-testid="solar-quote">Request a solar quote</a>
+          <p class="solar-note">A Tenga advisor replies with suitable systems and their payment plans. Prices, capacities and installation areas are confirmed in your quote.</p>
         </div>
-        <div class="solar-illustration reveal reveal-delay" aria-hidden="true">
-          <svg viewBox="0 0 420 280" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="315" cy="58" r="25"/><path d="M315 14v-8m0 104v-8m44-44h8m-104 0h8m75-31 6-6m-62 62-6 6m62-6 6 6m-62-62-6-6"/>
-            <path class="solar-home" d="m125 135 81-62 82 62v112H125Z"/><path d="M109 146 206 72l97 74M188 247v-65h38v65M145 162h25v28h-25m97-28h25v28h-25"/>
-            <path class="solar-panel" d="M48 187h111l-24 54H24ZM38 214h109M85 187l-24 54m64-54-24 54M62 242v15m57-15v15M22 258h126"/>
-            <path d="M315 105v72h-27M332 220h47v37h-47zM344 220v-8h23v8M354 231v15m-7-7h15"/>
-          </svg>
-          <span>Solar Home Systems</span><small>Lighting · Charging · Essential power</small>
+        <div class="solar-panel-list" data-testid="solar-uses-summary">
+          <h3>What a solar home system can power</h3>
+          <ul>
+            <li><strong>Lights</strong><span>Study, cook and work after sunset.</span></li>
+            <li><strong>Phone charging</strong><span>Keep your phone charged at home.</span></li>
+            <li><strong>Radio and TV</strong><span>On larger systems, confirmed in your quote.</span></li>
+          </ul>
+          <p class="solar-note">Packages, capacities and prices are confirmed by a Tenga advisor in your quote. We do not publish solar packages until their terms are verified.</p>
         </div>
       </div>
     </section>
 
-    <section class="process-section section-soft" id="process">
+    <section class="process-section section-dark" id="process" aria-labelledby="processTitle">
       <div class="shell">
-        <div class="section-head split reveal compact-split">
-          <div>
-            <p class="kicker">How it works</p>
-            <h2>From choosing a phone<br />to making it yours.</h2>
-          </div>
-          <p class="lead">Your phone application includes identity and affordability checks. We confirm the deposit and payment schedule before you commit.</p>
+        <div class="section-head split">
+          <div><p class="kicker">How it works</p><h2 id="processTitle">From choosing a phone to making it yours.</h2></div>
+          <p class="lead">We confirm the deposit and payment schedule before you commit.</p>
         </div>
-
-        <div class="process-spotlight">
-          <div class="process-copy reveal">
-            <ol class="process-steps">
-              <li><span>01</span><div><h3>Choose</h3><p>Pick your phone and explore the payment options.</p></div></li>
-              <li><span>02</span><div><h3>Apply</h3><p>Complete identity and affordability checks.</p></div></li>
-              <li><span>03</span><div><h3>PayGo</h3><p>Pay through mobile money on your agreed schedule.</p></div></li>
-            </ol>
-          </div>
-
-          <div class="process-visual reveal reveal-delay">
-            <div class="process-window sleek-window">
-              <div class="window-top"><span></span><span></span><span></span></div>
-              <div class="window-content">
-                <div class="window-panel panel-left">
-                  <h4>Your phone application</h4>
-                  <ul>
-                    <li class="active">Choose phone</li>
-                    <li class="active">Submit details</li>
-                    <li class="active">Verify identity</li>
-                    <li class="active">Assess affordability</li>
-                    <li>Collect device</li>
-                    <li>Pay your way</li>
-                  </ul>
-                </div>
-                <div class="window-panel panel-right">
-                  <div class="signal-card"><small>Before you commit</small><strong>Your deposit.<br />Your payment schedule.</strong></div>
-                  <div class="chart-card"><div><span></span></div><div><span></span></div><div><span></span></div><div><span></span></div><div><span></span></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
+        <ol class="process-steps">
+          <li><span aria-hidden="true">1</span><div><h3>Choose phone</h3><p>Pick a phone and see its deposit, payments and total.</p></div></li>
+          <li><span aria-hidden="true">2</span><div><h3>Apply with a merchant</h3><p>A Tenga merchant helps you complete identity and affordability checks.</p></div></li>
+          <li><span aria-hidden="true">3</span><div><h3>Pay over time</h3><p>Pay through mobile money on your agreed schedule.</p></div></li>
+        </ol>
       </div>
     </section>
 
-    <section class="protection-section section-dark" id="protection">
-      <div class="protection-grid" aria-hidden="true"></div>
+    <section class="protection-section section-dark" id="protection" aria-labelledby="protectionTitle">
       <div class="shell protection-layout">
-        <div class="protection-copy reveal">
-          <p class="kicker kicker-dark">Device protection</p>
-          <h2>Missed a payment?<br />We remind you first.</h2>
-          <p class="lead dark">Tenga uses device protection to support PayGo agreements. Customers receive reminders and can restore access after a confirmed payment.</p>
-          <div class="protect-list compact-protect">
-            <div><strong>Reminder first</strong><span>We let you know when a payment is due.</span></div>
-            <div><strong>Pay with mobile money</strong><span>Use the payment gateway to make a payment.</span></div>
-            <div><strong>Access restores after payment</strong><span>Once your payment is confirmed.</span></div>
-          </div>
+        <div class="protection-copy">
+          <p class="kicker">How PayGo works</p>
+          <h2 id="protectionTitle">A reminder first. A clear way back.</h2>
+          <p class="lead">See how access can return after a confirmed payment.</p>
+          <ol class="sim-steps" aria-label="What happens">
+            <li>A reminder before the due date, while the phone still works.</li>
+            <li>If a payment stays overdue, access can be restricted under the agreement.</li>
+            <li>After a confirmed payment, access is restored.</li>
+          </ol>
+          <p class="protection-note">The demo shortens time. Real restrictions follow your agreement, and access returns once the payment and device status are confirmed.</p>
+          <p class="protection-pay">Need to pay for real? <a href="{% url 'portal_search' %}">Make a payment</a></p>
         </div>
 
-        <div class="protect-demo reveal reveal-delay">
-          <div class="lock-device" data-testid="payment-simulation-phone">
-            <img class="lock-device-photo" src="{% static 'images/phone-realistic.png' %}" alt="" aria-hidden="true" />
-            <div class="lock-screen" id="lockUi" data-state="locked" aria-live="polite">
-              <div class="lock-screen__status"><span>10:32</span><span>●●●</span></div>
-              <div class="lock-screen__reminder" data-testid="on-device-lock-reminder">
-                <small>Tenga · Payment due</small>
-                <div class="lock-mark" aria-hidden="true"><span></span></div>
-                <h3 id="lockTitle">Payment reminder</h3>
-                <p id="lockBody">Make your payment to restore full access to this device.</p>
-                <button id="lockButton" type="button" aria-pressed="false">Simulate payment</button>
-              </div>
-            </div>
-            <div class="unlock-confirmation" id="unlockConfirmation" data-testid="unlocked-phone-content" aria-hidden="true">
-              <span>✓</span><div><strong>Payment received</strong><small>Device access restored</small></div>
-              <button id="resetLockButton" type="button">Replay</button>
-            </div>
+        <div class="sim" id="lockSim" data-testid="payment-simulation-phone" data-state="use">
+          <div class="sim-head"><p class="sim-badge">Demo only · No money moves</p><button type="button" class="tl-pause" id="simPause" aria-label="Pause phone demo" aria-pressed="false" data-testid="sim-pause"></button></div>
+          <div class="theatre" aria-hidden="true"><div class="frame">
+            {% include "website/partials/paygo_phone.html" %}
+          </div></div>
+          <div class="story"><strong id="simCaption" aria-live="off">A school message arrives</strong>
+            <div id="simStep" class="sim-step" aria-hidden="true"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
           </div>
+          <p class="visually-hidden">Animated demo: a reminder arrives, the phone is restricted when overdue, a payment is confirmed and access is restored.</p>
         </div>
       </div>
     </section>
 
-    <section class="map-section section-soft" id="map">
+    <section class="map-section section-dark" id="map" aria-labelledby="mapTitle">
       <div class="shell">
-        <div class="section-head split reveal compact-split">
-          <div>
-            <p class="kicker">Regional map</p>
-            <h2>Built for Southern Africa.</h2>
-          </div>
-          <p class="lead">Malawi live. Zambia next. Zimbabwe planned. Kenya in exploration.</p>
+        <div class="section-head split">
+          <div><p class="kicker">Markets</p><h2 id="mapTitle">The need across the region</h2></div>
+          <p class="lead">Malawi is live. Zambia is next, Zimbabwe planned and Kenya in exploration. Internet use and electricity access, as shares of each population.</p>
         </div>
-
-        <div class="map-panel map-panel--approved reveal">
-          <div class="approved-market-map" id="approvedMarketMap">
-            <img class="approved-market-map__base" src="{% static 'images/africa-map-approved-v4.png' %}" alt="Africa market map showing Malawi, Zambia, Zimbabwe and Kenya" />
-            <div class="approved-mask approved-mask--zm"></div><div class="approved-mask approved-mask--mw"></div><div class="approved-mask approved-mask--zw"></div>
-            <div class="approved-map-topline"><span></span>Market access live</div>
-            <div class="approved-tam"><div><small><span class="approved-tam__desktop-label">Total addressable market</span><span class="approved-tam__mobile-label">Market access</span></small><b>4 markets</b></div><strong><span id="approvedTam">27.8</span>M</strong><p><span class="approved-tam__desktop-label">Phone owners not yet active online</span><span class="approved-tam__mobile-label">addressable market</span></p><div class="approved-tam__mobile-stats"><span>Population <b>114M</b></span><span>Avg gap <b>26 pts</b></span></div><footer><span id="approvedContributionLabel">Malawi contribution</span><b id="approvedContribution">8.2M</b></footer></div>
-            <button class="approved-node approved-node--mw active" data-market="malawi" aria-label="Show Malawi market"></button>
-            <button class="approved-node approved-node--zm" data-market="zambia" aria-label="Show Zambia market"></button>
-            <button class="approved-node approved-node--zw" data-market="zimbabwe" aria-label="Show Zimbabwe market"></button>
-            <button class="approved-node approved-node--ke" data-market="kenya" aria-label="Show Kenya market"></button>
-            <button class="approved-label approved-label--mw active" data-market="malawi"><strong>Malawi</strong><span>Live now</span></button>
-            <button class="approved-label approved-label--zm" data-market="zambia"><strong>Zambia</strong><span>Next</span></button>
-            <button class="approved-label approved-label--zw" data-market="zimbabwe"><strong>Zimbabwe</strong><span>Planned</span></button>
-            <button class="approved-label approved-label--ke" data-market="kenya"><strong>Kenya</strong><span>Explore</span></button>
-            <aside class="approved-dock">
-              <header><div><small>Focus market</small><h3 id="approvedCountry">Malawi</h3></div><span id="approvedStatus">Live</span></header>
-              <div class="approved-score"><small>Access gap</small><strong id="approvedGap">39 pts</strong><p id="approvedTone">Largest gap of the four</p></div>
-              <div class="approved-metric"><span>Own</span><i><b id="approvedOwnBar" style="width:57%"></b></i><em id="approvedOwn">57</em></div>
-              <div class="approved-metric"><span>Online</span><i><b class="muted" id="approvedNetBar" style="width:18%"></b></i><em id="approvedNet">18</em></div>
-              <div class="approved-chart"><small>Live chart</small><svg viewBox="0 0 240 54" aria-hidden="true"><path id="approvedSparkOwn" fill="none" stroke="#ff6f12" stroke-width="4" stroke-linecap="round"></path><path id="approvedSparkNet" fill="none" stroke="#98a2b3" stroke-width="4" stroke-linecap="round"></path></svg></div>
-              <p class="approved-year" id="approvedYear">ITU · 2023</p>
-            </aside>
-            <div class="approved-market-bar" role="tablist" aria-label="Tenga markets"><button class="active" data-market="malawi">Malawi</button><button data-market="zambia">Zambia</button><button data-market="zimbabwe">Zimbabwe</button><button data-market="kenya">Kenya</button></div>
-            <button class="approved-auto" id="approvedAuto" type="button" aria-label="Pause automatic market cycling">Ⅱ <span>Auto</span></button>
+        <div class="market" id="marketMap" data-selected="malawi">
+          <div class="market-map" id="atlas">
+            <button type="button" class="tl-pause tl-pause--map" id="mapPause" aria-label="Pause country tour" aria-pressed="false" data-testid="map-pause"></button>
+            {% include "website/partials/region_map.svg" %}
+            <div class="countrybar" role="group" aria-label="Select a country">
+              {% for m in markets %}<button type="button" class="market-control{% if forloop.first %} is-selected{% endif %}" data-market="{{ m.key }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ m.name }}<i class="progress"></i></button>{% endfor %}
+            </div>
           </div>
-
+          <div class="market-readout" id="marketReadout" aria-live="polite" data-testid="market-readout">
+            <div class="dt"><div class="groups"><h3 id="mkName" class="country-title">{{ markets.0.name }}</h3><span class="state live" id="mkState">{{ markets.0.status }}</span></div><a class="source" id="mkSource" href="{{ markets.0.source }}" target="_blank" rel="noopener noreferrer">World Bank · <span id="mkYear">{{ markets.0.year }}</span> ↗</a></div>
+            <div class="metric"><span class="metric-label">Internet use</span><span class="track"><i id="mkWebBar"></i></span><b id="mkWeb">{{ markets.0.internet }}%</b></div>
+            <div class="metric"><span class="metric-label">Electricity access</span><span class="track"><i class="sun" id="mkPowerBar"></i></span><b id="mkPower">{{ markets.0.electricity }}%</b></div>
+            <p id="mkNote" class="mk-note">{{ markets.0.note }}</p>
+            <p id="mkCopy" class="mk-copy">{{ markets.0.copy }}</p>
+            <div class="mk-actions"><a class="button button-primary" id="mkCta" href="#phones">See available phones</a></div>
+          </div>
         </div>
+        {{ markets|json_script:"marketData" }}
+        <details class="map-source"><summary>Sources and method</summary><p>{{ map_source }} Internet use and electricity access are separate indicators, each a share of the population; “without electricity” is 100 minus access. Status shows where Tenga operates, not the data.</p><ul>{% for label, url in map_sources %}<li><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }}</a></li>{% endfor %}</ul></details>
       </div>
     </section>
 
-    <section class="faq-section section-soft" id="faq">
+    <section class="faq-section section-dark" id="faq" aria-labelledby="faqTitle">
       <div class="shell faq-layout">
-        <div class="section-head reveal compact-head">
+        <div class="section-head compact-head">
           <p class="kicker">Frequently asked questions</p>
-          <h2>Before you apply.</h2>
-          <p class="lead">The essentials about applications, payments, protection and working with Tenga.</p>
+          <h2 id="faqTitle">Before you apply.</h2>
         </div>
-        <div class="faq-list reveal reveal-delay-sm">
-          <details class="faq-item"><summary>Does Tenga offer solar home systems?</summary><p>Tenga is preparing Solar PayGo products. Availability, packages and pricing will be announced when ready. <a href="#support" data-support-category="general" data-support-subject="Solar PayGo interest">Contact Tenga about solar</a>.</p></details>
-          <details class="faq-item">
-            <summary>How do I get a phone through Tenga?</summary>
-            <p>Choose a phone, submit your application, complete identity and affordability checks, then receive the confirmed deposit and payment plan.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How much is the deposit?</summary>
-            <p>Deposits and instalments depend on the phone and final assessment. The website shows Tenga's current published prices; we confirm the exact amount before you commit.</p>
-          </details>
-          <details class="faq-item">
-            <summary>Can I pay daily, weekly or monthly?</summary>
-            <p>You can explore daily, weekly and monthly payments. Your confirmed agreement shows the cadence and amount that apply to you.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What happens if a payment is late?</summary>
-            <p>Tenga sends reminders and provides a way to pay through mobile money. Device protection may apply under your agreement, with access restored after a confirmed payment.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What if my payment is not showing?</summary>
-            <p>Keep the transaction reference, check the payment gateway, and contact support under Payment help if it still has not reflected.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How can my business become a Tenga merchant?</summary>
-            <p>Use the merchant partnership option below or complete the existing merchant onboarding form. The team will review your business details and follow up.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How do I contact Tenga about careers, media or investment?</summary>
-            <p>Select Careers or Investor or media in the support form. Your enquiry is addressed to the same public support team for routing.</p>
-          </details>
+        <div class="faq-list">
+          <details class="faq-item"><summary>How do I get a phone through Tenga?</summary><p>Choose a phone, then visit a Tenga merchant to apply. The merchant helps you complete identity and affordability checks, and you see the confirmed deposit and payment plan before you commit.</p></details>
+          <details class="faq-item"><summary>How much is the deposit?</summary><p>Each phone above shows Tenga's current published deposit and payments. Your agreement confirms the exact amounts before you commit.</p></details>
+          <details class="faq-item"><summary>Can I pay daily, weekly or monthly?</summary><p>Each phone shows the payment schedule Tenga offers for it. Your agreement shows the schedule and amount that apply to you.</p></details>
+          <details class="faq-item"><summary>What happens if a payment is late?</summary><p>Tenga sends reminders first. Device protection may apply under your agreement, and access is restored once a payment is confirmed.</p></details>
+          <details class="faq-item"><summary>What if my payment is not showing?</summary><p>Keep the transaction reference, check the payment page, and contact support under Payment help if it still has not reflected.</p></details>
+          <details class="faq-item"><summary>Does Tenga offer solar home systems?</summary><p>Yes. Tell us what you want to power and <a href="#support" data-support-category="solar_quote" data-support-subject="Solar home system quote">request a solar quote</a>. An advisor explains suitable systems and what you would pay over time.</p></details>
+          <details class="faq-item"><summary>How can my business become a Tenga merchant?</summary><p>Use the <a href="{% url 'website_merchant_signup' %}">merchant sign-up form</a>. The team reviews your business details and follows up.</p></details>
+          <details class="faq-item"><summary>How do I contact Tenga about careers, media or investment?</summary><p>Choose Careers or Investor or media in the support form below. Your enquiry goes to the same public support team for routing.</p></details>
         </div>
       </div>
     </section>
 
-    <section class="support-section section-light" id="support">
+    <section class="support-section section-dark" id="support" aria-labelledby="supportTitle">
       <div class="shell support-layout">
-        <div class="support-copy reveal">
+        <div class="support-copy">
           <p class="kicker">Support & enquiries</p>
-          <h2>Reach the right team.</h2>
-          <p class="lead">Get help with your application or payment, ask about solar, or contact us about working with Tenga.</p>
-          <div class="support-direct">
-            <span>Email support</span>
-            <a href="mailto:{{ support_email }}">{{ support_email }}</a>
-            <p>You can also write to us directly.</p>
-          </div>
+          <h2 id="supportTitle">Reach the right team.</h2>
+          <p class="lead">Get help with a phone, an application or a payment, or contact us about working with Tenga.</p>
+          <div class="support-direct"><span>Email support</span><a href="mailto:{{ support_email }}">{{ support_email }}</a></div>
           <div class="support-shortcuts" aria-label="Enquiry shortcuts">
             <a href="#support" data-support-category="payment_help">Payment help</a>
             <a href="#support" data-support-category="merchant_partnership">Merchant partnership</a>
@@ -334,23 +278,24 @@
           </div>
         </div>
 
-        <form class="support-form reveal reveal-delay" action="{% url 'website_contact' %}" method="post" id="supportForm" novalidate>
+        <form class="support-form" action="{% url 'website_contact' %}" method="post" id="supportForm" novalidate>
           {% csrf_token %}
           <input type="hidden" name="originating_page" id="originatingPage" value="" />
+          {{ support_form.offer }}{{ support_form.offer_version }}
           <div class="support-honeypot" aria-hidden="true">{{ support_form.website }}</div>
-          <div class="form-head"><h3>Send an enquiry</h3><span>Public support</span></div>
-
+          <div class="form-head"><h3>Send an enquiry</h3></div>
           {% if support_success %}
-            <div class="form-notice form-notice--success" role="status">
-              <strong>Thank you. Your enquiry has been sent to Tenga Support.</strong>
-              <span>The team can reply directly to the email address you provided.</span>
-            </div>
+            <div class="form-notice form-notice--success" role="status"><strong>Thank you. Your enquiry has been sent to Tenga Support.</strong><span>The team can reply to the email address you provided.</span></div>
           {% endif %}
           {% if support_form.non_field_errors %}
-            <div class="form-notice form-notice--error" role="alert">
-              {% for error in support_form.non_field_errors %}<span>{{ error }}</span>{% endfor %}
-            </div>
+            <div class="form-notice form-notice--error" role="alert">{% for error in support_form.non_field_errors %}<span>{{ error }}</span>{% endfor %}</div>
           {% endif %}
+          <div class="selected-offer" id="selectedOffer" {% if not selected_offer %}hidden{% endif %} data-testid="selected-offer">
+            <span>Selected phone</span>
+            <strong id="selectedOfferName">{{ selected_offer.name }}</strong>
+            <small id="selectedOfferTerms">{% if selected_offer %}{{ selected_offer.summary }}{% endif %}</small>
+            <button type="button" class="link-button" id="selectedOfferClear">Remove</button>
+          </div>
           <div class="support-form-row">
             <label for="{{ support_form.full_name.id_for_label }}">{{ support_form.full_name.label }}{{ support_form.full_name }}{% for error in support_form.full_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</label>
             <label for="{{ support_form.email.id_for_label }}">{{ support_form.email.label }}{{ support_form.email }}{% for error in support_form.email.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</label>
@@ -362,24 +307,20 @@
           <label for="{{ support_form.subject.id_for_label }}">{{ support_form.subject.label }}{{ support_form.subject }}{% for error in support_form.subject.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</label>
           <label for="{{ support_form.message.id_for_label }}">{{ support_form.message.label }}{{ support_form.message }}{% for error in support_form.message.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</label>
           <label class="checkbox-line support-consent" for="{{ support_form.consent.id_for_label }}">{{ support_form.consent }}<span>{{ support_form.consent.label }}{% for error in support_form.consent.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</span></label>
-          <button class="button button-payment button-large support-submit" type="submit">Send to Tenga Support</button>
-          <p class="support-fallback">Prefer email? <a href="mailto:{{ support_email }}">Write directly to {{ support_email }}</a>.</p>
+          <button class="button button-primary button-large support-submit" type="submit">Send to Tenga Support</button>
+          <p class="support-fallback">Prefer email? <a href="mailto:{{ support_email }}">Write to {{ support_email }}</a>.</p>
         </form>
       </div>
     </section>
 
-    <section class="apply-section apply-section--compact section-dark" id="apply">
-      <div class="apply-glow" aria-hidden="true"></div>
-      <div class="shell apply-compact reveal">
+    <section class="apply-section apply-section--compact section-dark" id="apply" aria-labelledby="applyTitle">
+      <div class="shell apply-compact">
         <div class="apply-copy">
-          <p class="kicker kicker-dark">Get started</p>
-          <h2>Ready for your next phone?</h2>
-          <p class="lead dark">Apply for a phone. We confirm your deposit and repayment schedule before you commit.</p>
+          <h2 id="applyTitle">Ready for your next phone?</h2>
+          <p class="lead">Merchants start applications in Tenga. Customers can make a payment at any time.</p>
         </div>
         <div class="apply-compact-actions">
-          <p class="selected-phone" id="selectedPhone" hidden></p>
-          <a class="button button-secondary" id="selectedPhoneSupport" href="#support" data-support-category="general" hidden>Ask about this phone</a>
-          <a class="button button-primary button-large" href="{% url 'new_application' %}">Get Started</a>
+          <a class="button button-ghost button-large" href="{% url 'new_application' %}">Get Started <span class="visually-hidden">as a merchant</span></a>
           <a class="button button-payment button-large" href="{% url 'portal_search' %}">Make a payment</a>
         </div>
       </div>
@@ -391,20 +332,19 @@
     <div class="shell footer-layout footer-layout--complete" data-testid="landing-footer-sitemap">
       <div class="footer-brand">
         <a class="brand footer-brand-link" href="#top">{% include 'partials/tenga_brand.html' with image_class='brand-logo brand-logo--canonical' %}</a>
-        <p>PayGo access to essential technology. Smartphones today, solar home systems coming next.</p>
+        <p>Smartphones and solar home systems, paid over time with mobile money.</p>
         <a class="footer-email" href="mailto:{{ support_email }}">{{ support_email }}</a>
       </div>
-      <div class="footer-group" data-testid="footer-product"><strong>Product</strong><a href="#phones">Phones</a><a href="#solar">Solar PayGo</a><a href="#process">How it works</a><a href="{% url 'portal_search' %}">Payment gateway</a></div>
-      <div class="footer-group" data-testid="footer-support"><strong>Support</strong><a href="#support" data-support-category="customer_support">Contact support</a><a href="#support" data-support-category="payment_help">Payment help</a><a href="#support" data-support-category="merchant_partnership">Merchant partnerships</a><a href="#support" data-support-category="customer_support" data-support-subject="Complaint">Complaints</a><a href="#faq">FAQ</a><a href="mailto:{{ support_email }}">Email support</a></div>
-      <div class="footer-group" data-testid="footer-company"><strong>Company</strong><a href="#why">About Tenga</a><a href="{% url 'website_merchant_signup' %}">Become a merchant</a><a href="{% url 'website_careers' %}">Careers</a><a href="{% url 'login' %}">Login</a><a href="#support" data-support-category="investor_media">Investors &amp; media</a></div>
+      <div class="footer-group" data-testid="footer-product"><strong>Product</strong><a href="#phones">Phones</a><a href="#solar">Solar home systems</a><a href="#process">How it works</a><a href="{% url 'portal_search' %}">Make a payment</a></div>
+      <div class="footer-group" data-testid="footer-support"><strong>Support</strong><a href="#support" data-support-category="customer_support">Contact support</a><a href="#support" data-support-category="payment_help">Payment help</a><a href="#support" data-support-category="merchant_partnership">Merchant partnerships</a><a href="#support" data-support-category="complaints">Complaints</a><a href="#faq">FAQ</a></div>
+      <div class="footer-group" data-testid="footer-company"><strong>Company</strong><a href="#why">Why Tenga</a><a href="{% url 'website_merchant_signup' %}">Become a merchant</a><a href="{% url 'website_careers' %}">Careers</a><a href="{% url 'login' %}">Log in</a><a href="#support" data-support-category="investor_media">Investors &amp; media</a></div>
       <div class="footer-group" data-testid="footer-region"><strong>Region</strong><a href="#map">Malawi — Live</a><a href="#map">Zambia — Next</a><a href="#map">Zimbabwe — Planned</a><a href="#map">Kenya — Explore</a></div>
       <div class="footer-group" data-testid="footer-legal"><strong>Legal</strong><a href="{% url 'website_terms' %}">Terms</a><a href="{% url 'website_privacy' %}">Privacy &amp; KYC</a><a href="{% url 'website_payment_terms' %}">Payment terms</a><a href="{% url 'website_merchant_terms' %}">Merchant terms</a><a href="#protection">Device protection</a></div>
-      <div class="footer-meta"><span>© <span id="year"></span> Tenga</span><span>Built in Malawi. Designed for Southern Africa.</span></div>
+      <div class="footer-meta"><span>© {% now "Y" %} Tenga</span><span>Built in Malawi. Designed for Southern Africa.</span></div>
     </div>
   </footer>
 {% endblock %}
 
 {% block site_scripts %}
-  <div class="toast" id="toast" role="status" aria-live="polite"><span>✓</span><div><strong>Received</strong><small>We will be in touch.</small></div></div>
-  <script src="{% static 'js/tenga-landing-v4.js' %}?v=8.1" defer></script>
+  <script src="{% static 'js/tenga-landing-v4.js' %}?v=10.2" defer></script>
 {% endblock %}

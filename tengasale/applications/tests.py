@@ -1191,7 +1191,10 @@ class KYCCaptureTests(ApplicationTestCase):
         super().tearDown()
 
     def image_upload(self, name):
-        return SimpleUploadedFile(name, PNG_BYTES, content_type="image/png")
+        # Synthetic, correctly shaped images (ID landscape, customer portrait).
+        from applications.kyc_fixtures import upload_for_field
+
+        return upload_for_field(name)
 
     def save_existing_images(self, app):
         app.customer_face_image.save("face.png", ContentFile(PNG_BYTES), save=False)
@@ -2243,7 +2246,10 @@ class ApplicationStabilityE2ETests(ApplicationTestCase):
         super().tearDown()
 
     def image_upload(self, name):
-        return SimpleUploadedFile(name, PNG_BYTES, content_type="image/png")
+        # Synthetic, correctly shaped images (ID landscape, customer portrait).
+        from applications.kyc_fixtures import upload_for_field
+
+        return upload_for_field(name)
 
     def location_data(self):
         return {

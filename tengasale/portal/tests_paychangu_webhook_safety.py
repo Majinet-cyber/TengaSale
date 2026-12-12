@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import pytest
 from django.test import Client, override_settings
+from django.utils import timezone
 
 from core.models import AuditLog
 from portal.models import PaymentContract, PaymentTransaction, generate_contract_number, generate_payg_number
@@ -25,7 +26,7 @@ SECRET = "whsec-test-only"
 
 @pytest.fixture
 def contract():
-    return PaymentContract.objects.create(
+    contract = PaymentContract.objects.create(
         contract_number=generate_contract_number(),
         payg_number=generate_payg_number(),
         customer_name="Webhook Customer",
@@ -38,6 +39,18 @@ def contract():
         term_months=5,
         status=PaymentContract.STATUS_ACTIVE,
     )
+    # The fixture describes a confirmed deposit; balances read it from the ledger,
+    # never from the deposit_paid snapshot (portal.services.contract_total_received).
+    PaymentTransaction.objects.create(
+        payment_contract=contract,
+        provider=PaymentTransaction.PROVIDER_PAYCHANGU,
+        payment_type=PaymentTransaction.TYPE_DEPOSIT,
+        amount=Decimal("15000"),
+        phone="0881234567",
+        status=PaymentTransaction.STATUS_PAID,
+        paid_at=timezone.now(),
+    )
+    return contract
 
 
 @pytest.fixture
@@ -182,7 +195,9 @@ def test_repeated_callbacks_credit_exactly_once(pending_tx, contract, live_provi
 
     contract.refresh_from_db()
     assert contract.amount_paid == Decimal("20000")
-    assert PaymentTransaction.objects.filter(payment_contract=contract, status=PaymentTransaction.STATUS_PAID).count() == 1
+    assert PaymentTransaction.objects.filter(
+        payment_contract=contract, status=PaymentTransaction.STATUS_PAID,
+    ).exclude(payment_type=PaymentTransaction.TYPE_DEPOSIT).count() == 1
 
 
 @override_settings(PAYCHANGU_WEBHOOK_SECRET="")

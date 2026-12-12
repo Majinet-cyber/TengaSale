@@ -263,6 +263,7 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")  # SendGrid API 
 # presenting a successful submission as a delivered message.
 TENGA_MOTTO = "Why wait."
 TENGA_SUPPORT_EMAIL = os.environ.get("TENGA_SUPPORT_EMAIL", "support@tenga.africa")
+TENGA_SOLAR_ENQUIRY_EMAIL = os.environ.get("TENGA_SOLAR_ENQUIRY_EMAIL", "")  # empty = solar quotes go to TENGA_SUPPORT_EMAIL
 TENGA_SUPPORT_EMAIL_DELIVERY_ENABLED = os.environ.get(
     "TENGA_SUPPORT_EMAIL_DELIVERY_ENABLED",
     "true" if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend" and EMAIL_HOST_PASSWORD else "false",

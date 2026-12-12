@@ -33,6 +33,7 @@ class DevicePhoto:
     source_page: str
     colour: str
     note: str = ""
+    small_width: int = 480  # real pixel width of the "-480" file, for srcset descriptors
 
     def path(self, width: int = 800) -> str:
         return f"img/devices/{self.key}-{width}.webp"
@@ -50,7 +51,7 @@ class DevicePhoto:
 
     @property
     def srcset(self) -> str:
-        return f"{self.url(480)} 480w, {self.url(800)} 800w"
+        return f"{self.url(480)} {self.small_width}w, {self.url(800)} {self.width}w"
 
 
 DEVICE_PHOTOS = {
@@ -61,7 +62,7 @@ DEVICE_PHOTOS = {
             brand="Samsung",
             model_names=("galaxy a17", "a17"),
             alt="Samsung Galaxy A17 in Light Blue, front and back",
-            width=354, height=428,
+            width=354, height=428, small_width=354,
             source_url="https://images.samsung.com/is/image/samsung/p6pim/africa_en/sm-a175flbcafb/gallery/africa-en-galaxy-a17-sm-a175-sm-a175flbcafb-549053901",
             source_page="https://www.samsung.com/africa_en/smartphones/galaxy-a/galaxy-a17-light-blue-128gb-sm-a175flbcafb/",
             colour="Light Blue",
@@ -71,19 +72,19 @@ DEVICE_PHOTOS = {
             key="tecno-spark-50",
             brand="Tecno",
             model_names=("spark 50",),
-            alt="TECNO SPARK 50 in Ink Black, back view",
-            width=800, height=255,
+            alt="TECNO SPARK 50 in Ink Black, back view, standing upright",
+            width=255, height=800, small_width=153,
             source_url="https://d13pvy8xd75yde.cloudfront.net/global/spark50_kn4_kn4n/en/kn4-6700-0413/assets/section3-phone-black_mobile.webp",
             source_page="https://www.tecno-mobile.com/gh/phones/product-detail/product/spark-50/",
             colour="Ink Black",
-            note="SPARK 50 (KN4, 4G). Not valid for SPARK 50C or SPARK 50 5G. Reflection below the handset trimmed; handset not cropped.",
+            note="SPARK 50 (KN4, 4G). Not valid for SPARK 50C or SPARK 50 5G. Manufacturer image rotated 90° so the handset stands upright (camera top-left, wordmark level); no other edit.",
         ),
         DevicePhoto(
             key="itel-p80",
             brand="Itel",
             model_names=("p80", "power 80"),
             alt="itel P80 (POWER 80) in green and black, back view",
-            width=650, height=410,
+            width=650, height=410, small_width=480,
             source_url="https://www.itel-life.com/fileadmin/assets/img/plp/P80/PLP-No_Case._Still_Tough.jpg",
             source_page="https://www.itel-life.com/products/phone/p-series/power-80",
             colour="Green and Black",

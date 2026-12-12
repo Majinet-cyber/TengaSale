@@ -35,7 +35,7 @@ def price_post(deal, **overrides):
         "cash_price": "900000", "deposit_percent": "14", "loan_multiplier": "2.5", "term_months": "12",
         "installment_frequency": "daily", "stock_status": DeviceDeal.STOCK_IN, "condition": deal.condition,
         "model_name": deal.model_name, "specs": deal.specs, "photo_key": deal.photo_key,
-        "pricing_version": str(deal.pricing_version), "action": "save",
+        "pricing_version": str(deal.pricing_version), "action": "publish",
     }
     data.update(overrides)
     return data
@@ -86,7 +86,7 @@ class HQPricingTests(TestCase):
 
     def test_price_change_persists_versions_and_audits(self):
         response = self.client.post(self.url(), price_post(self.deal, cash_price="880000"))
-        self.assertRedirects(response, self.url())
+        self.assertRedirects(response, f"{reverse('hq_products')}?saved={self.deal.pk}")
         self.deal.refresh_from_db()
         self.assertEqual(self.deal.selling_price, Decimal("880000"))
         self.assertEqual(self.deal.pricing_version, 2)
@@ -133,6 +133,71 @@ class HQPricingTests(TestCase):
             self.client.post(self.url(), price_post(self.deal, cash_price="1"))
             self.deal.refresh_from_db()
             self.assertEqual(self.deal.selling_price, Decimal("900000"))
+
+
+class HQDraftOnLiveOfferTests(TestCase):
+    """Saving a draft of a published offer leaves the live terms intact (brief §6)."""
+
+    def setUp(self):
+        self.hq = make_user("hq-d", "hq")
+        self.client.force_login(self.hq)
+        self.deal = make_deal()
+        self.url = reverse("hq_product_edit", args=[self.deal.pk])
+
+    def test_draft_keeps_live_price_version_and_quotes(self):
+        self.deal.refresh_from_db()
+        live = quote_for_deal(self.deal).snapshot()
+        response = self.client.post(self.url, price_post(self.deal, cash_price="850000", action="draft"))
+        self.assertEqual(response.status_code, 302)
+        self.deal.refresh_from_db()
+        self.assertEqual(self.deal.selling_price, Decimal("900000"))
+        self.assertEqual(self.deal.pricing_version, 1)
+        self.assertEqual(quote_for_deal(self.deal).snapshot(), live)
+        self.assertEqual(self.deal.pending_changes["cash_price"], "850000")
+        self.assertFalse(DealPriceChange.objects.filter(deal=self.deal).exists())
+        self.assertTrue(AuditLog.objects.filter(action="hq_offer_draft_saved", object_id=str(self.deal.pk)).exists())
+        # Reopening the editor shows the draft values and the unchanged live offer.
+        page = self.client.get(self.url)
+        self.assertContains(page, 'data-testid="pending-draft"')
+        self.assertContains(page, 'value="850000"')
+
+    def test_publish_applies_the_draft_and_clears_it(self):
+        self.client.post(self.url, price_post(self.deal, cash_price="850000", action="draft"))
+        self.client.post(self.url, price_post(self.deal, cash_price="850000", action="publish"))
+        self.deal.refresh_from_db()
+        self.assertEqual(self.deal.selling_price, Decimal("850000"))
+        self.assertEqual(self.deal.pricing_version, 2)
+        self.assertEqual(self.deal.pending_changes, {})
+
+    def test_discard_removes_the_draft_only(self):
+        self.client.post(self.url, price_post(self.deal, cash_price="850000", action="draft"))
+        self.client.post(self.url, price_post(self.deal, action="discard"))
+        self.deal.refresh_from_db()
+        self.assertEqual(self.deal.pending_changes, {})
+        self.assertEqual(self.deal.selling_price, Decimal("900000"))
+
+    def test_draft_on_a_stale_version_is_a_conflict(self):
+        self.client.post(self.url, price_post(self.deal, cash_price="880000", action="publish"))
+        response = self.client.post(self.url, price_post(self.deal, cash_price="870000", action="draft", pricing_version="1"))
+        self.assertEqual(response.status_code, 409)
+        self.deal.refresh_from_db()
+        self.assertEqual(self.deal.pending_changes, {})
+
+    def test_save_returns_to_the_filtered_list_and_marks_the_row(self):
+        response = self.client.post(self.url, price_post(self.deal, cash_price="850000", action="draft",
+                                                         return_query="brand=Samsung&status=published&next=https://evil.example"))
+        self.assertEqual(response["Location"], f"{reverse('hq_products')}?brand=Samsung&status=published&saved={self.deal.pk}")
+        page = self.client.get(response["Location"])
+        self.assertContains(page, "is-just-saved")
+        self.assertContains(page, 'data-testid="pending-draft-pill"')
+
+    def test_unpublished_offer_saves_directly(self):
+        draft = make_deal(model_name="Galaxy A07", publication_status=DeviceDeal.STATUS_DRAFT)
+        url = reverse("hq_product_edit", args=[draft.pk])
+        self.client.post(url, price_post(draft, cash_price="400000", action="save"))
+        draft.refresh_from_db()
+        self.assertEqual(draft.selling_price, Decimal("400000"))
+        self.assertEqual(draft.publication_status, DeviceDeal.STATUS_DRAFT)
 
 
 class MerchantPriceControlTests(TestCase):
@@ -195,3 +260,45 @@ class HQCommunicationsViewTests(TestCase):
     def test_merchant_cannot_open(self):
         self.client.force_login(make_user("m3", "merchant"))
         self.assertNotEqual(self.client.get(reverse("hq_communications")).status_code, 200)
+
+
+class BriefArithmeticAndPolicyTests(TestCase):
+    """Master brief §6: arithmetic fixture (never seeded as policy), one deposit
+    policy for the model and the HQ service, and a deliberate zero deposit."""
+
+    def test_arithmetic_fixture_totals_exactly(self):
+        from deals.quote import quote
+
+        # K150,000 upfront + 360 payments of K3,000 = K1,230,000
+        q = quote(cash_price=Decimal("492000"), loan_multiplier=Decimal("2.5"),
+                  deposit_percent=Decimal("150000") / Decimal("1230000") * 100, term_months=12, frequency="daily")
+        self.assertEqual(q.deposit, Decimal("150000.00"))
+        self.assertEqual((q.installment_count, q.installment, q.final_installment), (360, Decimal("3000.00"), Decimal("3000.00")))
+        self.assertEqual(q.total_payable, Decimal("1230000.00"))
+        self.assertEqual(q.deposit + q.installment * (q.installment_count - 1) + q.final_installment, q.total_payable)
+
+    def test_zero_deposit_is_kept_as_zero_and_balances(self):
+        from deals.quote import quote
+
+        q = quote(cash_price=Decimal("492000"), loan_multiplier=Decimal("2.5"), deposit_percent=Decimal("0"),
+                  term_months=12, frequency="daily")
+        self.assertEqual(q.deposit, Decimal("0.00"))
+        self.assertEqual(q.errors, ())
+        self.assertEqual(q.installment * (q.installment_count - 1) + q.final_installment, q.total_payable)
+
+    def test_model_and_hq_service_share_one_deposit_policy(self):
+        from django.core.exceptions import ValidationError
+        from django.test import override_settings
+
+        from deals.models import DeviceBrand, DeviceDeal, validate_deposit_policy
+        from deals.pricing import deposit_bounds
+
+        with self.assertRaises(ValidationError):
+            validate_deposit_policy(Decimal("12"))
+        with override_settings(TENGA_DEPOSIT_PERCENT_MIN="0", TENGA_DEPOSIT_PERCENT_MAX="16"):
+            self.assertEqual(deposit_bounds(), (Decimal("0"), Decimal("16")))
+            validate_deposit_policy(Decimal("0"))
+            deal = DeviceDeal(brand=DeviceBrand.objects.create(name="Itel"), model_name="City 200", specs="4+64",
+                              cash_price=Decimal("200000"), default_cash_price=Decimal("200000"),
+                              deposit_percent=Decimal("0"))
+            deal.full_clean(exclude=["slug"]) if hasattr(deal, "slug") else deal.full_clean()

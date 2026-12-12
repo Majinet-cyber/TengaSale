@@ -38,7 +38,7 @@
   <ul class="tg-product-list" data-testid="hq-product-list">
     {% for row in rows %}
     <li>
-      <a class="tg-product-row" href="{% url 'hq_product_edit' row.deal.pk %}" data-testid="hq-product-row">
+      <a class="tg-product-row{% if row.deal.pk|stringformat:'s' == saved %} is-just-saved{% endif %}" href="{% url 'hq_product_edit' row.deal.pk %}{% if list_query %}?from={{ list_query|urlencode }}{% endif %}" data-testid="hq-product-row" {% if row.deal.pk|stringformat:'s' == saved %}aria-current="true"{% endif %}>
         {% device_photo row.deal "thumb" %}
         <span class="tg-product-row__body">
           <span class="tg-product-row__brand">{% brand_mark row.deal.brand.name 14 %}</span>
@@ -49,6 +49,7 @@
         <span class="tg-product-row__meta">
           <span class="tg-status tg-status--{{ row.deal.publication_status }}">{{ row.deal.get_publication_status_display }}</span>
           {% if row.deal.is_published and row.deal.has_conflicting_prices %}<span class="tg-status tg-status--failed" title="Two different prices are stored; merchants and the website cannot sell it until HQ saves one price.">Not on sale</span>{% endif %}
+          {% if row.deal.pending_changes %}<span class="tg-pending-pill" data-testid="pending-draft-pill">Draft saved</span>{% endif %}
           {% if row.blockers or row.warnings %}<span class="tg-status tg-status--warn" title="{{ row.blockers|join:' ' }} {{ row.warnings|join:' ' }}">Check</span>{% endif %}
         </span>
       </a>

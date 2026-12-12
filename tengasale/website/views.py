@@ -17,45 +17,161 @@ logger = logging.getLogger(__name__)
 
 
 def _public_offer(deal):
-    """Landing JSON for one published offer, priced by the shared quote service."""
+    """Landing JSON for one published offer, priced by the shared quote service.
+    Only the offer's real schedule is shown: no derived cadences, and a
+    deliberate zero deposit stays zero."""
     from decimal import Decimal
 
     from deals.catalog import offer_payload
 
     payload = offer_payload(deal)
     quote = payload["quote"]
-    installment = int(Decimal(quote["installment"]))
-    deposit = int(Decimal(quote["deposit"]))
+    installment = Decimal(quote["installment"])
+    final = Decimal(quote["final_installment"])
     return {
         "id": deal.pk,
+        "version": payload["pricing_version"],
         "is_demo": False,
         "brand": payload["brand"],
         "brand_display": payload["brand_display"],
         "name": payload["display_name"],
         "spec": payload["spec_label"] or payload["specs"],
-        "deposit": deposit,
-        # Only the plan's real schedule; no derived daily/weekly/monthly guesses.
-        "payments": {quote["frequency"]: installment} if installment > 0 else {},
+        "condition": payload["condition"],
+        "cash_price": int(Decimal(quote["cash_price"])),
+        "deposit": int(Decimal(quote["deposit"])),
+        "payments": {quote["frequency"]: int(installment)} if installment > 0 else {},
+        "frequency": quote["frequency"],
+        "installment": int(installment),
+        "final_installment": int(final) if final != installment else None,
+        "installment_count": quote["installment_count"],
+        "term_months": quote["term_months"],
+        "total": int(Decimal(quote["total_payable"])),
         "plan": f"{quote['term_months']} months · {quote['installment_count']} {quote['frequency']} payments",
         "status": payload["stock_status"],
         "logo": payload["brand_logo_url"],
         "image": payload["photo_url"],
         "image_srcset": payload["photo_srcset"],
         "image_alt": payload["photo_alt"],
-        "image_note": "" if payload["photo_url"] else "Photo coming soon.",
+        "image_width": payload["photo_width"],
+        "image_height": payload["photo_height"],
+        "image_note": "" if payload["photo_url"] else "Photo not yet available.",
     }
 
 
 def _get_public_phone_offers():
-    """Published, sellable offers from the shared catalogue. Never invented plans:
-    an empty catalogue shows an honest empty state instead."""
+    """Every published, sellable offer from the shared catalogue. Never invented
+    plans: an empty catalogue shows an honest empty state instead."""
     try:
         from deals.catalog import public_offers
 
-        return [_public_offer(deal) for deal in public_offers(limit=6)]
+        return [_public_offer(deal) for deal in public_offers()]
     except Exception:
         logger.exception("Could not load the public phone catalogue")
         return []
+
+
+def _hero_offer(offers):
+    """The hero shows a real catalogue handset: prefer a complete portrait product photo."""
+    with_photo = [o for o in offers if o["image"]]
+    portrait = [o for o in with_photo if o["image_height"] >= o["image_width"]]
+    return (portrait or with_photo or [None])[0]
+
+
+def _public_brands(offers):
+    """The fixed brand row (itel, TECNO, Samsung) with each brand's live offer
+    count. A brand with nothing on sale keeps its tab and offers an enquiry."""
+    from deals.brand_utils import brand_display_name, get_brand_logo
+
+    counts = {}
+    for offer in offers:
+        counts[offer["brand"]] = counts.get(offer["brand"], 0) + 1
+    row = [{"key": key, "label": brand_display_name(key), "logo": get_brand_logo(key), "count": counts.get(key, 0)}
+           for key in PUBLIC_BRAND_ROW]
+    for key, count in counts.items():  # any other published brand still appears
+        if key not in PUBLIC_BRAND_ROW:
+            row.append({"key": key, "label": brand_display_name(key), "logo": get_brand_logo(key), "count": count})
+    return row
+
+
+def selected_offer_summary(offer_id, version=None):
+    """Server-side revalidation of an offer a visitor selected on the public site.
+    Returns None when the offer is no longer sellable."""
+    from deals.catalog import public_offers
+
+    try:
+        wanted = int(offer_id)
+    except (TypeError, ValueError):
+        return None
+    deal = next((d for d in public_offers() if d.pk == wanted), None)
+    if deal is None:
+        return None
+    offer = _public_offer(deal)
+    unit = {"daily": "day", "weekly": "week", "monthly": "month"}.get(offer["frequency"], offer["frequency"])
+    summary = (
+        f"Deposit MWK {offer['deposit']:,} · MWK {offer['installment']:,} per {unit} · "
+        f"{offer['installment_count']} payments · total MWK {offer['total']:,}"
+    )
+    changed = version not in (None, "") and str(version) != str(offer["version"])
+    return {**offer, "summary": summary, "changed": changed}
+
+
+# One verified record per country (master brief, landing correction §3).
+# World Bank World Development Indicators, 2024, as published (rounded):
+#   IT.NET.USER.ZS  individuals using the internet, % of population
+#   EG.ELC.ACCS.ZS  access to electricity, % of population
+# "Without electricity" is calculated (100 - access). Both are population shares
+# and separate indicators. Statuses are Tenga's public status, not data.
+# Map coordinates follow the map's projection: x = (lon - 12) * 13.5, y = (7.6 - lat) * 13.5.
+MARKETS = [
+    {"key": "malawi", "code": "MWI", "name": "Malawi", "status": "Live now", "live": True,
+     "internet": 19, "electricity": 15.6, "year": 2024, "lon": 33.75, "lat": -13.9, "label_x": 382, "label_y": 260,
+     "source": "https://data.worldbank.org/country/malawi",
+     "note": "About 1 in 5 people used the internet in 2024, and about 1 in 6 had electricity.",
+     "copy": "Tenga is open in Malawi. Choose a phone and apply with a Tenga merchant."},
+    {"key": "zambia", "code": "ZMB", "name": "Zambia", "status": "Next", "live": False,
+     "internet": 17, "electricity": 53.6, "year": 2024, "lon": 27.4, "lat": -14.4, "label_x": 112, "label_y": 264,
+     "source": "https://data.worldbank.org/country/zambia",
+     "note": "Just over half the population had access to electricity in 2024.",
+     "copy": "Zambia is the next market we are preparing. Applications are not open yet."},
+    {"key": "zimbabwe", "code": "ZWE", "name": "Zimbabwe", "status": "Planned", "live": False,
+     "internet": 42, "electricity": 62.0, "year": 2024, "lon": 29.9, "lat": -19.0, "label_x": 337, "label_y": 364,
+     "source": "https://data.worldbank.org/?locations=ZW",
+     "note": "38% of people lived without access to electricity in 2024.",
+     "copy": "Zimbabwe is a planned market. There is no launch date yet."},
+    {"key": "kenya", "code": "KEN", "name": "Kenya", "status": "Exploring", "live": False,
+     "internet": 35, "electricity": 77.0, "year": 2024, "lon": 37.55, "lat": 0.4, "label_x": 416, "label_y": 83,
+     "source": "https://data.worldbank.org/country/Kenya",
+     "note": "About 1 in 3 people used the internet in 2024.",
+     "copy": "We are exploring Kenya. There is no launch date and no applications."},
+]
+for _m in MARKETS:
+    _m["without_electricity"] = round(100 - _m["electricity"], 1)
+    _m["x"] = round((_m["lon"] - 12) * 13.5, 1)
+    _m["y"] = round((7.6 - _m["lat"]) * 13.5, 1)
+
+MAP_SOURCE = "Boundaries: Natural Earth (public domain). Data: World Bank WDI, 2024."
+MAP_SOURCES = [
+    ("Internet use (IT.NET.USER.ZS)", "https://data.worldbank.org/indicator/IT.NET.USER.ZS"),
+    ("Access to electricity (EG.ELC.ACCS.ZS)", "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS"),
+    ("Natural Earth boundaries", "https://www.naturalearthdata.com/"),
+]
+
+# "Why Tenga" facts. Separate indicators with their own sources and dates.
+WHY_FACTS = [
+    {"figure": "87%", "caption": "of Malawi's population had 4G coverage in 2025.", "source": "gsma"},
+    {"figure": "About 4 in 5", "caption": "people in Malawi lived within mobile broadband coverage but did not use mobile internet.", "source": "gsma"},
+    {"figure": "Most Malawians", "caption": "still lack access to electricity.", "source": "worldbank"},
+]
+WHY_SOURCES = {
+    "gsma": ("GSMA, Malawi mobile internet findings, August 2026",
+             "https://www.gsma.com/newsroom/press-release/80-of-malawians-remain-offline-despite-coverage-new-gsma-report-highlights-path-to-inclusive-digital-access-and-mwk-1-1-trillion-growth/"),
+    "worldbank": ("World Bank, Malawi electricity access feature, 13 May 2026 (25.9% access including grid and off-grid)",
+                  "https://www.worldbank.org/en/news/feature/2026/05/13/in-malawi-expanded-electricity-access-is-improving-livelihood-and-creating-business-opportunities"),
+}
+
+# The public brand row always shows these, whatever is in stock (HQ still decides
+# what is sold). Order: itel, TECNO, Samsung.
+PUBLIC_BRAND_ROW = ("Itel", "Tecno", "Samsung")
 
 
 def _get_landing_stats():
@@ -117,14 +233,31 @@ def _landing_context(request, *, section="", support_form=None):
     valid_categories = {value for value, _label in WebsiteEnquiryForm.CATEGORY_CHOICES}
     if support_form is None:
         initial = {"category": initial_category} if initial_category in valid_categories else None
-        support_form = WebsiteEnquiryForm(initial=initial)
+        support_form = WebsiteEnquiryForm(initial=initial or {})
     offers = _get_public_phone_offers()
+    selected_id = request.GET.get("offer") or (support_form.data.get("offer") if support_form.is_bound else "")
+    selected = selected_offer_summary(selected_id, request.GET.get("v")) if selected_id else None
+    if selected and not support_form.is_bound:
+        support_form.initial.update({
+            "offer": selected["id"], "offer_version": selected["version"],
+            "category": WebsiteEnquiryForm.CATEGORY_APPLICATION,
+            "subject": f"Phone enquiry: {selected['name']}",
+        })
     return {
         "section": section,
         "support_form": support_form,
         "support_email": settings.TENGA_SUPPORT_EMAIL,
         "support_success": request.GET.get("support") == "sent",
         "public_phone_offers": offers,
+        "public_brands": _public_brands(offers),
+        "hero_offer": _hero_offer(offers),
+        "selected_offer": selected,
+        "selected_offer_id": selected["id"] if selected else "",
+        "markets": MARKETS,
+        "map_source": MAP_SOURCE,
+        "map_sources": MAP_SOURCES,
+        "why_facts": WHY_FACTS,
+        "why_sources": WHY_SOURCES,
     }
 
 
@@ -174,6 +307,29 @@ def _support_rate_limited(request):
     return count > settings.TENGA_SUPPORT_RATE_LIMIT
 
 
+def _offer_lines(form):
+    """The selected phone, revalidated against the live catalogue at send time."""
+    offer_id = form.cleaned_data.get("offer")
+    if not offer_id:
+        return []
+    current = selected_offer_summary(offer_id, form.cleaned_data.get("offer_version"))
+    if current is None:
+        return ["", f"Selected phone: offer #{offer_id} (no longer on sale)"]
+    lines = ["", f"Selected phone: {current['name']} (offer #{current['id']}, price version {current['version']})",
+             f"Current terms: {current['summary']}"]
+    if current["changed"]:
+        lines.append("Note: the price changed after the customer viewed it. Confirm the current terms with them.")
+    return lines
+
+
+def _enquiry_recipient(category):
+    """Solar quote requests go to the solar team's inbox when one is configured
+    (TENGA_SOLAR_ENQUIRY_EMAIL); everything else, and solar without it, to support."""
+    if category == WebsiteEnquiryForm.CATEGORY_SOLAR:
+        return getattr(settings, "TENGA_SOLAR_ENQUIRY_EMAIL", "") or settings.TENGA_SUPPORT_EMAIL
+    return settings.TENGA_SUPPORT_EMAIL
+
+
 def _send_support_enquiry(request, form):
     category_label = form.category_label
     subject = (
@@ -195,6 +351,7 @@ def _send_support_enquiry(request, form):
             f"Consent: {'Yes' if form.cleaned_data['consent'] else 'No'}",
             f"Submitted at: {timezone.now().isoformat()}",
             f"Originating page: {originating_page}",
+            *_offer_lines(form),
             "",
             "Message:",
             form.cleaned_data["message"],
@@ -204,7 +361,7 @@ def _send_support_enquiry(request, form):
         subject=subject,
         body=body,
         from_email=settings.DEFAULT_FROM_EMAIL,
-        to=[settings.TENGA_SUPPORT_EMAIL],
+        to=[_enquiry_recipient(form.cleaned_data.get("category"))],
         reply_to=[form.cleaned_data["email"]],
     )
     return email.send(fail_silently=False)

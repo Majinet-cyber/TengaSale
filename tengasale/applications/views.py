@@ -43,7 +43,7 @@ from .flow_helpers import (
     stored_file_exists,
     work_step_complete,
 )
-from .kyc_utils import process_kyc_upload
+from .kyc_utils import KYCImageError, process_kyc_upload
 from .models import ApplicationCorrectionToken, ApplicationFieldReview, FinancingApplication
 
 logger = logging.getLogger("tengasale.applications")
@@ -470,12 +470,19 @@ def kyc_capture(request, app_id):
 
     if request.method == "POST":
         form = KYCForm(request.POST, request.FILES, instance=app)
+        processed = {}
         if form.is_valid():
-            app = form.save(commit=False)
             for field_name in KYC_IMAGE_FIELDS:
                 uploaded = request.FILES.get(field_name)
                 if uploaded:
-                    setattr(app, field_name, process_kyc_upload(uploaded, field_name))
+                    try:
+                        processed[field_name] = process_kyc_upload(uploaded, field_name)
+                    except KYCImageError as exc:
+                        form.add_error(field_name if field_name in form.fields else None, str(exc))
+        if form.is_valid():
+            app = form.save(commit=False)
+            for field_name, processed_file in processed.items():
+                setattr(app, field_name, processed_file)
             app.status = "kyc"
             app.save()
             app.refresh_from_db()
@@ -550,31 +557,48 @@ def kyc_save_image(request, app_id):
     if not uploaded_file:
         return JsonResponse({"error": "No image uploaded."}, status=400)
 
-    allowed_types = {"image/jpeg", "image/png", "image/webp"}
-    content_type = getattr(uploaded_file, "content_type", None)
-    if content_type and content_type not in allowed_types:
-        return JsonResponse({"error": "Upload a JPEG, PNG, or WebP image."}, status=400)
+    # Content is checked by decoding it (process_kyc_upload); the browser's
+    # content-type is only a hint and is not trusted.
+    try:
+        processed = process_kyc_upload(uploaded_file, field_name)
+    except KYCImageError as exc:
+        logger.info("KYC photo rejected app_id=%s field=%s", app.id, field_name)
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
 
-    processed = process_kyc_upload(uploaded_file, field_name)
+    # A late response from an older retake must not replace a newer one.
+    try:
+        capture_seq = int(request.POST.get("capture_seq") or 0)
+    except ValueError:
+        capture_seq = 0
+    if capture_seq:
+        from django.core.cache import cache
+
+        seq_key = f"kyc-seq:{app.pk}:{field_name}"
+        latest = cache.get(seq_key) or 0
+        if capture_seq < latest:
+            return JsonResponse({"ok": False, "stale": True, "error": "A newer photo was already saved."}, status=409)
+        cache.set(seq_key, capture_seq, 6 * 3600)
+    previous = getattr(app, field_name)
+    previous_name = previous.name if previous else ""
     setattr(app, field_name, processed)
     app.save(update_fields=[field_name])
     image = getattr(app, field_name)
     if not stored_file_exists(image):
-        logger.warning("KYC upload did not persist app_id=%s field=%s name=%s", app.id, field_name, getattr(image, "name", ""))
-        return JsonResponse({"error": "Photo did not save. Please retake or upload it again."}, status=500)
+        logger.warning("KYC upload did not persist app_id=%s field=%s", app.id, field_name)
+        # Keep the previous photo until the replacement really exists.
+        setattr(app, field_name, previous_name or None)
+        app.save(update_fields=[field_name])
+        return JsonResponse({"ok": False, "error": "Photo did not save. Keep this screen open and tap Retry."}, status=500)
 
     relative_url = image.url
     media_url = request.build_absolute_uri(relative_url)
-    logger.info(
-        "Photo uploaded app_id=%s field=%s url=%s name=%s",
-        app.id,
-        field_name,
-        media_url,
-        image.name,
-    )
+    logger.info("KYC photo saved app_id=%s field=%s", app.id, field_name)
     preview_version = str(int(time.time() * 1000))
     return JsonResponse({
         "ok": True,
+        "capture_seq": capture_seq,
+        "width": image.width,
+        "height": image.height,
         "field": field_name,
         "url": media_url,
         "relative_url": relative_url,

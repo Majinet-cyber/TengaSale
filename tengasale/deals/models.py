@@ -2,9 +2,27 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+
+
+def deposit_policy_bounds():
+    """The one deposit policy (TENGA_DEPOSIT_PERCENT_MIN/MAX), shared with the HQ
+    pricing service. A deliberate 0% is valid wherever the policy allows it."""
+    from django.conf import settings
+
+    return (
+        Decimal(str(getattr(settings, "TENGA_DEPOSIT_PERCENT_MIN", "13"))),
+        Decimal(str(getattr(settings, "TENGA_DEPOSIT_PERCENT_MAX", "16"))),
+    )
+
+
+def validate_deposit_policy(value):
+    from django.core.exceptions import ValidationError
+
+    low, high = deposit_policy_bounds()
+    if value is not None and not low <= value <= high:
+        raise ValidationError(f"Deposit policy allows {low:g}% to {high:g}%.")
 
 class DeviceBrand(models.Model):
     name = models.CharField(max_length=100, unique=True)
@@ -69,7 +87,7 @@ class DeviceDeal(models.Model):
         max_digits=5,
         decimal_places=2,
         default=13,
-        validators=[MinValueValidator(Decimal("13")), MaxValueValidator(Decimal("16"))],
+        validators=[validate_deposit_policy],
     )
     loan_multiplier = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("2.5"))
     term_months = models.PositiveIntegerField(default=12)
@@ -136,6 +154,13 @@ class DeviceDeal(models.Model):
     )
     published_at = models.DateTimeField(null=True, blank=True)
     price_effective_at = models.DateTimeField(null=True, blank=True)
+    # HQ edits saved as a draft on a live offer. Never used for quotes until published.
+    pending_changes = models.JSONField(default=dict, blank=True)
+    pending_base_version = models.PositiveIntegerField(null=True, blank=True)
+    pending_saved_at = models.DateTimeField(null=True, blank=True)
+    pending_saved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
 
     # Operations
     stock_status = models.CharField(max_length=20, choices=STOCK_CHOICES, default=STOCK_IN)
@@ -233,10 +258,11 @@ class DeviceDeal(models.Model):
         errors = {}
 
         if self.deposit_percent is not None:
-            if self.deposit_percent < Decimal("13"):
-                errors["deposit_percent"] = "Deposit percent cannot be below 13%."
-            elif self.deposit_percent > Decimal("16"):
-                errors["deposit_percent"] = "Deposit percent cannot be above 16%."
+            low, high = deposit_policy_bounds()
+            if self.deposit_percent < low:
+                errors["deposit_percent"] = f"Deposit percent cannot be below {low:g}%."
+            elif self.deposit_percent > high:
+                errors["deposit_percent"] = f"Deposit percent cannot be above {high:g}%."
 
         if (
             self.min_cash_price is not None

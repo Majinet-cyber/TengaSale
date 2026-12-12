@@ -4,7 +4,7 @@
 {% block topbar %}{% include "partials/tenga_topbar.html" with home_url="hq_dashboard" title="Edit price" %}{% endblock %}
 {% block content %}
 <div class="tg-page tg-editor" data-testid="hq-product-editor">
-  <a class="tg-back" href="{% url 'hq_products' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Products &amp; Pricing</a>
+  <a class="tg-back" href="{% url 'hq_products' %}{% if return_query %}?{{ return_query }}{% endif %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Products &amp; Pricing</a>
 
   <section class="tg-product-head" aria-labelledby="product-title">
     {% device_photo deal "hero" eager=True %}
@@ -22,6 +22,13 @@
     <p>Saved now: {{ conflict.cash_price|mwk }} cash, {{ conflict.deposit|mwk }} deposit, {{ conflict.installment|mwk }}/{{ conflict.frequency_label }}. Your edits below were not saved.</p>
   </section>
   {% endif %}
+  {% if pending %}
+  <section class="tg-callout tg-callout--info" data-testid="pending-draft">
+    <strong>Draft not yet live</strong>
+    <p>Saved {{ deal.pending_saved_at|date:"j M Y H:i" }}{% if deal.pending_saved_by %} by {{ deal.pending_saved_by.get_full_name|default:deal.pending_saved_by.username }}{% endif %}. Customers still see the live offer: {{ live_offer.cash_price|mwk }} cash, {{ live_offer.deposit|mwk }} deposit, {{ live_offer.installment|mwk }} per {{ live_offer.frequency_label|lower }}, total {{ live_offer.total_payable|mwk }}.</p>
+    {% if pending_stale %}<p><strong>The live offer changed after this draft was saved.</strong> Check the values before publishing.</p>{% endif %}
+  </section>
+  {% endif %}
   {% if blockers and deal.publication_status != "published" %}
   <section class="tg-callout tg-callout--warn" id="publish-blockers" data-testid="publish-blockers"><strong>Before publishing</strong><ul>{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul></section>
   {% elif blockers %}
@@ -32,6 +39,7 @@
   <form method="post" class="tg-form" id="price-form" data-single-submit data-quote-url="{% url 'hq_product_quote' deal.pk %}" novalidate>
     {% csrf_token %}
     <input type="hidden" name="pricing_version" value="{{ deal.pricing_version }}">
+    <input type="hidden" name="return_query" value="{{ return_query }}">
 
     <section class="tg-panel" aria-labelledby="price-title">
       <h2 id="price-title">Price and plan</h2>
@@ -108,16 +116,23 @@
       </div>
     </details>
 
-    <p class="tg-help">Saving creates version {{ deal.pricing_version|add:1 }} for new quotes. {% if linked_applications %}{{ linked_applications }} existing application{{ linked_applications|pluralize }} keep the quote they were given; signed contracts never change.{% else %}No applications use this offer yet.{% endif %}</p>
+    <p class="tg-help">{% if is_live %}<strong>Save &amp; publish</strong> creates version {{ deal.pricing_version|add:1 }} for new quotes; <strong>Save draft</strong> keeps the live offer unchanged.{% else %}Publishing creates version {{ deal.pricing_version|add:1 }} for new quotes.{% endif %} {% if linked_applications %}{{ linked_applications }} existing application{{ linked_applications|pluralize }} keep the quote they were given; signed contracts never change.{% else %}No applications use this offer yet.{% endif %}</p>
 
     <div class="tg-sticky-actions">
-      <button type="submit" name="action" value="save" class="tg-btn tg-btn--secondary" data-testid="save-price">Save</button>
-      {% if deal.publication_status == "published" %}
-        <button type="submit" name="action" value="unpublish" class="tg-btn tg-btn--ghost">Unpublish</button>
+      {% if is_live %}
+        <button type="submit" name="action" value="draft" class="tg-btn tg-btn--secondary" data-testid="save-price">Save draft</button>
+        <button type="submit" name="action" value="publish" class="tg-btn tg-btn--primary" data-testid="publish-price">Save &amp; publish</button>
       {% else %}
+        <button type="submit" name="action" value="save" class="tg-btn tg-btn--secondary" data-testid="save-price">Save draft</button>
         <button type="submit" name="action" value="publish" class="tg-btn tg-btn--primary" data-testid="publish-price" {% if blockers %}aria-describedby="publish-blockers"{% endif %}>Save &amp; publish</button>
       {% endif %}
     </div>
+    {% if is_live or pending %}
+    <div class="tg-secondary-actions">
+      {% if pending %}<button type="submit" name="action" value="discard" class="tg-btn tg-btn--ghost tg-btn--sm" formnovalidate>Discard draft</button>{% endif %}
+      {% if is_live %}<button type="submit" name="action" value="unpublish" class="tg-btn tg-btn--ghost tg-btn--sm">Take off sale</button>{% endif %}
+    </div>
+    {% endif %}
   </form>
 
   <section class="tg-panel" aria-labelledby="history-title">

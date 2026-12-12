@@ -17,7 +17,8 @@ from accounts.decorators import hq_required
 from .catalog import brand_filter_options, hq_catalogue
 from .device_media import photo_choices_for
 from .models import DeviceBrand, DeviceDeal
-from .pricing import PriceConflict, deposit_bounds, parse_price_form, preview_quote, save_pricing, create_draft
+from .pricing import (PriceConflict, create_draft, deposit_bounds, discard_pending_draft, parse_price_form,
+                      preview_quote, save_pending_draft, save_pricing)
 from .quote import quote_for_deal
 
 
@@ -41,7 +42,8 @@ def hq_products(request):
     rows = [{"deal": d, "quote": quote_for_deal(d), "blockers": d.publication_blockers(), "warnings": d.pricing_warnings()}
             for d in deals]
     return render(request, "deals/hq_products.html", {
-        "rows": rows, "q": search, "brand": brand, "status": status,
+        "rows": rows, "q": search, "brand": brand, "status": status, "saved": (request.GET.get("saved") or "")[:12],
+        "list_query": _list_query(request.GET),
         "brands": brand_filter_options(), "counts": _status_counts(),
         "all_brands": DeviceBrand.objects.filter(is_active=True).order_by("name"),
         "page_heading": "Products & Pricing",
@@ -68,8 +70,29 @@ def hq_product_new(request):
     return redirect("hq_product_edit", deal_id=deal.pk)
 
 
+def _list_query(source) -> str:
+    """Only the product list's own filters survive the round trip (no open redirect)."""
+    from urllib.parse import parse_qs, urlencode
+
+    if isinstance(source, str):
+        source = {k: v[0] for k, v in parse_qs(source).items()}
+    return urlencode({k: str(source.get(k))[:80] for k in ("q", "brand", "status") if source.get(k)})
+
+
+def _back_to_list(request, deal_pk, **extra):
+    query = _list_query(request.POST.get("return_query") or "")
+    params = "&".join(p for p in (query, f"saved={deal_pk}") if p)
+    return redirect(f"{reverse('hq_products')}?{params}")
+
+
 def _editor_context(request, deal, form=None, offer=None, conflict=None):
     low, high = deposit_bounds()
+    pending_stale = False
+    if form is None and deal.pending_changes:
+        # Reopen the editor on the saved draft, not on the live terms.
+        form = parse_price_form({**deal.pending_changes, "pricing_version": deal.pricing_version}, deal)
+        pending_stale = deal.pending_base_version not in (None, deal.pricing_version)
+    live = quote_for_deal(deal) if deal.pending_changes else None
     if offer is None:
         offer = preview_quote(deal, form) if form is not None else quote_for_deal(deal)
     return {
@@ -82,6 +105,9 @@ def _editor_context(request, deal, form=None, offer=None, conflict=None):
         "condition_choices": DeviceDeal.CONDITION_CHOICES, "term_choices": (3, 6, 12),
         "linked_applications": deal.financingapplication_set.count(),
         "page_heading": "Edit price",
+        "pending": bool(deal.pending_changes), "pending_stale": pending_stale, "live_offer": live,
+        "is_live": deal.publication_status == DeviceDeal.STATUS_PUBLISHED,
+        "return_query": _list_query(request.POST.get("return_query") or request.GET.get("from") or ""),
     }
 
 
@@ -97,6 +123,21 @@ def hq_product_edit(request, deal_id):
         if not form.is_valid:
             messages.error(request, "Check the highlighted fields. Nothing was saved.")
         return render(request, "deals/hq_product_edit.html", _editor_context(request, deal, form), status=200 if form.is_valid else 400)
+
+    if action == "discard":
+        discard_pending_draft(deal.pk, user=request.user)
+        messages.success(request, "Draft discarded. The live offer is unchanged.")
+        return redirect(reverse("hq_product_edit", args=[deal.pk]))
+    if action in ("save", "draft") and deal.publication_status == DeviceDeal.STATUS_PUBLISHED:
+        try:
+            save_pending_draft(deal.pk, form, user=request.user)
+        except PriceConflict as exc:
+            messages.error(request, "Someone saved a newer version of this offer while you were editing. "
+                                    "Your values are kept below; compare with the saved offer and save again.")
+            return render(request, "deals/hq_product_edit.html",
+                          _editor_context(request, exc.current, form, conflict=quote_for_deal(exc.current)), status=409)
+        messages.success(request, f"Draft saved. The live offer for {deal.display_name} is unchanged until you choose Save & publish.")
+        return _back_to_list(request, deal.pk)
 
     publish_action = {"publish": "publish", "unpublish": "unpublish", "retire": "retire"}.get(action, "keep")
     try:
@@ -119,7 +160,9 @@ def hq_product_edit(request, deal_id):
         when = "now" if deal.publication_status == DeviceDeal.STATUS_PUBLISHED else "when published"
         messages.success(request, f"Saved {deal.display_name} (version {deal.pricing_version}). New quotes use this price {when}; "
                                   "existing applications keep the quote they were given.")
-    return redirect(reverse("hq_product_edit", args=[deal.pk]))
+    if change is None:
+        return redirect(reverse("hq_product_edit", args=[deal.pk]))
+    return _back_to_list(request, deal.pk)
 
 
 @hq_required

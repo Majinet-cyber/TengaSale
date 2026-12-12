@@ -3,101 +3,22 @@
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/tengasale.css' %}">
+<link rel="stylesheet" href="{% static 'css/kyc-capture.css' %}?v=1.0.0">
 
-<div class="application-flow-page application-flow-page--desktop-workspace">
+<div class="application-flow-page application-flow-page--desktop-workspace kyc-flow">
 {% include "applications/partials/stepper.html" with current_step=3 %}
 <p class="tenga-page-header__eyebrow t-type-section-label t-type-section-label--brand">Application {{ app.application_number|default:app.id }}</p>
-<h1 class="greeting">KYC &amp; Documents</h1>
-<p class="text-muted small" style="margin-top:-8px;margin-bottom:18px;">Step 3 — ID photos &amp; customer selfie</p>
+<h1 class="greeting">ID and customer photo</h1>
+<p class="text-muted small kyc-flow__lead">ID front, ID back, then the customer photo. Photos are saved to this application only.</p>
 
 {% include "applications/partials/didit_kyc_card.html" with app=app kyc_status_label=kyc_status_label %}
 
-<div class="kyc-step-indicator" id="kyc-step-indicator" aria-label="KYC progress">
-    <div class="kyc-step-dot {% if app.customer_face_image %}done{% else %}current{% endif %}" data-step-dot="0">
-        <div class="kyc-step-circle">
-            {% if app.customer_face_image %}
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-            {% else %}1{% endif %}
-        </div>
-        <span class="kyc-step-label">Selfie</span>
-    </div>
-    <div class="kyc-step-dot {% if app.id_front_image %}done{% elif app.customer_face_image %}current{% else %}pending{% endif %}" data-step-dot="1">
-        <div class="kyc-step-circle">
-            {% if app.id_front_image %}
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-            {% else %}2{% endif %}
-        </div>
-        <span class="kyc-step-label">ID Front</span>
-    </div>
-    <div class="kyc-step-dot {% if app.id_back_image %}done{% elif app.id_front_image %}current{% else %}pending{% endif %}" data-step-dot="2">
-        <div class="kyc-step-circle">
-            {% if app.id_back_image %}
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-            {% else %}3{% endif %}
-        </div>
-        <span class="kyc-step-label">ID Back</span>
-    </div>
-    <div class="kyc-step-dot {% if kyc_complete %}done{% else %}pending{% endif %}" data-step-dot="3">
-        <div class="kyc-step-circle">
-            {% if kyc_complete %}
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-            {% else %}4{% endif %}
-        </div>
-        <span class="kyc-step-label">Review</span>
-    </div>
-</div>
-
-
-<div class="kyc-confirm-overlay" id="kyc-confirm-modal" hidden aria-modal="true" role="dialog" aria-labelledby="kyc-confirm-title">
-    <div class="kyc-confirm-card">
-        <h3 id="kyc-confirm-title" class="kyc-confirm-title" data-confirm-title>Is the image clear?</h3>
-        <p class="kyc-confirm-hint" data-confirm-hint>Make sure there is no blur or glare.</p>
-        <img src="" alt="Preview" class="kyc-confirm-preview" data-confirm-img>
-
-        <ul class="kyc-id-checklist" id="kyc-id-checklist" style="display:none; list-style:none; margin:8px 0; padding:0; font-size:13px; color:#374151;">
-            <li style="margin-bottom:5px;">☐ All 4 corners visible</li>
-            <li style="margin-bottom:5px;">☐ No glare or reflections</li>
-            <li style="margin-bottom:5px;">☐ Text is clearly readable</li>
-            <li style="margin-bottom:5px;">☐ Not blurry</li>
-            <li style="margin-bottom:5px;">☐ Correct document type</li>
-        </ul>
-        <div class="yes-no-row" style="margin-top:16px;">
-            <button type="button" class="btn-no" id="kyc-confirm-no" data-confirm-no>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                No, retake
-            </button>
-            <button type="button" class="btn-yes" id="kyc-confirm-yes" data-confirm-yes>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-                Yes, submit
-            </button>
-        </div>
-    </div>
-</div>
-
-
-<div class="kyc-confirm-overlay" id="camera-permission-modal" hidden role="dialog" aria-label="Camera permission error">
-    <div class="kyc-confirm-card">
-        <div class="camera-permission-card" style="background:none; border:none; padding:0;">
-            <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" style="margin:0 auto 12px; display:block;"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><line x1="2" y1="2" x2="22" y2="22" stroke="#dc2626"/></svg>
-            <h3 style="color:#dc2626; font-size:15px; margin:0 0 8px; text-align:center;">Camera Access Required</h3>
-            <p style="font-size:13px; color:#374151; margin:0 0 12px; text-align:center;">
-                Please allow camera access in your browser settings and try again.
-            </p>
-            <p style="font-size:12px; color:#6b7280; text-align:center; margin-bottom:16px;">
-                In Chrome: tap the camera icon in the address bar → Allow.<br>
-                In Safari: Settings → Safari → Camera → Allow.
-            </p>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:10px;">
-            <button type="button" class="action-btn-large primary" id="camera-retry-btn">
-                <span class="btn-label" style="text-align:center;">Retry Camera</span>
-            </button>
-            <button type="button" class="action-btn-large outline" id="camera-file-btn">
-                <span class="btn-label" style="text-align:center;">Upload from Gallery</span>
-            </button>
-        </div>
-    </div>
-</div>
+<ol class="kyc-step-indicator" id="kyc-step-indicator" aria-label="Photo steps">
+    <li class="kyc-step-dot {% if app.id_front_image %}done{% endif %}" data-step-dot="id_front"><button type="button" data-goto="id_front" class="kyc-step-circle" aria-label="ID front">1</button><span class="kyc-step-label">ID front</span></li>
+    <li class="kyc-step-dot {% if app.id_back_image %}done{% endif %}" data-step-dot="id_back"><button type="button" data-goto="id_back" class="kyc-step-circle" aria-label="ID back">2</button><span class="kyc-step-label">ID back</span></li>
+    <li class="kyc-step-dot {% if app.customer_face_image %}done{% endif %}" data-step-dot="customer_face"><button type="button" data-goto="customer_face" class="kyc-step-circle" aria-label="Customer photo">3</button><span class="kyc-step-label">Customer</span></li>
+    <li class="kyc-step-dot {% if kyc_complete %}done{% endif %}" data-step-dot="review"><button type="button" data-goto="review" class="kyc-step-circle" aria-label="Review">4</button><span class="kyc-step-label">Review</span></li>
+</ol>
 
 <form method="post" enctype="multipart/form-data" class="kyc-form" data-kyc-form
     data-app-id="{{ app.id }}"
@@ -109,310 +30,74 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
 
-
-    <section class="kyc-guided-step{% if not app.customer_face_image %} active{% else %}{% if not app.id_front_image %} active{% endif %}{% endif %}"
-             id="kyc-step-0"
-             data-kyc-section
-             data-step="0"
-             data-existing="{% if app.customer_face_image %}true{% else %}false{% endif %}"
-             data-default-facing="user"
-             data-confirm-title="Is the customer's face clear?"
-             data-confirm-hint="Face fills the frame, eyes open, no blur, good lighting."
-             data-confirm-type="selfie">
-
-        <div class="kyc-section-header">
-            <div class="kyc-section-info">
-                <div class="kyc-section-icon kyc-icon-face">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/></svg>
-                </div>
-                <div>
-                    <h2>Step 1 — Customer Face</h2>
-                    <p class="text-muted">Front camera · Live selfie</p>
-                </div>
-            </div>
-            <span class="capture-status{% if app.customer_face_image %} captured{% endif %}" data-status>
-                {% if app.customer_face_image %}Captured{% else %}Required{% endif %}
-            </span>
+    {# ── 1. ID front ─────────────────────────────────────────────────── #}
+    <section class="kyc-guided-step kyc-slot" id="kyc-step-id_front" data-kyc-section data-slot="id_front"
+             data-existing="{% if app.id_front_image %}true{% else %}false{% endif %}" data-default-facing="environment">
+        <header class="kyc-section-header">
+            <div><h2>ID front</h2><p class="text-muted">Rear camera · hold the card flat and horizontal</p></div>
+            <span class="capture-status{% if app.id_front_image %} captured{% endif %}" data-status>{% if app.id_front_image %}Captured{% else %}Required{% endif %}</span>
+        </header>
+        <div class="kyc-preview kyc-preview--card{% if app.id_front_image %} is-visible{% endif %}" data-preview-card>
+            <img src="{% if app.id_front_image %}{{ app.id_front_image|media_url }}{% endif %}" alt="ID Front preview" data-preview-image data-preview-for="id_front" class="kyc-preview-img kyc-id-front-preview" {% if not app.id_front_image %}hidden{% endif %}>
         </div>
-
-
-        <div class="kyc-mode-pill" id="agent-mode-row-0">
-            <button type="button" class="kyc-mode-btn kyc-mode-btn--active" id="kyc-mode-customer-0" data-mode-customer>
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/></svg>
-                Customer Mode
-            </button>
-            <button type="button" class="kyc-mode-btn" id="kyc-mode-agent-0" data-mode-agent>
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                Agent Mode
-            </button>
-            <input type="checkbox" id="agent-mode-toggle-0" style="display:none;" data-agent-mode aria-hidden="true">
+        <p class="kyc-slot__error" data-slot-error role="alert" hidden></p>
+        <div class="kyc-file-field">{{ form.id_front_image }}{{ form.id_front_image.errors }}</div>
+        <div class="kyc-slot__actions">
+            <button type="button" class="action-btn-large primary" data-open-camera><span class="btn-label">{% if app.id_front_image %}Retake{% else %}Capture ID front{% endif %}</span></button>
+            <button type="button" class="action-btn-large outline" data-upload-photo><span class="btn-label">Upload photo</span></button>
         </div>
-        <p class="kyc-mode-desc" id="kyc-mode-desc-0">Customer holds the phone — front camera</p>
-
-        <div class="kyc-instruction-tips">
-            <div class="kyc-tip">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-                Good lighting
-            </div>
-            <div class="kyc-tip">Face centred in frame</div>
-            <div class="kyc-tip">Eyes open, no glasses</div>
-        </div>
-
-        <div class="kyc-file-field">
-            {{ form.customer_face_image }}
-            {{ form.customer_face_image.errors }}
-        </div>
-
-        <div class="kyc-preview{% if app.customer_face_image %} is-visible{% endif %}" data-preview-card>
-            {% if app.customer_face_image %}
-                <img src="{{ app.customer_face_image|media_url }}" alt="Customer Face preview" data-preview-image class="kyc-preview-img">
-            {% else %}
-                <img src="" alt="Customer Face preview" data-preview-image class="kyc-preview-img" style="display:none;">
-            {% endif %}
-            <div class="kyc-preview-meta">
-                <strong>Customer Face</strong>
-                <span class="capture-status captured">✓ Captured</span>
-            </div>
-            <button type="button" class="recapture-button" data-recapture-button>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.96"/></svg>
-                Retake
-            </button>
-        </div>
-
-        <div class="camera-panel" data-camera-panel hidden>
-            <div class="camera-frame-wrapper">
-                <video playsinline autoplay muted data-camera-video style="aspect-ratio:3/4;"></video>
-            </div>
-            <p style="text-align:center; color:#374151; padding:8px 0 4px; font-size:13px; font-weight:600;">Make sure the customer's face is clear and well lit.</p>
-            <div class="camera-save-row">
-                <button type="button" class="camera-switch-btn" data-switch-camera aria-label="Switch camera" style="display:none;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-7"/><path d="m21 3-4 4 4 4"/><path d="M4 17h7"/><path d="m3 21 4-4-4-4"/></svg>
-                    Switch
-                </button>
-                <p class="camera-msg" data-camera-msg style="margin:0; font-size:12px; color:#ef4444; flex:1; text-align:center;"></p>
-                <button type="button" class="action-btn-large primary" data-save-capture style="max-width:160px; min-height:46px; font-size:14px;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                    <span class="btn-label">Take Selfie</span>
-                </button>
-            </div>
-        </div>
-
-        <button type="button" class="action-btn-large primary" data-capture-button {% if app.customer_face_image %}style="display:none;"{% endif %}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span class="btn-label">Capture Selfie</span>
-        </button>
-
-
-        <button type="button" class="action-btn-large secondary kyc-next-btn" id="next-to-step-1" data-next-to="1"{% if not app.customer_face_image %} hidden{% endif %}>
-            <span class="btn-label">Next: ID Front →</span>
-        </button>
+        <div class="kyc-slot__nav"><span></span><button type="button" class="action-btn-large secondary" data-goto="id_back"{% if not app.id_front_image %} hidden{% endif %}><span class="btn-label">Next: ID back</span></button></div>
     </section>
 
-
-    <section class="kyc-guided-step{% if app.customer_face_image and not app.id_front_image %} active{% endif %}"
-             id="kyc-step-1"
-             data-kyc-section
-             data-step="1"
-             data-existing="{% if app.id_front_image %}true{% else %}false{% endif %}"
-             data-default-facing="environment"
-             data-confirm-title="Is the ID front clear and readable?"
-             data-confirm-hint="All corners visible, no glare, text clearly readable."
-             data-confirm-type="id">
-
-        <div class="kyc-section-header">
-            <div class="kyc-section-info">
-                <div class="kyc-section-icon kyc-icon-id">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                </div>
-                <div>
-                    <h2>Step 2 — ID Front</h2>
-                    <p class="text-muted">Rear camera · Front of National ID</p>
-                </div>
-            </div>
-            <span class="capture-status{% if app.id_front_image %} captured{% endif %}" data-status>
-                {% if app.id_front_image %}Captured{% else %}Required{% endif %}
-            </span>
+    {# ── 2. ID back ──────────────────────────────────────────────────── #}
+    <section class="kyc-guided-step kyc-slot" id="kyc-step-id_back" data-kyc-section data-slot="id_back"
+             data-existing="{% if app.id_back_image %}true{% else %}false{% endif %}" data-default-facing="environment">
+        <header class="kyc-section-header">
+            <div><h2>ID back</h2><p class="text-muted">Turn the card over · same frame</p></div>
+            <span class="capture-status{% if app.id_back_image %} captured{% endif %}" data-status>{% if app.id_back_image %}Captured{% else %}Required{% endif %}</span>
+        </header>
+        <div class="kyc-preview kyc-preview--card{% if app.id_back_image %} is-visible{% endif %}" data-preview-card>
+            <img src="{% if app.id_back_image %}{{ app.id_back_image|media_url }}{% endif %}" alt="ID Back preview" data-preview-image data-preview-for="id_back" class="kyc-preview-img kyc-id-back-preview" {% if not app.id_back_image %}hidden{% endif %}>
         </div>
-
-        <div class="kyc-instruction-tips">
-            <div class="kyc-tip">Good lighting, no glare</div>
-            <div class="kyc-tip">All 4 corners visible</div>
-            <div class="kyc-tip">Text clearly readable</div>
+        <p class="kyc-slot__error" data-slot-error role="alert" hidden></p>
+        <div class="kyc-file-field">{{ form.id_back_image }}{{ form.id_back_image.errors }}</div>
+        <div class="kyc-slot__actions">
+            <button type="button" class="action-btn-large primary" data-open-camera><span class="btn-label">{% if app.id_back_image %}Retake{% else %}Capture ID back{% endif %}</span></button>
+            <button type="button" class="action-btn-large outline" data-upload-photo><span class="btn-label">Upload photo</span></button>
         </div>
-        <p class="kyc-landscape-hint">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/></svg>
-            Capture the full ID card in landscape. All text must be readable.
-        </p>
-
-        <div class="kyc-file-field">
-            {{ form.id_front_image }}
-            {{ form.id_front_image.errors }}
-        </div>
-
-        <div class="kyc-preview{% if app.id_front_image %} is-visible{% endif %}" data-preview-card>
-            {% if app.id_front_image %}
-                <img src="{{ app.id_front_image|media_url }}" alt="ID Front preview" data-preview-image class="kyc-preview-img kyc-id-front-preview">
-            {% else %}
-                <img src="" alt="ID Front preview" data-preview-image class="kyc-preview-img kyc-id-front-preview" style="display:none;">
-            {% endif %}
-            <div class="kyc-preview-meta">
-                <strong>ID Front</strong>
-                <span class="capture-status captured">✓ Captured</span>
-            </div>
-            <button type="button" class="recapture-button" data-recapture-button>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.96"/></svg>
-                Retake
-            </button>
-        </div>
-
-        <div class="camera-panel" data-camera-panel hidden>
-            <div class="camera-frame-wrapper">
-                <video playsinline autoplay muted data-camera-video style="aspect-ratio:4/3;"></video>
-            </div>
-            <p style="text-align:center; color:#374151; padding:8px 0 4px; font-size:13px; font-weight:600;">Make sure the front of the ID is clear and readable.</p>
-            <div class="camera-save-row">
-                <button type="button" class="camera-switch-btn" data-switch-camera aria-label="Switch camera" style="display:none;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-7"/><path d="m21 3-4 4 4 4"/><path d="M4 17h7"/><path d="m3 21 4-4-4-4"/></svg>
-                    Switch
-                </button>
-                <p class="camera-msg" data-camera-msg style="margin:0; font-size:12px; color:#ef4444; flex:1; text-align:center;"></p>
-                <button type="button" class="action-btn-large primary" data-save-capture style="max-width:160px; min-height:46px; font-size:14px;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                    <span class="btn-label">Take Photo</span>
-                </button>
-            </div>
-        </div>
-
-        <button type="button" class="action-btn-large primary" data-capture-button {% if app.id_front_image %}style="display:none;"{% endif %}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span class="btn-label">Take ID Front Photo</span>
-        </button>
-
-        <div style="display:flex; gap:10px; margin-top:12px;">
-            <button type="button" class="action-btn-large outline" data-prev-step="0" style="flex:0 0 auto; min-width:80px; max-width:100px;">
-                <span class="btn-label" style="text-align:center;">← Back</span>
-            </button>
-            <button type="button" class="action-btn-large secondary kyc-next-btn" data-next-to="2"{% if not app.id_front_image %} hidden{% endif %} style="flex:1;">
-                <span class="btn-label">Next: ID Back →</span>
-            </button>
-        </div>
+        <div class="kyc-slot__nav"><button type="button" class="action-btn-large outline" data-goto="id_front"><span class="btn-label">Back</span></button><button type="button" class="action-btn-large secondary" data-goto="customer_face"{% if not app.id_back_image %} hidden{% endif %}><span class="btn-label">Next: customer photo</span></button></div>
     </section>
 
-
-    <section class="kyc-guided-step{% if app.id_front_image and not app.id_back_image %} active{% endif %}"
-             id="kyc-step-2"
-             data-kyc-section
-             data-step="2"
-             data-existing="{% if app.id_back_image %}true{% else %}false{% endif %}"
-             data-default-facing="environment"
-             data-confirm-title="Is the ID back clear and readable?"
-             data-confirm-hint="All text readable, no glare, all corners visible."
-             data-confirm-type="id">
-
-        <div class="kyc-section-header">
-            <div class="kyc-section-info">
-                <div class="kyc-section-icon kyc-icon-id">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                </div>
-                <div>
-                    <h2>Step 3 — ID Back</h2>
-                    <p class="text-muted">Rear camera · Back of National ID</p>
-                </div>
-            </div>
-            <span class="capture-status{% if app.id_back_image %} captured{% endif %}" data-status>
-                {% if app.id_back_image %}Captured{% else %}Required{% endif %}
-            </span>
+    {# ── 3. Customer photo ───────────────────────────────────────────── #}
+    <section class="kyc-guided-step kyc-slot" id="kyc-step-customer_face" data-kyc-section data-slot="customer_face"
+             data-existing="{% if app.customer_face_image %}true{% else %}false{% endif %}" data-default-facing="user">
+        <header class="kyc-section-header">
+            <div><h2>Customer photo</h2><p class="text-muted">Head and shoulders, upright</p></div>
+            <span class="capture-status{% if app.customer_face_image %} captured{% endif %}" data-status>{% if app.customer_face_image %}Captured{% else %}Required{% endif %}</span>
+        </header>
+        <div class="kyc-mode-pill" role="group" aria-label="Who takes the photo">
+            <button type="button" class="kyc-mode-btn kyc-mode-btn--active" data-mode-customer aria-pressed="true">Customer takes it</button>
+            <button type="button" class="kyc-mode-btn" data-mode-agent aria-pressed="false">I take it</button>
+            <input type="checkbox" hidden data-agent-mode aria-hidden="true">
         </div>
-
-        <div class="kyc-instruction-tips">
-            <div class="kyc-tip">Good lighting, no glare</div>
-            <div class="kyc-tip">All 4 corners visible</div>
-            <div class="kyc-tip">All text clearly readable</div>
+        <p class="kyc-mode-desc">Customer takes the photo — front camera</p>
+        <div class="kyc-preview kyc-preview--portrait{% if app.customer_face_image %} is-visible{% endif %}" data-preview-card>
+            <img src="{% if app.customer_face_image %}{{ app.customer_face_image|media_url }}{% endif %}" alt="Customer Face preview" data-preview-image data-preview-for="customer_face" class="kyc-preview-img" {% if not app.customer_face_image %}hidden{% endif %}>
         </div>
-        <p class="kyc-landscape-hint">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/></svg>
-            Capture the full ID card in landscape. All text must be readable.
-        </p>
-
-        <div class="kyc-file-field">
-            {{ form.id_back_image }}
-            {{ form.id_back_image.errors }}
+        <p class="kyc-slot__error" data-slot-error role="alert" hidden></p>
+        <div class="kyc-file-field">{{ form.customer_face_image }}{{ form.customer_face_image.errors }}</div>
+        <div class="kyc-slot__actions">
+            <button type="button" class="action-btn-large primary" data-open-camera><span class="btn-label">{% if app.customer_face_image %}Retake{% else %}Take customer photo{% endif %}</span></button>
+            <button type="button" class="action-btn-large outline" data-upload-photo><span class="btn-label">Upload photo</span></button>
         </div>
-
-        <div class="kyc-preview{% if app.id_back_image %} is-visible{% endif %}" data-preview-card>
-            {% if app.id_back_image %}
-                <img src="{{ app.id_back_image|media_url }}" alt="ID Back preview" data-preview-image class="kyc-preview-img kyc-id-back-preview">
-            {% else %}
-                <img src="" alt="ID Back preview" data-preview-image class="kyc-preview-img kyc-id-back-preview" style="display:none;">
-            {% endif %}
-            <div class="kyc-preview-meta">
-                <strong>ID Back</strong>
-                <span class="capture-status captured">✓ Captured</span>
-            </div>
-            <button type="button" class="recapture-button" data-recapture-button>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.96"/></svg>
-                Retake
-            </button>
-        </div>
-
-        <div class="camera-panel" data-camera-panel hidden>
-            <div class="camera-frame-wrapper">
-                <video playsinline autoplay muted data-camera-video style="aspect-ratio:4/3;"></video>
-            </div>
-            <p style="text-align:center; color:#374151; padding:8px 0 4px; font-size:13px; font-weight:600;">Make sure the back of the ID is clear and readable.</p>
-            <div class="camera-save-row">
-                <button type="button" class="camera-switch-btn" data-switch-camera aria-label="Switch camera" style="display:none;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-7"/><path d="m21 3-4 4 4 4"/><path d="M4 17h7"/><path d="m3 21 4-4-4-4"/></svg>
-                    Switch
-                </button>
-                <p class="camera-msg" data-camera-msg style="margin:0; font-size:12px; color:#ef4444; flex:1; text-align:center;"></p>
-                <button type="button" class="action-btn-large primary" data-save-capture style="max-width:160px; min-height:46px; font-size:14px;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                    <span class="btn-label">Take Photo</span>
-                </button>
-            </div>
-        </div>
-
-        <button type="button" class="action-btn-large primary" data-capture-button {% if app.id_back_image %}style="display:none;"{% endif %}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span class="btn-label">Take ID Back Photo</span>
-        </button>
-
-        <div style="display:flex; gap:10px; margin-top:12px;">
-            <button type="button" class="action-btn-large outline" data-prev-step="1" style="flex:0 0 auto; min-width:80px; max-width:100px;">
-                <span class="btn-label" style="text-align:center;">← Back</span>
-            </button>
-            <button type="button" class="action-btn-large secondary kyc-next-btn" data-next-to="3"{% if not app.id_back_image %} hidden{% endif %} style="flex:1;">
-                <span class="btn-label">Review & Submit →</span>
-            </button>
-        </div>
+        <div class="kyc-slot__nav"><button type="button" class="action-btn-large outline" data-goto="id_back"><span class="btn-label">Back</span></button><button type="button" class="action-btn-large secondary" data-goto="review"{% if not app.customer_face_image %} hidden{% endif %}><span class="btn-label">Review photos</span></button></div>
     </section>
 
+    {# ── 4. Review ───────────────────────────────────────────────────── #}
+    <section class="kyc-guided-step kyc-slot" id="kyc-step-review" data-kyc-section data-slot="review">
+        <header class="kyc-section-header"><div><h2>Photos ready to attach</h2><p class="text-muted">Check each photo. Attaching returns you to the application; it does not send it for a decision.</p></div></header>
 
-    <section class="kyc-guided-step{% if kyc_complete %} active{% endif %}"
-             id="kyc-step-3"
-             data-kyc-section
-             data-step="3">
-
-        <div class="kyc-section-header">
-            <div class="kyc-section-info">
-                <div class="kyc-section-icon" style="background:var(--ts-orange-soft); color:var(--ts-orange);">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <div>
-                    <h2>Step 4 — Review &amp; Submit</h2>
-                    <p class="text-muted">Confirm all three photos look good</p>
-                </div>
-            </div>
-        </div>
-
-
-        <div class="kyc-portrait-stack">
-            {% if app.customer_face_image %}
-            {% include "includes/kyc_image_review_card.html" with label="Selfie Image" image_url=app.customer_face_image|media_url card_type="selfie" status="ready" retake_step=0 %}
-            {% else %}
-            {% include "includes/kyc_image_review_card.html" with label="Selfie Image" card_type="selfie" status="missing" retake_step=0 %}
-            {% endif %}
+        <div class="kyc-portrait-stack kyc-review-grid">
             {% if app.id_front_image %}
             {% include "includes/kyc_image_review_card.html" with label="ID Card Front" image_url=app.id_front_image|media_url card_type="id_front" status="ready" retake_step=1 %}
             {% else %}
@@ -423,723 +108,102 @@
             {% else %}
             {% include "includes/kyc_image_review_card.html" with label="ID Card Back" card_type="id_back" status="missing" retake_step=2 %}
             {% endif %}
-        </div>
-
-        <p class="next-disabled-note" data-disabled-note {% if kyc_complete %}hidden{% endif %}>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            {% if kyc_missing_labels %}
-            Missing: {{ kyc_missing_labels|join:", " }}
+            {% if app.customer_face_image %}
+            {% include "includes/kyc_image_review_card.html" with label="Customer photo" image_url=app.customer_face_image|media_url card_type="selfie" status="ready" retake_step=0 %}
             {% else %}
-            Complete all three photos to submit.
-            {% endif %}
-        </p>
-
-        <div class="kyc-review-actions-missing" data-review-missing {% if kyc_complete %}hidden{% endif %}>
-            {% if not app.customer_face_image %}
-            <button type="button" class="action-btn-large outline" data-goto-step="0">Back to Selfie</button>
-            {% endif %}
-            {% if not app.id_front_image %}
-            <button type="button" class="action-btn-large outline" data-goto-step="1">Back to ID Front</button>
-            {% endif %}
-            {% if not app.id_back_image %}
-            <button type="button" class="action-btn-large outline" data-goto-step="2">Back to ID Back</button>
+            {% include "includes/kyc_image_review_card.html" with label="Customer photo" card_type="selfie" status="missing" retake_step=0 %}
             {% endif %}
         </div>
+        <div class="kyc-review-retakes">
+            <button type="button" class="action-btn-large outline" data-goto="id_front">Retake ID front</button>
+            <button type="button" class="action-btn-large outline" data-goto="id_back">Retake ID back</button>
+            <button type="button" class="action-btn-large outline" data-goto="customer_face">Retake customer photo</button>
+        </div>
+
+        <p class="next-disabled-note" data-disabled-note {% if kyc_complete %}hidden{% endif %}>{% if kyc_missing_labels %}Missing: {{ kyc_missing_labels|join:", " }}{% else %}Complete all three photos to attach them.{% endif %}</p>
 
         <div class="kyc-review-submit-row">
-            <button type="button" class="action-btn-large outline" data-prev-step="2">
-                <span class="btn-label" style="text-align:center;">← Back</span>
-            </button>
-            <button type="submit" class="action-btn-large primary" id="kyc-submit-btn" data-next-button {% if not kyc_complete %}disabled{% endif %}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-                <span class="btn-label">CONTINUE TO LOCATION</span>
-            </button>
+            <a class="action-btn-large outline" href="{% url 'application_detail' app.id %}" data-save-draft><span class="btn-label">Save draft</span></a>
+            <button type="submit" class="action-btn-large primary" id="kyc-submit-btn" data-next-button {% if not kyc_complete %}disabled{% endif %}><span class="btn-label">Attach to application</span></button>
         </div>
     </section>
 </form>
-
-<script>
-(function () {
-    var form     = document.querySelector('[data-kyc-form]');
-    var sections = Array.from(document.querySelectorAll('[data-kyc-section]'));
-    var stepDots = Array.from(document.querySelectorAll('[data-step-dot]'));
-
-    var confirmModal     = document.getElementById('kyc-confirm-modal');
-    var permissionModal  = document.getElementById('camera-permission-modal');
-    var confirmImg       = confirmModal && confirmModal.querySelector('[data-confirm-img]');
-    var confirmTitle     = confirmModal && confirmModal.querySelector('[data-confirm-title]');
-    var confirmHint      = confirmModal && confirmModal.querySelector('[data-confirm-hint]');
-    var confirmYes       = document.getElementById('kyc-confirm-yes');
-    var confirmNo        = document.getElementById('kyc-confirm-no');
-    var idChecklist      = document.getElementById('kyc-id-checklist');
-    var cameraRetryBtn   = document.getElementById('camera-retry-btn');
-    var cameraFileBtn    = document.getElementById('camera-file-btn');
-
-    var disabledNote     = form && form.querySelector('[data-disabled-note]');
-    var submitBtn        = document.getElementById('kyc-submit-btn');
-    var saveUrl          = form && form.dataset.saveUrl;
-
-    var stepFieldMap = {
-        0: 'customer_face_image',
-        1: 'id_front_image',
-        2: 'id_back_image'
-    };
-
-    var reviewKeyMap = {
-        0: 'kyc-img-selfie',
-        1: 'kyc-img-id_front',
-        2: 'kyc-img-id_back'
-    };
-
-    function serverPhotoReady(stepNum) {
-        if (!form) return false;
-        if (stepNum === 0) return form.dataset.selfieDone === 'true';
-        if (stepNum === 1) return form.dataset.idFrontDone === 'true';
-        if (stepNum === 2) return form.dataset.idBackDone === 'true';
-        return false;
-    }
-
-    var photoState = {
-        0: { saved: serverPhotoReady(0), previewOk: serverPhotoReady(0) },
-        1: { saved: serverPhotoReady(1), previewOk: serverPhotoReady(1) },
-        2: { saved: serverPhotoReady(2), previewOk: serverPhotoReady(2) }
-    };
-
-    function getCsrfToken() {
-        var input = form && form.querySelector('[name=csrfmiddlewaretoken]');
-        return input ? input.value : '';
-    }
-
-    function showKycError(msg) {
-        if (typeof window.showError === 'function') window.showError(msg);
-    }
-
-    function getReviewStep(img) {
-        for (var step in reviewKeyMap) {
-            if (reviewKeyMap[step] === img.id) return parseInt(step);
-        }
-        return null;
-    }
-
-    function setSectionSaved(stepNum, isSaved) {
-        var section = document.querySelector('[data-kyc-section][data-step="' + stepNum + '"]');
-        if (section) section.dataset.existing = isSaved ? 'true' : 'false';
-        if (photoState[stepNum]) photoState[stepNum].saved = !!isSaved;
-    }
-
-    function versionedPreviewUrl(url, version) {
-        if (!url || url.indexOf('blob:') === 0 || url.indexOf('data:') === 0) return url;
-        var token = version || Date.now();
-        return url + (url.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(token);
-    }
-
-    function snapshotPhotoState(stepNum, previewImage) {
-        var reviewId = reviewKeyMap[stepNum];
-        var reviewImg = reviewId && document.getElementById(reviewId);
-        var state = photoState[stepNum] || {};
-        return {
-            saved: serverPhotoReady(stepNum) || !!(state.saved && state.previewOk),
-            previewSrc: previewImage ? (previewImage.getAttribute('src') || '') : '',
-            reviewSrc: reviewImg ? (reviewImg.getAttribute('src') || '') : ''
-        };
-    }
-
-    function restorePhotoState(stepNum, snapshot, previewImage, previewCard, statusEl, nextBtn) {
-        if (!snapshot || !snapshot.saved) return false;
-        setSectionSaved(stepNum, true);
-        if (stepNum === 0) form.dataset.selfieDone = 'true';
-        if (stepNum === 1) form.dataset.idFrontDone = 'true';
-        if (stepNum === 2) form.dataset.idBackDone = 'true';
-        if (photoState[stepNum]) photoState[stepNum].previewOk = true;
-        if (previewImage && snapshot.previewSrc) {
-            previewImage.src = snapshot.previewSrc;
-            previewImage.style.display = '';
-        }
-        if (previewCard) previewCard.classList.add('is-visible');
-        if (statusEl) {
-            statusEl.textContent = 'Photo saved.';
-            statusEl.classList.add('captured');
-        }
-        if (nextBtn) nextBtn.hidden = false;
-        if (snapshot.reviewSrc) updateReviewImage(stepNum, snapshot.reviewSrc, true);
-        refreshSubmitState();
-        return true;
-    }
-
-    function bindReviewImageLoad(img) {
-        if (!img || img.dataset.loadBound) return;
-        var src = (img.getAttribute('src') || '').trim();
-        if (!src || src === window.location.href) return;
-        img.dataset.loadBound = '1';
-
-        function markLoaded() {
-            var stepNum = getReviewStep(img);
-            if (photoState[stepNum]) photoState[stepNum].previewOk = true;
-            var empty = document.getElementById(img.id + '-empty');
-            if (empty) {
-                empty.hidden = true;
-                empty.style.display = 'none';
-            }
-            img.hidden = false;
-            refreshSubmitState();
-        }
-
-        function markFailed() {
-            var stepNum = getReviewStep(img);
-            var state = photoState[stepNum] || {};
-            if (serverPhotoReady(stepNum) || state.saved) {
-                if (photoState[stepNum]) photoState[stepNum].previewOk = true;
-                var savedEmpty = document.getElementById(img.id + '-empty');
-                if (savedEmpty) {
-                    savedEmpty.textContent = 'Photo saved, but preview could not load.';
-                    savedEmpty.hidden = false;
-                    savedEmpty.style.display = '';
-                }
-                img.hidden = true;
-                refreshSubmitState();
-                return;
-            }
-            if (photoState[stepNum]) photoState[stepNum].previewOk = false;
-            setSectionSaved(stepNum, false);
-            showKycError('Photo preview could not load. Upload again if this is a new photo.');
-            var empty = document.getElementById(img.id + '-empty');
-            if (empty) {
-                empty.textContent = 'Photo preview could not load.';
-                empty.hidden = false;
-                empty.style.display = '';
-            }
-            img.hidden = true;
-            refreshSubmitState();
-        }
-
-        img.addEventListener('load', markLoaded);
-        img.addEventListener('error', markFailed);
-        if (img.complete) {
-            if (img.naturalWidth > 0) markLoaded();
-            else markFailed();
-        }
-    }
-
-    function updateReviewImage(stepNum, url, serverSaved) {
-        var reviewId = reviewKeyMap[stepNum];
-        if (!reviewId) return;
-        var img = document.getElementById(reviewId);
-        var empty = document.getElementById(reviewId + '-empty');
-        if (!url) {
-            showKycError('Photo preview is not available yet.');
-            return;
-        }
-        if (photoState[stepNum]) {
-            photoState[stepNum].previewOk = false;
-            if (typeof serverSaved === 'boolean') photoState[stepNum].saved = serverSaved;
-        }
-        if (!img && empty && empty.parentElement) {
-            img = document.createElement('img');
-            img.id = reviewId;
-            img.alt = stepNum === 0 ? 'Selfie Image' : (stepNum === 1 ? 'ID Card Front' : 'ID Card Back');
-            img.className = 'kyc-smart-card__img kyc-preview-img kyc-smart-card__img--' + (stepNum === 0 ? 'cover' : 'contain');
-            img.loading = 'lazy';
-            img.dataset.kycImg = stepNum === 0 ? 'selfie' : (stepNum === 1 ? 'id_front' : 'id_back');
-            img.dataset.rotateDeg = '0';
-            img.style.transition = 'transform 0.35s cubic-bezier(0.34,1.56,0.64,1)';
-            img.onerror = function () {
-                img.style.display = 'none';
-                var fallback = img.parentElement && img.parentElement.querySelector('[data-photo-fallback]');
-                if (fallback) {
-                    fallback.hidden = false;
-                    fallback.style.display = 'flex';
-                }
-            };
-            empty.parentElement.insertBefore(img, empty);
-        }
-        if (img) {
-            img.dataset.loadBound = '';
-            img.dataset.lightboxImg = url;
-            img.style.display = '';
-            img.src = url;
-            bindReviewImageLoad(img);
-            img.hidden = false;
-        }
-        if (empty) {
-            empty.hidden = true;
-            empty.style.display = 'none';
-        }
-        refreshSubmitState();
-    }
-
-    function saveCaptureToServer(stepNum, file, previewUrl, previousSnapshot, previewImage, previewCard, nextBtn) {
-        if (!saveUrl || !file) return;
-        var fieldName = stepFieldMap[stepNum];
-        if (!fieldName) return;
-        var section = document.querySelector('[data-kyc-section][data-step="' + stepNum + '"]');
-        var statusEl = section && section.querySelector('[data-status]');
-        if (statusEl) {
-            statusEl.textContent = 'Uploading photo...';
-            statusEl.classList.remove('captured');
-        }
-
-        var body = new FormData();
-        body.append('field', fieldName);
-        body.append('image', file);
-        body.append('csrfmiddlewaretoken', getCsrfToken());
-
-        fetch(saveUrl, {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        })
-            .then(function (response) { return response.json(); })
-            .then(function (data) {
-                if (data && data.ok && data.url) {
-                    var displayUrl = data.preview_url || versionedPreviewUrl(data.url, data.preview_version);
-                    setSectionSaved(stepNum, true);
-                    if (stepNum === 0) form.dataset.selfieDone = 'true';
-                    if (stepNum === 1) form.dataset.idFrontDone = 'true';
-                    if (stepNum === 2) form.dataset.idBackDone = 'true';
-                    if (photoState[stepNum]) photoState[stepNum].previewOk = true;
-                    if (statusEl) {
-                        statusEl.textContent = 'Photo saved.';
-                        statusEl.classList.add('captured');
-                    }
-                    if (serverPhotoReady(0) && serverPhotoReady(1) && serverPhotoReady(2)) {
-                        form.dataset.kycComplete = 'true';
-                    }
-                    if (previewImage) {
-                        previewImage.src = displayUrl;
-                        previewImage.style.display = '';
-                    }
-                    updateReviewImage(stepNum, displayUrl, true);
-                } else {
-                    if (restorePhotoState(stepNum, previousSnapshot, previewImage, section && section.querySelector('[data-preview-card]'), statusEl, nextBtn)) {
-                        showKycError(data && data.error ? data.error : 'Photo upload failed. Previous saved photo was kept.');
-                        return;
-                    }
-                    setSectionSaved(stepNum, false);
-                    if (statusEl) {
-                        statusEl.textContent = 'Photo upload failed. Retake or retry.';
-                        statusEl.classList.remove('captured');
-                    }
-                    showKycError(data && data.error ? data.error : 'Photo upload failed. Retake or retry.');
-                    if (previewUrl) updateReviewImage(stepNum, previewUrl, false);
-                }
-            })
-            .catch(function () {
-                if (restorePhotoState(stepNum, previousSnapshot, previewImage, section && section.querySelector('[data-preview-card]'), statusEl, nextBtn)) {
-                    showKycError('Photo upload failed. Previous saved photo was kept.');
-                    return;
-                }
-                setSectionSaved(stepNum, false);
-                if (statusEl) {
-                    statusEl.textContent = 'Photo upload failed. Retake or retry.';
-                    statusEl.classList.remove('captured');
-                }
-                showKycError('Photo upload failed. Retake or retry.');
-                if (previewUrl) updateReviewImage(stepNum, previewUrl, false);
-            });
-    }
-
-    var pendingYes  = null;
-    var pendingNo   = null;
-    var pendingPermissionCallback = null;
-    var pendingFileInput = null;
-
-    /* ── Helpers ── */
-    function showConfirm(src, title, hint, type, onYes, onNo) {
-        if (confirmImg)   confirmImg.src = src;
-        if (confirmTitle) confirmTitle.textContent = title;
-        if (confirmHint)  confirmHint.textContent = hint;
-        if (idChecklist)  idChecklist.style.display = (type === 'id') ? '' : 'none';
-        pendingYes = onYes;
-        pendingNo  = onNo;
-        confirmModal.hidden = false;
-        document.body.style.overflow = 'hidden';
-    }
-
-    function hideConfirm() {
-        confirmModal.hidden = true;
-        document.body.style.overflow = '';
-        pendingYes = null;
-        pendingNo  = null;
-    }
-
-    function showPermissionModal(retryFn, fileFallbackFn) {
-        pendingPermissionCallback = retryFn;
-        pendingFileInput = fileFallbackFn;
-        permissionModal.hidden = false;
-        document.body.style.overflow = 'hidden';
-    }
-
-    function hidePermissionModal() {
-        permissionModal.hidden = true;
-        document.body.style.overflow = '';
-    }
-
-    if (confirmYes) confirmYes.addEventListener('click', function () { var cb = pendingYes; hideConfirm(); if (cb) cb(); });
-    if (confirmNo)  confirmNo.addEventListener('click',  function () { var cb = pendingNo;  hideConfirm(); if (cb) cb(); });
-
-    if (cameraRetryBtn) {
-        cameraRetryBtn.addEventListener('click', function () {
-            hidePermissionModal();
-            if (pendingPermissionCallback) pendingPermissionCallback();
-        });
-    }
-
-    if (cameraFileBtn) {
-        cameraFileBtn.addEventListener('click', function () {
-            hidePermissionModal();
-            if (pendingFileInput) pendingFileInput();
-        });
-    }
-
-    /* ── Step navigation ── */
-    function getActiveStep() {
-        for (var i = 0; i < sections.length; i++) {
-            if (sections[i].classList.contains('active')) return parseInt(sections[i].dataset.step);
-        }
-        return 0;
-    }
-
-    function goToStep(n) {
-        sections.forEach(function (s) {
-            var step = parseInt(s.dataset.step);
-            s.classList.toggle('active', step === n);
-        });
-        updateStepIndicator(n);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function updateStepIndicator(activeStep) {
-        stepDots.forEach(function (dot) {
-            var i = parseInt(dot.dataset.stepDot);
-            dot.classList.remove('done', 'current', 'pending');
-            if (i < activeStep) dot.classList.add('done');
-            else if (i === activeStep) dot.classList.add('current');
-            else dot.classList.add('pending');
-        });
-    }
-
-    /* Prev/next buttons */
-    document.querySelectorAll('[data-next-to]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            goToStep(parseInt(this.dataset.nextTo));
-        });
-    });
-
-    document.querySelectorAll('[data-prev-step]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            goToStep(parseInt(this.dataset.prevStep));
-        });
-    });
-
-    document.querySelectorAll('[data-goto-step]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            goToStep(parseInt(this.dataset.gotoStep));
-        });
-    });
-
-    /* ── Submit state ── */
-    function isSectionCaptured(section) {
-        var stepNum = parseInt(section.dataset.step, 10);
-        if (serverPhotoReady(stepNum)) return true;
-        var state = photoState[stepNum];
-        return !!(state && state.saved && state.previewOk);
-    }
-
-    function refreshSubmitState() {
-        var serverComplete = form && form.dataset.kycComplete === 'true';
-        var clientComplete = sections
-            .filter(function (s) { return s.dataset.step !== undefined && parseInt(s.dataset.step, 10) <= 2; })
-            .every(isSectionCaptured);
-        var all = serverComplete || clientComplete;
-        if (submitBtn) {
-            submitBtn.disabled = !all;
-            submitBtn.classList.toggle('is-disabled', !all);
-            submitBtn.style.opacity = all ? '1' : '0.5';
-            submitBtn.style.pointerEvents = all ? 'auto' : 'none';
-        }
-        if (disabledNote) disabledNote.hidden = all;
-        var reviewMissing = document.querySelector('[data-review-missing]');
-        if (reviewMissing) reviewMissing.hidden = all;
-    }
-
-    /* ── Per-section camera logic ── */
-    var hasCameraSwitch = !!(
-        navigator.mediaDevices &&
-        navigator.mediaDevices.getSupportedConstraints &&
-        navigator.mediaDevices.getSupportedConstraints().facingMode
-    );
-
-    sections.forEach(function (section) {
-        var stepNum       = parseInt(section.dataset.step);
-        if (stepNum > 2) return; // Review step has no camera
-
-        var input          = section.querySelector('[data-capture-input]');
-        var captureButton  = section.querySelector('[data-capture-button]');
-        var recaptureBtn   = section.querySelector('[data-recapture-button]');
-        var cameraPanel    = section.querySelector('[data-camera-panel]');
-        var cameraVideo    = section.querySelector('[data-camera-video]');
-        var saveCaptureBtn = section.querySelector('[data-save-capture]');
-        var switchBtn      = section.querySelector('[data-switch-camera]');
-        var cameraMsg      = section.querySelector('[data-camera-msg]');
-        var previewCard    = section.querySelector('[data-preview-card]');
-        var previewImage   = section.querySelector('[data-preview-image]');
-        var statusEl       = section.querySelector('[data-status]');
-        var agentToggle    = section.querySelector('[data-agent-mode]');
-        var nextBtn        = section.querySelector('[data-next-to]');
-
-        var confirmTitleText = section.dataset.confirmTitle || 'Is the image clear?';
-        var confirmHintText  = section.dataset.confirmHint  || 'Make sure there is no blur or glare.';
-        var confirmType      = section.dataset.confirmType  || 'selfie';
-        var defaultFacing    = section.dataset.defaultFacing || 'environment';
-        var currentFacing    = defaultFacing;
-        var stream           = null;
-
-        function setMsg(text) { if (cameraMsg) cameraMsg.textContent = text || ''; }
-
-        function stopStream() {
-            if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
-        }
-
-        function useFileFallback() {
-            stopStream();
-            if (cameraPanel) cameraPanel.hidden = true;
-            setMsg('');
-            if (input) input.click();
-        }
-
-        function applyCapture(blob) {
-            var previousSnapshot = snapshotPhotoState(stepNum, previewImage);
-            var name = (input ? (input.name || 'capture') : 'capture') + '.png';
-            var file = new File([blob], name, { type: 'image/png' });
-            var dt   = new DataTransfer();
-            dt.items.add(file);
-            if (input) input.files = dt.files;
-
-            var url = URL.createObjectURL(file);
-            if (previewImage) { previewImage.src = url; previewImage.style.display = ''; }
-            if (previewCard)  previewCard.classList.add('is-visible');
-            if (statusEl)     { statusEl.textContent = '✓ Captured'; statusEl.classList.add('captured'); }
-            if (captureButton) captureButton.style.display = 'none';
-            if (nextBtn) nextBtn.hidden = false;
-            setSectionSaved(stepNum, false);
-
-            updateReviewImage(stepNum, url, false);
-            saveCaptureToServer(stepNum, file, url, previousSnapshot, previewImage, previewCard, nextBtn);
-
-            refreshSubmitState();
-            if (stepNum < 2) {
-                setTimeout(function () { goToStep(stepNum + 1); }, 350);
-            } else if (stepNum === 2) {
-                setTimeout(function () { goToStep(3); }, 350);
-            }
-        }
-
-        function startCameraStream(constraints, onSuccess, onFail) {
-            navigator.mediaDevices.getUserMedia(constraints)
-                .then(onSuccess)
-                .catch(onFail);
-        }
-
-        function openCamera(facing) {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                useFileFallback(); return;
-            }
-            stopStream();
-            setMsg('Starting camera…');
-
-            function attachStream(mediaStream) {
-                stream = mediaStream;
-                currentFacing = facing;
-                if (cameraVideo) {
-                    cameraVideo.srcObject = stream;
-                    cameraVideo.play().catch(function() {});
-                }
-                if (cameraPanel) cameraPanel.hidden = false;
-                if (captureButton) captureButton.style.display = 'none';
-                if (switchBtn) switchBtn.style.display = hasCameraSwitch ? '' : 'none';
-                setMsg('');
-            }
-
-            // Try with ideal facingMode first
-            var c1 = { video: { facingMode: { ideal: facing } }, audio: false };
-            startCameraStream(c1, attachStream, function(err) {
-                if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-                    setMsg('');
-                    showPermissionModal(function () { openCamera(facing); }, useFileFallback);
-                    return;
-                }
-                // Retry with exact facingMode
-                var c2 = { video: { facingMode: { exact: facing } }, audio: false };
-                startCameraStream(c2, attachStream, function(err2) {
-                    if (err2 && (err2.name === 'NotAllowedError' || err2.name === 'PermissionDeniedError')) {
-                        setMsg('');
-                        showPermissionModal(function () { openCamera(facing); }, useFileFallback);
-                        return;
-                    }
-                    // Final fallback: any video
-                    startCameraStream({ video: true, audio: false }, attachStream, function() {
-                        useFileFallback();
-                    });
-                });
-            });
-        }
-
-        function getEffectiveFacing() {
-            if (stepNum === 0 && agentToggle && agentToggle.checked) return 'environment';
-            return defaultFacing;
-        }
-
-        var modeCustomerBtn = section.querySelector('[data-mode-customer]');
-        var modeAgentBtn    = section.querySelector('[data-mode-agent]');
-        var modeDescEl      = section.querySelector('.kyc-mode-desc');
-
-        function setModeDesc(isAgent) {
-            if (modeDescEl) modeDescEl.textContent = isAgent
-                ? 'Merchant captures customer — rear camera'
-                : 'Customer holds the phone — front camera';
-        }
-
-        if (modeCustomerBtn) {
-            modeCustomerBtn.addEventListener('click', function () {
-                if (agentToggle) agentToggle.checked = false;
-                modeCustomerBtn.classList.add('kyc-mode-btn--active');
-                if (modeAgentBtn) modeAgentBtn.classList.remove('kyc-mode-btn--active');
-                setModeDesc(false);
-                if (stream) { stopStream(); openCamera(getEffectiveFacing()); }
-            });
-        }
-        if (modeAgentBtn) {
-            modeAgentBtn.addEventListener('click', function () {
-                if (agentToggle) agentToggle.checked = true;
-                modeAgentBtn.classList.add('kyc-mode-btn--active');
-                if (modeCustomerBtn) modeCustomerBtn.classList.remove('kyc-mode-btn--active');
-                setModeDesc(true);
-                if (stream) { stopStream(); openCamera(getEffectiveFacing()); }
-            });
-        }
-
-        if (agentToggle) {
-            agentToggle.addEventListener('change', function () {
-                if (stream) { stopStream(); openCamera(getEffectiveFacing()); }
-            });
-        }
-
-        if (switchBtn) {
-            switchBtn.addEventListener('click', function () {
-                var next = currentFacing === 'user' ? 'environment' : 'user';
-                openCamera(next);
-            });
-        }
-
-        if (captureButton) {
-            captureButton.addEventListener('click', function () {
-                currentFacing = getEffectiveFacing();
-                openCamera(currentFacing);
-            });
-        }
-
-        if (recaptureBtn) {
-            recaptureBtn.addEventListener('click', function () {
-                var hasSavedPhoto = serverPhotoReady(stepNum) || !!(photoState[stepNum] && photoState[stepNum].saved && photoState[stepNum].previewOk);
-                if (!hasSavedPhoto) {
-                    section.dataset.existing = 'false';
-                    if (photoState[stepNum]) {
-                        photoState[stepNum].saved = false;
-                        photoState[stepNum].previewOk = false;
-                    }
-                    if (previewCard)  previewCard.classList.remove('is-visible');
-                    if (statusEl)     { statusEl.textContent = 'Required'; statusEl.classList.remove('captured'); }
-                    if (nextBtn) nextBtn.hidden = true;
-                } else if (statusEl) {
-                    statusEl.textContent = 'Retaking photo...';
-                    statusEl.classList.add('captured');
-                }
-                if (captureButton) captureButton.style.display = '';
-                currentFacing = getEffectiveFacing();
-                openCamera(currentFacing);
-                refreshSubmitState();
-            });
-        }
-
-        if (saveCaptureBtn) {
-            saveCaptureBtn.addEventListener('click', function () {
-                if (!stream || !cameraVideo || !cameraVideo.videoWidth) { useFileFallback(); return; }
-                var cv = document.createElement('canvas');
-                cv.width  = cameraVideo.videoWidth;
-                cv.height = cameraVideo.videoHeight;
-                cv.getContext('2d').drawImage(cameraVideo, 0, 0);
-                cv.toBlob(function (blob) {
-                    if (!blob) { useFileFallback(); return; }
-                    stopStream();
-                    if (cameraPanel) cameraPanel.hidden = true;
-                    setMsg('');
-                    showConfirm(
-                        URL.createObjectURL(blob),
-                        confirmTitleText,
-                        confirmHintText,
-                        confirmType,
-                        function () { applyCapture(blob); },
-                        function () { openCamera(currentFacing); }
-                    );
-                }, 'image/png');
-            });
-        }
-
-        if (input) {
-            input.addEventListener('change', function () {
-                var file = input.files && input.files[0];
-                if (!file) { refreshSubmitState(); return; }
-                var url = URL.createObjectURL(file);
-                showConfirm(
-                    url,
-                    confirmTitleText,
-                    confirmHintText,
-                    confirmType,
-                    function () {
-                        var previousSnapshot = snapshotPhotoState(stepNum, previewImage);
-                        if (previewImage) { previewImage.src = url; previewImage.style.display = ''; }
-                        if (previewCard)  previewCard.classList.add('is-visible');
-                        if (statusEl)     { statusEl.textContent = '✓ Captured'; statusEl.classList.add('captured'); }
-                        if (captureButton) captureButton.style.display = 'none';
-                        if (nextBtn) nextBtn.hidden = false;
-                        setSectionSaved(stepNum, false);
-                        updateReviewImage(stepNum, url, false);
-                        saveCaptureToServer(stepNum, file, url, previousSnapshot, previewImage, previewCard, nextBtn);
-                        refreshSubmitState();
-                        if (stepNum < 2) {
-                            setTimeout(function () { goToStep(stepNum + 1); }, 350);
-                        } else if (stepNum === 2) {
-                            setTimeout(function () { goToStep(3); }, 350);
-                        }
-                    },
-                    function () { input.value = ''; refreshSubmitState(); }
-                );
-            });
-        }
-    });
-
-    // ── Initial active step determination ──
-    (function () {
-        var selfieDone  = form.dataset.selfieDone   === 'true';
-        var idFrontDone = form.dataset.idFrontDone  === 'true';
-        var idBackDone  = form.dataset.idBackDone   === 'true';
-
-        var startStep = 0;
-        if (selfieDone && !idFrontDone)   startStep = 1;
-        else if (idFrontDone && !idBackDone) startStep = 2;
-        else if (idBackDone)               startStep = 3;
-
-        goToStep(startStep);
-        refreshSubmitState();
-    })();
-
-    ['kyc-img-selfie', 'kyc-img-id_front', 'kyc-img-id_back'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el && el.getAttribute('src')) bindReviewImageLoad(el);
-    });
-})();
-</script>
 </div>
 
+{# ── Camera (one shared surface) ─────────────────────────────────────── #}
+<div class="kyc-camera" id="kyc-camera" role="dialog" aria-modal="true" aria-labelledby="kyc-camera-title" hidden>
+    <header class="kyc-camera__bar">
+        <button type="button" class="kyc-camera__icon" data-camera-close aria-label="Back">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <strong id="kyc-camera-title" data-camera-title>Capture ID front</strong>
+        <button type="button" class="kyc-camera__icon" data-torch aria-label="Light" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6l-1 7h4l-8 13 2-9H8z"/></svg>
+        </button>
+    </header>
+    <div class="kyc-camera__stage">
+        <video playsinline autoplay muted></video>
+        <div class="kyc-camera__guide" data-guide aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <p class="kyc-camera__hint" data-camera-hint>Keep all four corners inside the frame.</p>
+    <p class="kyc-camera__msg" data-camera-msg role="status" aria-live="polite"></p>
+    <div class="kyc-camera__controls">
+        <button type="button" class="kyc-camera__side" data-switch hidden>Switch</button>
+        <button type="button" class="kyc-camera__shutter" data-shutter disabled aria-label="Take photo"><span></span></button>
+        <button type="button" class="kyc-camera__side" data-retry-camera hidden>Try again</button>
+    </div>
+</div>
+
+{# ── Check the photo ─────────────────────────────────────────────────── #}
+<div class="kyc-check" id="kyc-check" role="dialog" aria-modal="true" aria-labelledby="kyc-check-title" hidden>
+    <header class="kyc-camera__bar">
+        <button type="button" class="kyc-camera__icon" data-check-close aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <strong id="kyc-check-title" data-check-title>Check the ID photo</strong>
+        <span></span>
+    </header>
+    <div class="kyc-check__stage">
+        <div class="kyc-check__frame">
+            <canvas data-check-canvas aria-label="Photo to check"></canvas>
+            <div class="kyc-check__crop" data-crop-layer hidden>
+                <div class="kyc-check__box" data-crop-box>
+                    <span data-handle="tl"></span><span data-handle="tr"></span><span data-handle="bl"></span><span data-handle="br"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <ul class="kyc-check__list">
+        <li data-confirm-item="card"><label><input type="checkbox"> Text is upright and readable</label></li>
+        <li data-confirm-item="card"><label><input type="checkbox"> All four corners are in the photo</label></li>
+        <li data-confirm-item="card"><label><input type="checkbox"> No glare over the text or photo</label></li>
+        <li data-confirm-item="portrait" hidden><label><input type="checkbox"> Face is upright, clear and well lit</label></li>
+        <li data-confirm-item="portrait" hidden><label><input type="checkbox"> This is the customer named on the ID</label></li>
+    </ul>
+    <p class="kyc-check__msg" data-check-msg role="status" aria-live="polite"></p>
+    <div class="kyc-check__tools">
+        <button type="button" class="action-btn-large outline" data-rotate>Rotate 90°</button>
+        <button type="button" class="action-btn-large outline" data-adjust-crop>Adjust crop</button>
+        <button type="button" class="action-btn-large outline" data-retake>Retake</button>
+    </div>
+    <div class="kyc-check__primary">
+        <button type="button" class="action-btn-large outline" data-retry-save hidden>Retry</button>
+        <button type="button" class="action-btn-large primary" data-use disabled><span data-use-label>Use photo</span></button>
+    </div>
+</div>
+
+<script src="{% static 'js/kyc-crop.js' %}?v=1.0.0"></script>
+<script src="{% static 'js/kyc-capture.js' %}?v=1.0.0"></script>
+<script>
+(function () {
+    // Review cards: never bind load/error handlers to an empty src.
+    document.querySelectorAll('.kyc-smart-card img').forEach(function (img) {
+        var src = (img.getAttribute('src') || '').trim();
+        if (!src || src === window.location.href) return;
+        img.addEventListener('error', function () {
+            var empty = document.getElementById(img.id + '-empty');
+            img.hidden = true;
+            if (empty) { empty.hidden = false; empty.style.display = ''; empty.textContent = 'Photo saved, but the preview could not load.'; }
+        });
+    });
+}());
+</script>
 {% endblock %}

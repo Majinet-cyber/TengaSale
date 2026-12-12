@@ -737,6 +737,12 @@ def hq_dashboard(request):
         context["recent_agreements"] = []
         context["agreement_compliance_pct"] = 0
 
+    from .today import today_at_a_glance
+    try:
+        glance_days = int(request.GET.get("period", 1))
+    except ValueError:
+        glance_days = 1
+    context["glance"] = today_at_a_glance(glance_days if glance_days in (1, 7, 30) else 1)
     return render(request, "dashboard/hq.html", context)
 
 
@@ -1730,7 +1736,11 @@ def hq_applications(request):
             | Q(customer_phone__icontains=search)
             | Q(application_number__icontains=search)
         )
-    if status_filter:
+    if status_filter == "awaiting_review":
+        # Same definition as HQ Home's "Awaiting review" count (dashboard.today).
+        from .today import AWAITING_REVIEW_STATUSES
+        apps_qs = apps_qs.filter(status__in=AWAITING_REVIEW_STATUSES, claimed_by__isnull=True)
+    elif status_filter:
         apps_qs = apps_qs.filter(status=status_filter)
     if merchant_filter:
         apps_qs = apps_qs.filter(

@@ -61,6 +61,12 @@ class AllDealsPageTests(TestCase):
         assign_role(self.user, "merchant")
         self.client.login(username="merchant", password="test-pass-123")
         call_command("seed_tengasale", verbosity=0)
+        self.publish_seeded_offers()
+
+    @staticmethod
+    def publish_seeded_offers():
+        # The seed creates drafts; merchants only see offers HQ has published.
+        DeviceDeal.objects.update(publication_status=DeviceDeal.STATUS_PUBLISHED, is_active=True)
 
     def test_all_deals_page_loads_as_guided_selector(self):
         response = self.client.get(reverse("all_deals"))
@@ -95,7 +101,8 @@ class AllDealsPageTests(TestCase):
         self.assertContains(response, "logout-button")
 
     def test_seeded_deals_render_in_page_data(self):
-        call_command("seed_tengasale")
+        call_command("seed_tengasale", verbosity=0)
+        self.publish_seeded_offers()
 
         response = self.client.get(reverse("all_deals"))
 

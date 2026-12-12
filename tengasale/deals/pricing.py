@@ -31,10 +31,9 @@ TRACKED_FIELDS = PRICED_FIELDS + (
 
 
 def deposit_bounds():
-    return (
-        Decimal(str(getattr(settings, "TENGA_DEPOSIT_PERCENT_MIN", "13"))),
-        Decimal(str(getattr(settings, "TENGA_DEPOSIT_PERCENT_MAX", "16"))),
-    )
+    from .models import deposit_policy_bounds
+
+    return deposit_policy_bounds()
 
 
 class PriceConflict(Exception):
@@ -204,6 +203,10 @@ def save_pricing(deal_id: int, form: PriceForm, *, user, publish_action: str = "
     if deal.publication_status == DeviceDeal.STATUS_PUBLISHED and before["publication_status"] != DeviceDeal.STATUS_PUBLISHED:
         deal.published_at = now
     deal.updated_by = user
+    if publish_action == "publish":
+        # Publishing applies the submitted values; any pending draft is now spent.
+        deal.pending_changes = {}
+        deal.pending_base_version = deal.pending_saved_at = deal.pending_saved_by = None
     deal.save()
     change = DealPriceChange.objects.create(
         deal=deal, changed_by=user, effective_at=now, from_version=from_version, to_version=deal.pricing_version,
@@ -217,6 +220,45 @@ def save_pricing(deal_id: int, form: PriceForm, *, user, publish_action: str = "
                 "publication_status": deal.publication_status},
     )
     return deal, change
+
+
+PENDING_FIELDS = (
+    "cash_price", "deposit_percent", "loan_multiplier", "term_months", "installment_frequency", "procurement_cost",
+    "min_cash_price", "max_cash_price", "stock_status", "photo_key", "model_name", "specs", "condition", "is_featured",
+)
+
+
+@transaction.atomic
+def save_pending_draft(deal_id: int, form: PriceForm, *, user) -> DeviceDeal:
+    """Keep edits to a live offer as a draft. The published terms, version and every
+    quote stay exactly as they are until HQ chooses Save & publish."""
+    deal = DeviceDeal.objects.select_for_update().select_related("brand").get(pk=deal_id)
+    if form.values["expected_version"] != deal.pricing_version:
+        raise PriceConflict(deal)
+    pending = {k: str(form.raw.get(k, "") or "") for k in PENDING_FIELDS}
+    if deal.pending_changes == pending:
+        return deal
+    deal.pending_changes = pending
+    deal.pending_base_version = deal.pricing_version
+    deal.pending_saved_at = timezone.now()
+    deal.pending_saved_by = user
+    deal.save(update_fields=["pending_changes", "pending_base_version", "pending_saved_at", "pending_saved_by", "updated_at"])
+    from core.models import AuditLog
+    AuditLog.objects.create(user=user, action="hq_offer_draft_saved", object_type="DeviceDeal", object_id=str(deal.pk),
+                            detail={"base_version": deal.pricing_version, "fields": sorted(k for k, v in pending.items() if v)})
+    return deal
+
+
+@transaction.atomic
+def discard_pending_draft(deal_id: int, *, user) -> DeviceDeal:
+    deal = DeviceDeal.objects.select_for_update().get(pk=deal_id)
+    if deal.pending_changes:
+        deal.pending_changes = {}
+        deal.pending_base_version = deal.pending_saved_at = deal.pending_saved_by = None
+        deal.save(update_fields=["pending_changes", "pending_base_version", "pending_saved_at", "pending_saved_by", "updated_at"])
+        from core.models import AuditLog
+        AuditLog.objects.create(user=user, action="hq_offer_draft_discarded", object_type="DeviceDeal", object_id=str(deal.pk), detail={})
+    return deal
 
 
 def create_draft(*, brand, model_name, specs, user) -> DeviceDeal:
