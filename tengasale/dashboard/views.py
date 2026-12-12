@@ -1473,21 +1473,6 @@ def hq_users(request):
     if request.method == "POST":
         form = HQUserForm(request.POST, creating=True)
         if form.is_valid():
-            new_user = form.save()
-            AuditLog.objects.create(
-                user=request.user,
-                action="hq_user_create",
-                object_type="User",
-                object_id=str(new_user.pk),
-                detail={
-                    "username": new_user.username,
-                    "role": form.cleaned_data.get("role", ""),
-                    "created_by": request.user.username,
-                },
-            )
-            messages.success(request, f"User '{new_user.username}' created successfully.")
-            return redirect(f"{reverse('hq_users')}?created={new_user.pk}")
-        open_add = True
             try:
                 with transaction.atomic():
                     new_user = form.save()
@@ -1507,7 +1492,8 @@ def hq_users(request):
                     raise
             else:
                 messages.success(request, f"User '{new_user.username}' created successfully.")
-                return redirect("hq_users")
+                return redirect(f"{reverse('hq_users')}?created={new_user.pk}")
+        open_add = True
     else:
         form = HQUserForm(creating=True)
 
