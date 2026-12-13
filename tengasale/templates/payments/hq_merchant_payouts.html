@@ -35,7 +35,7 @@
       {% for p in page_obj %}
       <tr>
         <td style="font-weight:600;">{{ p.destination_name|default:p.merchant }}</td>
-        <td style="font-family:monospace;font-size:12px;">{% if p.contract %}{{ p.contract.contract_number }}{% else %}—{% endif %}</td>
+        <td style="font-family:monospace;font-size:12px;">{% if p.contract %}{{ p.contract.display_number|default:"Upya number pending" }}{% else %}—{% endif %}</td>
         <td>MWK {{ p.cash_price|intcomma }}</td>
         <td style="color:var(--pay-green);">MWK {{ p.merchant_commission_amount|intcomma }}</td>
         <td style="font-weight:800;">MWK {{ p.total_payable|intcomma }}</td>

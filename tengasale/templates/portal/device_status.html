@@ -1,7 +1,7 @@
 {% extends "public/shell.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}Device status | {{ contract.payg_number|default:contract.contract_number }}{% endblock %}
+{% block page_title %}Device status | {{ contract.payg_number|default:contract.display_number }}{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/portal_customer.css' %}?v=2.1.0">

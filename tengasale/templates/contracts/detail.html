@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}Contract {{ contract.contract_number }} — TengaSale{% endblock %}
+{% block page_title %}Contract {{ contract.display_number|default:"Upya number pending" }} — TengaSale{% endblock %}
 
 {% block topbar %}
 <header class="topbar app-topbar">
@@ -29,7 +29,7 @@
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
         <div>
             <div class="ts-summary-card__label">{{ application.application_number }}</div>
-            <div class="ts-summary-card__value" style="font-size:20px;">{{ contract.contract_number }}</div>
+            <div class="ts-summary-card__value" style="font-size:20px;">{{ contract.display_number|default:"Upya number pending" }}</div>
         </div>
         <span class="ts-status-chip
             {% if contract.status == 'complete' %}ts-status-chip--completed

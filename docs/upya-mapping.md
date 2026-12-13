@@ -9,16 +9,17 @@ Upya owns PAYGo contract state, schedule, balance, payment allocation and device
 
 | Local field | Remote field | Required | Authority | Validation | Sent when | Reconciliation rule |
 |---|---|---|---|---|---|---|
-| `TG-{application_number}` | `clients.clientNumber` | Yes (we set it) | Tenga | Unique in Upya | After human approval | `GET /clients/{clientNumber}` before any retry. Never match a customer by name or phone alone. |
+| `tenga:{application id}` (hidden) | `clients.externalId` | Yes (our lookup key) | Tenga | One client per externalId | After human approval | `POST /clients/search {"externalId": …}` before any create and after a timeout. Never match a customer by name or phone alone. |
+| — | `clients.clientNumber` | Issued by Upya | **Upya** | `C` + 9 digits | Returned | Stored as `FinancingApplication.upya_client_number`; any other format → needs reconciliation. |
 | `customer_name` (split on first space) | `profile.firstName` / `profile.lastName` | **Unconfirmed** for our tenant | Tenga | Non-empty | With the client | Upya value wins after creation. |
 | `customer_phone` (9 digits) | `contact.mainMobile` as `+265…` | **Unconfirmed** | Tenga | +265 and 9 digits | With the client | Not used as a matching key. |
 | — | `clients.status` = `Approved` | Optional | Tenga decision recorded as onboarding status only | Enum | With the client | This is not an Upya contract approval. |
-| `TG-{application_number}` | `contracts.externalId` | Yes (our key) | Tenga | One contract per externalId | After the client exists | `POST /contracts/search {"externalId": …}` before every create and after a timeout. Two or more matches go to HQ. |
+| `tenga:{application id}` (hidden) | `contracts.externalId` | Yes (our key) | Tenga | One contract per externalId | After the client exists | `POST /contracts/search {"externalId": …}` before every create and after a timeout. Two or more matches go to HQ. |
 | `DeviceDeal.upya_deal_number` | `contracts.dealNumber` | Yes | HQ mapping | Must be filled by HQ | With the contract | If it is blank the item is **held**. We never guess a deal. |
 | Frozen quote version | `contracts.dealVersion` | **Unconfirmed** | Upya deal versioning | ≥ 1 | Not sent yet | Need Upya's answer on version alignment. |
 | Bound IMEI 1 | `contracts.serialNumber` (only with `signed: true`) | Conditional | Tenga device match | 15 digits + Luhn, reserved | **Not sent yet** | Signing and asset binding wait for the tenant workflow. |
 | Merchant / agent | `respAgent`, `recorder` | **Unconfirmed** | Upya agents | Must exist in Upya | Not sent yet | Agent mapping is needed from HQ. |
-| Upya `contractNumber` | `UpyaOutboxItem.remote_ref` | Returned | Upya | — | Stored on success | Kept separate from Tenga references. |
+| `FinancingApplication.upya_contract_number` | `contracts.contractNumber` | Issued by Upya | **Upya** | `A` + 8 digits | Stored on success | This is the only contract number people see in connected mode. Until it exists, screens say "Upya number pending". Tenga-made TS/A-numbers are internal keys only. |
 | Payment reference | Airtel → Upya allocation | — | Upya | — | Never written by Tenga | Existing Airtel-to-Upya route is unchanged. |
 | KYC images, signatures, call recordings, notes, risk data | — | — | Tenga | — | **Never sent** | Needs a documented endpoint and policy first. |
 

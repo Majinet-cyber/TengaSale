@@ -24,18 +24,20 @@ class FakeUpya:
         self.timeout_after_create = set()   # simulate: remote succeeded, we saw a timeout
         self.down = False
 
-    def find_client(self, number):
+    def find_client_by_external_id(self, ext):
         if self.down:
             raise UpyaUnavailable("Upya did not respond in time.")
-        return number in self.clients
+        return next((n for n, c in self.clients.items() if c["externalId"] == ext), "")
 
     def create_client(self, payload):
+        assert "clientNumber" not in payload  # Upya issues client numbers
         self.creates["client"] += 1
-        self.clients[payload["clientNumber"]] = payload
+        num = f"C{200000000 + len(self.clients) + 1}"   # synthetic, Upya format
+        self.clients[num] = payload
         if "client" in self.timeout_after_create:
             self.timeout_after_create.discard("client")
             raise UpyaUnavailable("Upya did not respond in time.")
-        return payload["clientNumber"]
+        return num
 
     def find_contract_by_external_id(self, ext):
         for num, c in self.contracts.items():
@@ -45,7 +47,7 @@ class FakeUpya:
 
     def create_contract(self, payload):
         self.creates["contract"] += 1
-        num = f"CT{len(self.contracts) + 1:04d}"
+        num = f"A{10000000 + len(self.contracts) + 1}"   # synthetic, Upya format
         self.contracts[num] = payload
         if "contract" in self.timeout_after_create:
             self.timeout_after_create.discard("contract")
@@ -96,7 +98,10 @@ class OutboxTests(TestCase):
         self.assertEqual(self.fake.creates, {"client": 1, "contract": 1})
         contract_item = UpyaOutboxItem.objects.get(operation="create_contract")
         self.assertEqual(contract_item.status, "succeeded")
-        self.assertEqual(contract_item.remote_ref, "CT0001")
+        self.assertEqual(contract_item.remote_ref, "A10000001")
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.upya_contract_number, "A10000001")
+        self.assertEqual(self.app.upya_client_number, "C200000001")
 
     @override_settings(**CONNECTED_WRITES)
     def test_unmapped_deal_is_held_not_guessed(self):
@@ -138,3 +143,44 @@ class OutboxTests(TestCase):
 
         with self.assertRaises(UpyaNotConfigured):
             UpyaOnboardingWriter().create_client({"clientNumber": "TG-X"})
+
+
+class UpyaNumberTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user("num_m", password="x")
+        self.app = FinancingApplication.objects.create(created_by=user, status="approved")
+        from applications.test_helpers import attach_complete_pricing
+
+        attach_complete_pricing(self.app)
+
+    @override_settings(**CONNECTED_WRITES)
+    def test_unexpected_number_goes_to_reconcile(self):
+        class Odd(FakeUpya):
+            def create_client(self, payload):
+                self.creates["client"] += 1
+                return "TS-MW-123"
+        fake = Odd()
+        outbox.enqueue_onboarding(self.app)
+        UpyaOutboxItem.objects.update(next_attempt_at=self.app.created_at)
+        outbox.process_due(writer=fake)
+        self.assertEqual(UpyaOutboxItem.objects.get(operation="create_client").status, "needs_reconcile")
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.upya_client_number, "")
+
+    @override_settings(TENGA_OPERATING_MODE="connected", UPYA_ENABLED=True, ENABLE_UPYA=True)
+    def test_connected_display_shows_only_upya_numbers(self):
+        from contracts.models import Contract
+
+        c = Contract.from_application(self.app)[0]
+        self.assertEqual(c.display_number, "")          # no Tenga-made number shown
+        self.app.upya_contract_number = "A12345678"
+        self.app.save(update_fields=["upya_contract_number"])
+        c.refresh_from_db()
+        self.assertEqual(c.display_number, "A12345678")
+
+    @override_settings(TENGA_OPERATING_MODE="demo", UPYA_ENABLED=False, ENABLE_UPYA=False)
+    def test_demo_keeps_local_number(self):
+        from contracts.models import Contract
+
+        c = Contract.from_application(self.app)[0]
+        self.assertEqual(c.display_number, c.contract_number)

@@ -10,7 +10,7 @@
         <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
     </div>
     <h1 style="font-size:22px;font-weight:900;color:#101828;margin:0 0 6px;">Contract complete</h1>
-    <div style="font-family:monospace;font-size:20px;font-weight:700;color:#ff5a00;letter-spacing:1px;margin-bottom:4px;">{{ contract.contract_number }}</div>
+    <div style="font-family:monospace;font-size:20px;font-weight:700;color:#ff5a00;letter-spacing:1px;margin-bottom:4px;">{{ contract.display_number|default:"Upya number pending" }}</div>
     {% if contract.payg_number %}<div style="font-family:monospace;font-size:14px;color:#64748b;">PayG: {{ contract.payg_number }}</div>{% endif %}
 </div>
 

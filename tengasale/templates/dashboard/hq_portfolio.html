@@ -120,7 +120,7 @@
         <tbody>
           {% for row in rows %}
           <tr>
-            <td><strong>{{ row.contract.contract_number }}</strong><br><small>{{ row.imei|default:"No IMEI" }}</small></td>
+            <td><strong>{{ row.contract.display_number|default:"Upya number pending" }}</strong><br><small>{{ row.imei|default:"No IMEI" }}</small></td>
             <td>{{ row.customer }}<br><small>{{ row.phone }}</small></td>
             <td>{{ row.merchant|default:"-" }}<br><small>{{ row.underwriter|default:"No underwriter" }}</small></td>
             <td>{{ row.device|default:"-" }}</td>

@@ -284,6 +284,15 @@ class FinancingApplication(models.Model):
         (IMEI_STATUS_API_ERROR, "API error"),
     ]
 
+    # Numbers issued by Upya (authoritative). Tenga never invents these.
+    upya_client_number = models.CharField(
+        max_length=12, blank=True, default="", db_index=True,
+        validators=[RegexValidator(r"^C\d{9}$", "Upya client numbers look like C123456789.")],
+    )
+    upya_contract_number = models.CharField(
+        max_length=12, blank=True, default="", db_index=True,
+        validators=[RegexValidator(r"^A\d{8}$", "Upya contract numbers look like A12345678.")],
+    )
     imei_verified = models.BooleanField(default=False)
     imei_verification_status = models.CharField(
         max_length=30, choices=IMEI_STATUS_CHOICES, blank=True, default=""

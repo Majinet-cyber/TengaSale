@@ -23,7 +23,7 @@ Context: requires `app` and optionally `contract` variable.
         <div class="ts-sticky-summary__name">{{ app.customer_name|default:"—" }}</div>
         <div class="ts-sticky-summary__ids">
           {% if contract and contract.contract_number %}
-            <span class="ts-sticky-summary__num ts-sticky-summary__num--orange">{{ contract.contract_number }}</span>
+            <span class="ts-sticky-summary__num ts-sticky-summary__num--orange">{{ contract.display_number|default:"Upya number pending" }}</span>
           {% else %}
             <span class="ts-sticky-summary__num">{{ app.application_number }}</span>
           {% endif %}

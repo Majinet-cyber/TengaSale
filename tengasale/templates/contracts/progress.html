@@ -37,7 +37,7 @@
             <p>Please wait while we prepare the financing agreement.</p>
         {% endif %}
         <div class="activation-stage-card__facts">
-            {% if contract.contract_number %}<span>Contract number: <strong>{{ contract.contract_number }}</strong></span>{% endif %}
+            {% if True %}<span>Contract number: <strong>{{ contract.display_number|default:"Upya number pending" }}</strong></span>{% endif %}
             {% if contract.payg_number %}<span>PayG: <strong>{{ contract.payg_number }}</strong></span>{% endif %}
             {% if contract.imei_number %}<span>IMEI: <strong>{{ contract.imei_number }}</strong></span>{% endif %}
             {% if contract.phone_locked and not contract.deposit_paid %}
@@ -53,7 +53,7 @@
         <div>
             <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:.5px;">Contract Number</div>
             {% if contract.contract_number %}
-                <div style="font-size:22px; font-weight:700; color:#ff5a00; letter-spacing:1px; font-family:monospace;">{{ contract.contract_number }}</div>
+                <div style="font-size:22px; font-weight:700; color:#ff5a00; letter-spacing:1px; font-family:monospace;">{{ contract.display_number|default:"Upya number pending" }}</div>
             {% else %}
                 <div style="font-size:14px; color:#aaa;">Generating...</div>
             {% endif %}
@@ -107,7 +107,7 @@
                 <div class="lock-step__title {% if contract.contract_number %}done{% else %}current{% endif %}">Creating Contract</div>
                 <div class="lock-step__sub">
                     {% if contract.contract_number %}
-                        Contract {{ contract.contract_number }}{% if contract.payg_number %} · PayG {{ contract.payg_number }}{% endif %}
+                        Contract {{ contract.display_number|default:"Upya number pending" }}{% if contract.payg_number %} · PayG {{ contract.payg_number }}{% endif %}
                     {% else %}
                         <span class="ts-dot-loader"><span></span><span></span><span></span></span> Generating contract number
                     {% endif %}
@@ -214,7 +214,7 @@
             </p>
             {% endif %}
         </div>
-        <a href="/pay/?contract={{ contract.contract_number|urlencode }}&payg={{ contract.payg_number|default:''|urlencode }}&payment_type=deposit" class="action-btn-large primary activation-pay-cta">
+        <a href="/pay/?contract={{ contract.display_number|urlencode }}&payg={{ contract.payg_number|default:''|urlencode }}&payment_type=deposit" class="action-btn-large primary activation-pay-cta">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
             <span class="btn-label">PAY DEPOSIT</span>
         </a>

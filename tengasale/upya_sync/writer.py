@@ -26,20 +26,17 @@ class UpyaOnboardingWriter:
         if not upya_writes_allowed():
             raise UpyaNotConfigured("Upya writes are disabled for this deployment.")
 
-    def find_client(self, client_number: str) -> bool:
-        try:
-            self._reader.get("clients", client_number)
-            return True
-        except UpyaUnavailable as exc:
-            if exc.status == 404:
-                return False
-            raise
+    def find_client_by_external_id(self, external_id: str) -> str:
+        page = self._reader.search_page("clients", {"externalId": external_id}, per_page=2)
+        if len(page.data) > 1:
+            raise UpyaAmbiguous("More than one Upya client has this reference.")
+        return str(page.data[0].get("clientNumber")) if page.data else ""
 
     def create_client(self, payload: dict) -> str:
         self._guard()
         raw = self._once._request("POST", "/clients", json=payload)
         data = raw.get("data", raw) if isinstance(raw, dict) else {}
-        return str((data or {}).get("clientNumber") or payload.get("clientNumber"))
+        return str((data or {}).get("clientNumber") or "")
 
     def find_contract_by_external_id(self, external_id: str) -> str:
         page = self._reader.search_page("contracts", {"externalId": external_id}, per_page=2)

@@ -23,6 +23,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from core.contract_numbers import is_upya_client_number, is_upya_contract_number
 from core.operating_mode import is_connected, upya_writes_allowed
 
 from .models import UpyaOutboxItem
@@ -31,12 +32,11 @@ logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 8
 
 
-def client_number_for(application) -> str:
-    return f"TG-{application.application_number}"
-
-
 def external_id_for(application) -> str:
-    return f"TG-{application.application_number}"
+    """Hidden foreign key so a retry finds the record instead of creating another.
+    Never shown to people; Upya issues the client (C#########) and contract
+    (A########) numbers that everyone sees."""
+    return f"tenga:{application.pk}"
 
 
 def enqueue_onboarding(application) -> int:
@@ -86,10 +86,18 @@ def _finish(item, status, *, remote_ref="", error="", request_id="", retry=False
     item.save()
 
 
+def _save_number(app, field, number):
+    from applications.models import FinancingApplication
+
+    FinancingApplication.objects.filter(pk=app.pk).update(**{field: number})
+    setattr(app, field, number)
+
+
 def _client_payload(app) -> dict:
-    """Only permitted, required fields. No KYC images, notes or risk data."""
+    """Only permitted, required fields. No KYC images, notes or risk data.
+    No clientNumber: Upya issues it (C#########)."""
     return {
-        "clientNumber": client_number_for(app),
+        "externalId": external_id_for(app),
         "status": "Approved",
         "profile": {
             "firstName": (app.customer_name or "").split(" ")[0],
@@ -119,12 +127,13 @@ def process(item, writer) -> str:
         return item.status
 
     if item.operation == UpyaOutboxItem.OP_CREATE_CLIENT:
-        number = client_number_for(app)
+        ext = external_id_for(app)
         try:
-            if writer.find_client(number):
-                _finish(item, UpyaOutboxItem.ST_SUCCEEDED, remote_ref=number)
+            number = writer.find_client_by_external_id(ext) or writer.create_client(_client_payload(app))
+            if not is_upya_client_number(number):
+                _finish(item, UpyaOutboxItem.ST_RECONCILE, error="Upya returned an unexpected client number")
                 return item.status
-            writer.create_client(_client_payload(app))
+            _save_number(app, "upya_client_number", number)
             _finish(item, UpyaOutboxItem.ST_SUCCEEDED, remote_ref=number)
         except UpyaUnavailable as exc:
             # Unknown outcome: next attempt starts with the lookup above.
@@ -151,12 +160,12 @@ def process(item, writer) -> str:
             return item.status
         ext = external_id_for(app)
         try:
-            existing = writer.find_contract_by_external_id(ext)
-            if existing:
-                _finish(item, UpyaOutboxItem.ST_SUCCEEDED, remote_ref=existing)
+            number = writer.find_contract_by_external_id(ext) or writer.create_contract(payload)
+            if not is_upya_contract_number(number):
+                _finish(item, UpyaOutboxItem.ST_RECONCILE, error="Upya returned an unexpected contract number")
                 return item.status
-            created = writer.create_contract(payload)
-            _finish(item, UpyaOutboxItem.ST_SUCCEEDED, remote_ref=created or "")
+            _save_number(app, "upya_contract_number", number)
+            _finish(item, UpyaOutboxItem.ST_SUCCEEDED, remote_ref=number)
         except UpyaAmbiguous as exc:
             _finish(item, UpyaOutboxItem.ST_RECONCILE, error=str(exc), request_id=exc.request_id)
         except UpyaUnavailable as exc:

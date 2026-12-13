@@ -34,7 +34,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     </div>
 
     <table class="meta">
-      <tr><td>Contract</td><td>{{ contract.contract_number }}</td></tr>
+      <tr><td>Contract</td><td>{{ contract.display_number|default:"Upya number pending" }}</td></tr>
       <tr><td>PayG Number</td><td>{{ contract.payg_number }}</td></tr>
       <tr><td>Total Deposit Required</td><td>MWK {{ contract.deposit_required|floatformat:0 }}</td></tr>
       <tr><td>Deposit Paid</td><td>MWK {{ contract.deposit_paid|floatformat:0 }}</td></tr>

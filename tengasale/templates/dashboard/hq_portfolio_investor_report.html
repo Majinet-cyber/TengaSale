@@ -108,7 +108,7 @@
         <tbody>
           {% for row in rows %}
           <tr>
-            <td><strong>{{ row.contract.contract_number }}</strong></td>
+            <td><strong>{{ row.contract.display_number|default:"Upya number pending" }}</strong></td>
             <td>{{ row.customer }}<br><small>{{ row.phone }}</small></td>
             <td>{{ row.merchant|default:"-" }}</td>
             <td>{{ row.device|default:"-" }}</td>
