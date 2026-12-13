@@ -27,12 +27,8 @@
     {% elif recognition.status == "mismatch" %}
       <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>Wrong phone. You can't continue this sale</h2>
       <p><strong>{{ recognition.message }}</strong></p>
-      <dl class="dm-compare">
-        <dt>Approved</dt><dd>{{ recognition.expected }}</dd>
-        <dt>Scanned</dt><dd>{{ recognition.device }}</dd>
-      </dl>
       {% if recognition.attribution %}<p class="dm-help">{{ recognition.attribution }}</p>{% endif %}
-      <p>Don't hand this phone over. Scan the approved phone, or ask for a different deal.</p>
+      <p>Don't hand this phone over.</p>
       <div class="dm-row">
         <a class="dm-btn" href="#imei_number" data-dm-rescan>Scan again</a>
         {% if support_url %}<a class="dm-btn" href="{{ support_url }}?category=imei_submission_problem&amp;application={{ app.id }}">Request a different deal</a>{% endif %}
