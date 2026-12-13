@@ -134,6 +134,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.tengasale_support",
+                "core.context_processors.after_hours_notice",
             ],
         },
     },
@@ -295,6 +296,25 @@ TRUSTONIC_API_URL = os.environ.get("TRUSTONIC_API_URL", "")
 UPYA_API_KEY = os.environ.get("UPYA_API_KEY", "")
 UPYA_API_URL = os.environ.get("UPYA_API_URL", "")
 UPYA_ENABLED = os.environ.get("UPYA_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+# Operating mode (server-controlled; never selectable from the browser).
+#   demo      — local lifecycle only: no provider writes, payments, SMS or paid lookups.
+#   connected — Upya is authoritative for PAYGo contract, balance and entitlement.
+# Blank = derived conservatively: "connected" if any Upya flag is on, else "demo".
+# Record origin is stamped at creation and never changes with this setting.
+TENGA_OPERATING_MODE = os.environ.get("TENGA_OPERATING_MODE", "").strip().lower()
+# Outbound Upya writes start disabled; activation needs separately authorised setup.
+UPYA_WRITES_ENABLED = os.environ.get("UPYA_WRITES_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+# Reviewer assignment: "claim_next" (default, demo path) or "fair_offer".
+REVIEW_ASSIGNMENT_STRATEGY = os.environ.get("REVIEW_ASSIGNMENT_STRATEGY", "claim_next").strip().lower()
+REVIEW_OFFER_SECONDS = int(os.environ.get("REVIEW_OFFER_SECONDS", "90"))
+REVIEW_HEARTBEAT_STALE_SECONDS = int(os.environ.get("REVIEW_HEARTBEAT_STALE_SECONDS", "60"))
+# Online IMEI → make/model lookup (IMEICheck model endpoint). Separate approved key;
+# off by default; never used in demo mode or tests.
+IMEI_MODEL_LOOKUP_ENABLED = os.environ.get("IMEI_MODEL_LOOKUP_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+IMEI_MODEL_LOOKUP_KEY = os.environ.get("IMEI_MODEL_LOOKUP_KEY", "")
+IMEI_MODEL_LOOKUP_URL = os.environ.get("IMEI_MODEL_LOOKUP_URL", "")
+# IMEI provider lookups (paid) stay off until the service contract is validated.
+IMEI_PROVIDER_LOOKUPS_ENABLED = os.environ.get("IMEI_PROVIDER_LOOKUPS_ENABLED", "false").lower() in ("true", "1", "yes", "on")
 UPYA_MANAGE_BASE_URL = os.environ.get("UPYA_MANAGE_BASE_URL", "https://data.upya.io")
 UPYA_MANAGE_USERNAME = os.environ.get("UPYA_MANAGE_USERNAME", "")
 UPYA_MANAGE_PASSWORD = os.environ.get("UPYA_MANAGE_PASSWORD", "")
@@ -569,9 +589,10 @@ IMEI_CHECK_ENABLED = os.environ.get("IMEI_CHECK_ENABLED", "True") == "True"
 IMEI_CHECK_STRICT_MODE = os.environ.get("IMEI_CHECK_STRICT_MODE", "True") == "True"
 # Auto-verify IMEI when merchant submits the IMEI form
 IMEI_CHECK_AUTO_VERIFY = os.environ.get("IMEI_CHECK_AUTO_VERIFY", "True") == "True"
-# API credentials (development fallback only; override in production via environment)
-IMEI_CHECK_USERNAME = os.environ.get("IMEI_CHECK_USERNAME", "PaulChris998")
-IMEI_CHECK_API_KEY = os.environ.get("IMEI_CHECK_API_KEY", "nP7VE-ANKTC-YUzkZ-6e9Cc-4PKTh-DndJk")
+# API credentials: environment only. No literal defaults — a missing key
+# means IMEI lookups report "not configured" and never call the provider.
+IMEI_CHECK_USERNAME = os.environ.get("IMEI_CHECK_USERNAME", "")
+IMEI_CHECK_API_KEY = os.environ.get("IMEI_CHECK_API_KEY", "")
 IMEI_CHECK_ENDPOINT_BASE = os.environ.get("IMEI_CHECK_ENDPOINT_BASE", "https://dhru.checkimei.com")
 IMEI_CHECK_ALPHA_ENDPOINT_BASE = os.environ.get("IMEI_CHECK_ALPHA_ENDPOINT_BASE", "https://alpha.imeicheck.com")
 # Service ID for the IMEI check service (leave blank until confirmed)

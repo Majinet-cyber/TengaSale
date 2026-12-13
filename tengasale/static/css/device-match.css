@@ -1,0 +1,45 @@
+/* Tenga device match (post-approval IMEI) — signed-in tokens. */
+.dm-page{--ink:#142339;--orange:#ff7028;--slate:#465970;--bg:#f5f7fa;--line:#e0e6ec;--ok:#066950;--wait:#8a5a00;--err:#b42318;
+  max-width:560px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom));color:var(--ink);font-size:16px;line-height:1.45}
+.dm-page *{box-sizing:border-box;min-width:0}
+.dm-progress{font-size:14px;color:var(--slate);margin:0 0 4px}
+.dm-title{font-size:24px;line-height:1.2;font-weight:750;letter-spacing:-.02em;margin:0 0 8px}
+.dm-device{margin:0 0 16px;font-weight:650;overflow-wrap:anywhere}
+.dm-device small{display:block;font-weight:400;color:var(--slate);font-size:14px}
+.dm-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px}
+.dm-label{display:block;font-weight:650;margin:16px 0 8px}
+.dm-label:first-child{margin-top:0}
+.dm-input{width:100%;min-height:52px;padding:12px 14px;border:1.5px solid #c9d3de;border-radius:12px;font-size:18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;background:#fff;color:var(--ink)}
+.dm-input:focus{outline:3px solid #246bce;outline-offset:2px;border-color:#246bce}
+select.dm-input{font-family:inherit;letter-spacing:0;font-size:16px}
+.dm-help{font-size:14px;color:var(--slate);margin:8px 0 0}
+.dm-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dm-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:12px;
+  font:inherit;font-weight:650;border:1.5px solid #c9d3de;background:#fff;color:var(--ink);text-decoration:none;cursor:pointer;flex:1}
+.dm-btn svg{width:20px;height:20px;flex:0 0 auto}
+.dm-primary{width:100%;min-height:56px;border:0;background:var(--orange);color:var(--ink);font-size:17px;font-weight:750}
+.dm-primary[disabled]{background:#e8eef4;color:#5d6f84}
+.dm-choices{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.dm-choice{position:relative}
+.dm-choice input{position:absolute;opacity:0;inset:0}
+.dm-choice span{display:flex;align-items:center;justify-content:center;min-height:48px;border:1.5px solid #c9d3de;border-radius:12px;font-weight:650;white-space:nowrap}
+.dm-choice input:checked+span{border-color:var(--orange);box-shadow:inset 0 0 0 2px var(--orange)}
+.dm-choice input:focus-visible+span{outline:3px solid #246bce;outline-offset:2px}
+.dm-result{border-radius:16px;padding:16px;margin:0 0 16px;border:1.5px solid var(--line);background:#fff}
+.dm-result h2{font-size:18px;margin:0 0 6px;display:flex;gap:8px;align-items:center}
+.dm-result h2 svg{width:22px;height:22px;flex:0 0 auto}
+.dm-result p{margin:0 0 8px}
+.dm-result--matched{border-color:#9ed3c3;background:#f1faf6}.dm-result--matched h2{color:var(--ok)}
+.dm-result--confirm_variant,.dm-result--unknown,.dm-result--unavailable{border-color:#f1d29a;background:#fffaf0}
+.dm-result--confirm_variant h2,.dm-result--unknown h2,.dm-result--unavailable h2{color:var(--wait)}
+.dm-result--mismatch,.dm-result--duplicate,.dm-result--invalid,.dm-result--stale{border-color:#f3b8b2;background:#fff5f4}
+.dm-result--mismatch h2,.dm-result--duplicate h2,.dm-result--invalid h2,.dm-result--stale h2{color:var(--err)}
+.dm-compare{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 12px;font-size:15px}
+.dm-compare dt{color:var(--slate)}.dm-compare dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+.dm-field-error{color:var(--err);font-size:14px;margin:6px 0 0;font-weight:600}
+.dm-scanner{margin-top:12px;border:1.5px dashed #c9d3de;border-radius:12px;padding:12px}
+.dm-actionbar{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
+@media (max-width:360px){.dm-title{font-size:22px}.dm-page{padding-inline:12px}}
+.dm-confirm{display:flex;gap:10px;align-items:flex-start;margin:4px 0 8px;font-size:15px}
+.dm-confirm input{width:24px;height:24px;flex:0 0 24px;margin-top:1px;accent-color:#ff7028}

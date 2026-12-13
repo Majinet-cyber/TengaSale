@@ -10,7 +10,7 @@
             <span class="status-pill status-{{ contract.status }}">{{ contract.get_status_display }}</span>
           </div>
           <div class="application-meta">
-            <span>Contract: {{ contract.contract_number }}</span>
+            <span>Contract: {{ contract.display_number|default:"Upya number pending" }}</span>
             <span>PayG: {{ contract.payg_number|default:"Pending" }}</span>
             <span>Balance: {{ contract.remaining_amount|mwk }}</span>
           </div>

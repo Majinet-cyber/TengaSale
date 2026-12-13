@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.3.0",
+      "date": "2026-12-13",
+      "notes": [
+        "A cleaner look: one clear action, readable lists and icons that always load.",
+        "Scan the phone's IMEI to match it. A wrong phone is stopped with a plain message.",
+        "Phone setup shows each step as a circle, and each handover is celebrated."
+      ]
+    },
+    {
       "version": "1.2.1",
       "date": "2026-12-13",
       "notes": [

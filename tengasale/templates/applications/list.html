@@ -61,7 +61,7 @@
                 <div class="app-card-v2__id">
                     {% with contract=app.contract %}
                         {% if contract and contract.contract_number %}
-                            <span style="font-family:monospace;font-weight:700;color:#ff5a00;font-size:12px;">{{ contract.contract_number }}</span>
+                            <span style="font-family:monospace;font-weight:700;color:#ff5a00;font-size:12px;">{{ contract.display_number|default:"Upya number pending" }}</span>
                             {% if contract.payg_number %} · <span style="font-family:monospace;font-size:11px;color:#64748b;">PayG {{ contract.payg_number }}</span>{% endif %}
                         {% else %}
                             {{ app.application_number|default:app.id }}

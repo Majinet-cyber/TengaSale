@@ -284,6 +284,15 @@ class FinancingApplication(models.Model):
         (IMEI_STATUS_API_ERROR, "API error"),
     ]
 
+    # Numbers issued by Upya (authoritative). Tenga never invents these.
+    upya_client_number = models.CharField(
+        max_length=12, blank=True, default="", db_index=True,
+        validators=[RegexValidator(r"^C\d{9}$", "Upya client numbers look like C123456789.")],
+    )
+    upya_contract_number = models.CharField(
+        max_length=12, blank=True, default="", db_index=True,
+        validators=[RegexValidator(r"^A\d{8}$", "Upya contract numbers look like A12345678.")],
+    )
     imei_verified = models.BooleanField(default=False)
     imei_verification_status = models.CharField(
         max_length=30, choices=IMEI_STATUS_CHOICES, blank=True, default=""
@@ -988,3 +997,90 @@ class DiditWebhookEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_id} ({self.webhook_type or 'webhook'})"
+
+
+class DeviceIdentifierReservation(models.Model):
+    """One open reservation per physical identifier (IMEI 1 or IMEI 2).
+
+    The partial unique constraint is the concurrency guard: two merchants
+    binding the same phone (either slot, either order) at the same moment
+    cannot both succeed. Reservations are released only by approved
+    replacement or closure rules (``released_at`` + reason), never deleted.
+    """
+
+    identifier = models.CharField(max_length=15)
+    application = models.ForeignKey(
+        FinancingApplication,
+        on_delete=models.PROTECT,
+        related_name="device_reservations",
+    )
+    slot = models.PositiveSmallIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    release_reason = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["identifier"],
+                condition=models.Q(released_at__isnull=True),
+                name="uniq_open_device_identifier",
+            )
+        ]
+        indexes = [models.Index(fields=["application", "released_at"])]
+
+    def __str__(self):
+        return f"Reservation ••••{self.identifier[-4:]} → {self.application_id}"
+
+
+class ReviewerAvailability(models.Model):
+    """Explicit availability for the fair-offer assignment strategy."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="review_availability")
+    available = models.BooleanField(default=False)
+    last_heartbeat_at = models.DateTimeField(null=True, blank=True)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user_id} available={self.available}"
+
+
+class ReviewOffer(models.Model):
+    """A server-made offer of one waiting case to one reviewer.
+
+    Exactly one open offer per application (partial unique constraint).
+    Starting is atomic and checks the owner and expiry on the server, so a
+    faster connection or repeated taps give no advantage.
+    """
+
+    STATUS_OFFERED = "offered"
+    STATUS_STARTED = "started"
+    STATUS_EXPIRED = "expired"
+    STATUS_WITHDRAWN = "withdrawn"
+    STATUS_CHOICES = [
+        (STATUS_OFFERED, "Offered"),
+        (STATUS_STARTED, "Started"),
+        (STATUS_EXPIRED, "Expired"),
+        (STATUS_WITHDRAWN, "Withdrawn"),
+    ]
+
+    application = models.ForeignKey(FinancingApplication, on_delete=models.CASCADE, related_name="review_offers")
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="review_offers")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_OFFERED)
+    offered_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application"], condition=models.Q(status="offered"), name="uniq_open_offer_per_application",
+            ),
+            models.UniqueConstraint(
+                fields=["reviewer"], condition=models.Q(status="offered"), name="uniq_open_offer_per_reviewer",
+            ),
+        ]
+        indexes = [models.Index(fields=["status", "expires_at"])]
+
+    def __str__(self):
+        return f"Offer {self.application_id} → {self.reviewer_id} [{self.status}]"

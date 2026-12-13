@@ -638,3 +638,11 @@ button.is-loading .ts-btn-label { white-space: normal; }
 
 /* One Malawi flag everywhere: full 3:2 flag, never cropped. */
 .tenga-flag { display: inline-block; flex: none; width: 21px; height: 14px; object-fit: contain; border-radius: 2px; box-shadow: 0 0 0 1px rgba(127, 127, 127, .35); vertical-align: middle; }
+
+/* Compact top bar (≤480px): title + support + alerts + Account. Market (flag)
+   and sign out live under Account; nothing is clipped with an ellipsis. */
+@media (max-width:480px) {
+  .tenga-topbar:not(.hq-topbar) .tenga-topbar__logout,
+  .tenga-topbar:not(.hq-topbar) .tenga-country-indicator { display:none; }
+  .tenga-topbar__title { white-space:normal; text-overflow:clip; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.2; }
+}

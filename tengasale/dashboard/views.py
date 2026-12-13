@@ -334,6 +334,9 @@ def merchant_dashboard_context(user):
     merchant_agreement = merchant_obj.active_agreement if merchant_obj else None
 
     return {
+        "urgent_case": _merchant_urgent_case(applications, drafts),
+        "progress": _merchant_progress_safe(user),
+        "after_hours_notice": _after_hours_notice(),
         "latest_draft": drafts.first(),
         "draft_count": drafts.count(),
         "correction_count": corrections.count(),
@@ -372,6 +375,51 @@ def merchant_dashboard_context(user):
         "device_command_history": command_history,
         **business_hours_context(),
     }
+
+
+def _merchant_progress_safe(user):
+    from core.gamify import merchant_progress
+
+    try:
+        return merchant_progress(user)
+    except Exception:
+        logger.exception("Merchant progress unavailable")
+        return None
+
+
+def _after_hours_notice():
+    from core.business_hours import after_hours_notice
+
+    return after_hours_notice()
+
+
+def _merchant_urgent_case(applications, drafts):
+    """The one case that most needs the merchant, with a specific action."""
+    returned = applications.filter(status__in=["correction_requested", "sent_back"]).order_by("reviewed_at", "id").first()
+    if returned:
+        first = returned.active_corrections().first()
+        if first and first.field_name == "selected_deal":
+            action = "Choose a different deal"
+        elif first:
+            label = first.label or ""
+            if len(label) > 1 and label[0].isupper() and label[1].islower():
+                label = label[0].lower() + label[1:]
+            action = f"Fix {label}" if label else "Fix corrections"
+        else:
+            action = "Fix corrections"
+        url = returned.get_correction_url_for_field(first.field_name) if first else returned.get_continue_url()
+        return {"app": returned, "action": action, "url": url, "reason": (first.note if first else "")[:140]}
+    setup = applications.filter(
+        status__in=["approved", "approved_pending_device_lock", "imei_required", "device_locked",
+                    "contract_terms", "contract_signature", "imei_entry", "contract_creating",
+                    "warranty_check", "locking", "deposit_pending"],
+    ).order_by("reviewed_at", "id").first()
+    if setup:
+        return {"app": setup, "action": "Continue setup", "url": setup.get_continue_url(), "reason": ""}
+    draft = drafts.first()
+    if draft and (draft.customer_name or draft.deal_id):
+        return {"app": draft, "action": "Continue application", "url": draft.get_continue_url(), "reason": ""}
+    return None
 
 
 @merchant_required
@@ -1794,6 +1842,12 @@ def hq_applications(request):
         # Same definition as HQ Home's "Awaiting review" count (dashboard.today).
         from .today import AWAITING_REVIEW_STATUSES
         apps_qs = apps_qs.filter(status__in=AWAITING_REVIEW_STATUSES, claimed_by__isnull=True)
+    elif status_filter == "merchant_confirmed":
+        from applications.services.device_recognition import MERCHANT_CONFIRMED_REASON
+        apps_qs = apps_qs.filter(imei_verification_reason=MERCHANT_CONFIRMED_REASON)
+    elif status_filter == "awaiting_match":
+        from .today import AWAITING_MATCH_STATUSES
+        apps_qs = apps_qs.filter(status__in=AWAITING_MATCH_STATUSES, imei_verified=False)
     elif status_filter:
         apps_qs = apps_qs.filter(status=status_filter)
     if merchant_filter:

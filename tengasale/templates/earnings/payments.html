@@ -80,7 +80,7 @@
                         <td>{{ row.reference }}</td>
                         <td>
                             {% if row.contract %}
-                                <strong>{{ row.contract.contract_number }}</strong><br>
+                                <strong>{{ row.contract.display_number|default:"Upya number pending" }}</strong><br>
                                 <a href="{% url 'contract_detail' row.contract.id %}" class="view-contract-button t-type-secondary-action">View contract <span aria-hidden="true">&rarr;</span></a>
                             {% else %}
                                 {{ row.contract_number|default:"-" }}
@@ -133,7 +133,7 @@
                         <td>{{ row.reference }}</td>
                         <td>
                             {% if row.contract %}
-                                <strong>{{ row.contract.contract_number }}</strong><br>
+                                <strong>{{ row.contract.display_number|default:"Upya number pending" }}</strong><br>
                                 <a href="{% url 'contract_detail' row.contract.id %}" class="view-contract-button t-type-secondary-action">View contract <span aria-hidden="true">&rarr;</span></a>
                             {% else %}
                                 {{ row.contract_number|default:row.application_number }}

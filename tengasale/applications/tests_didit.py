@@ -505,7 +505,8 @@ class DiditStartSessionTests(TestCase):
         response = self.client.post(reverse("didit_start_kyc", args=[self.app.id]))
         data = response.json()
         self.assertFalse(data["success"])
-        self.assertIn("DIDIT_WORKFLOW_ID", data["error"])
+        self.assertEqual(data["error"], "Verification is unavailable. Save and try again or contact support.")
+        self.assertNotIn("DIDIT_WORKFLOW_ID", json.dumps(data))
 
     @override_settings(
         DIDIT_WORKFLOW_ID="wf-1",
@@ -515,7 +516,7 @@ class DiditStartSessionTests(TestCase):
         response = self.client.post(reverse("didit_start_kyc", args=[self.app.id]))
         data = response.json()
         self.assertFalse(data["success"])
-        self.assertIn("UUID", data["error"])
+        self.assertEqual(data["error"], "Verification is unavailable. Save and try again or contact support.")
 
     @override_settings(
         DIDIT_API_KEY="key",
@@ -548,7 +549,8 @@ class DiditStartSessionTests(TestCase):
         response = self.client.post(reverse("didit_start_kyc", args=[self.app.id]))
         data = response.json()
         self.assertFalse(data["success"])
-        self.assertIn("DIDIT_API_KEY", data["error"])
+        self.assertNotIn("DIDIT_API_KEY", json.dumps(data))
+        self.assertEqual(data["error"], "Verification is unavailable. Save and try again or contact support.")
 
     @override_settings(
         DIDIT_API_KEY="key",
@@ -566,13 +568,17 @@ class DiditStartSessionTests(TestCase):
         response = self.client.post(reverse("didit_start_kyc", args=[self.app.id]))
         data = response.json()
         self.assertFalse(data["success"])
-        self.assertEqual(data["didit_status"], 400)
-        self.assertEqual(data["didit_detail"], {"workflow_id": ["Unknown workflow"]})
-        self.assertIn(WORKFLOW_MISMATCH_USER_MESSAGE, data["error"])
-        self.assertIn("workflow_id", data["error"])
+        # Merchants never see provider payloads, setting names or status codes.
+        self.assertEqual(set(data), {"success", "error"})
+        self.assertNotIn("Unknown workflow", json.dumps(data))
         self.assertNotIn("DIDIT_API_KEY", json.dumps(data))
-        self.assertIn("workflow_id", data["request_payload_keys"])
-        self.assertIn("didit_error_text", data)
+
+        from accounts.utils import assign_role
+        hq = get_user_model().objects.create_user("didit_hq", password="pw-test-123")
+        assign_role(hq, "hq")
+        self.client.force_login(hq)
+        data = self.client.post(reverse("didit_start_kyc", args=[self.app.id])).json()
+        self.assertIn(WORKFLOW_MISMATCH_USER_MESSAGE, data.get("diagnostic", ""))
 
     @patch("integrations.didit.requests.request")
     @override_settings(

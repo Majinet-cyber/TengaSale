@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}TengaSale Payment — {{ contract.contract_number }}{% endblock %}
+{% block page_title %}TengaSale Payment — {{ contract.display_number|default:"Upya number pending" }}{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/portal-premium.css' %}?v=1.0.0">
@@ -235,7 +235,7 @@
 
   <h1 class="greeting" style="margin-bottom:4px;">TengaSale Payment</h1>
   <p style="font-size:14px;color:#6b7280;margin:0 0 6px;">You will be redirected to a secure checkout to complete this deposit.</p>
-  <p style="font-size:13px;color:#9ca3af;margin:0 0 18px;">Deposit Payment · Contract {{ contract.contract_number }}</p>
+  <p style="font-size:13px;color:#9ca3af;margin:0 0 18px;">Deposit Payment · Contract {{ contract.display_number|default:"Upya number pending" }}</p>
 
   <!-- ── PAID: Receipt ──────────────────────────────────────── -->
   {% if is_paid %}
@@ -261,7 +261,7 @@
       {% endif %}
       <div class="receipt-row">
         <span class="receipt-row__label">Contract</span>
-        <span class="receipt-row__value">{{ contract.contract_number }}</span>
+        <span class="receipt-row__value">{{ contract.display_number|default:"Upya number pending" }}</span>
       </div>
       <div class="receipt-row">
         <span class="receipt-row__label">Customer</span>
@@ -332,7 +332,7 @@
         <div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:10px;">Payment Details</div>
         <div class="contract-summary-row">
           <span class="contract-summary-row__label">Contract ID</span>
-          <span class="contract-summary-row__value" style="font-family:monospace;">{{ contract.contract_number }}</span>
+          <span class="contract-summary-row__value" style="font-family:monospace;">{{ contract.display_number|default:"Upya number pending" }}</span>
         </div>
         <div class="contract-summary-row">
           <span class="contract-summary-row__label">Customer</span>

@@ -20,6 +20,17 @@
     });
   }
 
+  function luhnOk(d) {
+    if (!/^[0-9]{15}$/.test(d)) return false;
+    var sum = 0;
+    for (var i = 0; i < 15; i++) {
+      var n = d.charCodeAt(14 - i) - 48;
+      if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+      sum += n;
+    }
+    return sum % 10 === 0;
+  }
+
   function initImeiInput(options) {
     var input = options.input;
     var submitBtn = options.submitBtn;
@@ -73,7 +84,12 @@
         if (submitBtn) submitBtn.disabled = true;
         return false;
       }
-      setStatus('valid', '✓ Valid IMEI');
+      if (!luhnOk(digits)) {
+        setStatus('invalid', 'Check the digits. This isn\'t a valid IMEI.');
+        if (submitBtn) submitBtn.disabled = true;
+        return false;
+      }
+      setStatus('valid', 'Valid IMEI');
       if (submitBtn) submitBtn.disabled = false;
       if (typeof onValid === 'function') onValid(digits);
       return true;
@@ -164,12 +180,15 @@
           { facingMode: 'environment' },
           { fps: 10, qrbox: { width: 250, height: 120 }, aspectRatio: 1.0 },
           function (decoded) {
-            var digits = String(decoded || '').replace(/\D/g, '');
-            var match = digits.match(/\d{15}/);
-            if (match) {
-              input.value = match[0];
+            // Accept only a whole, Luhn-valid 15-digit code. Never slice a
+            // longer (merged / serial) barcode down to 15 digits.
+            var digits = String(decoded || '').trim().replace(/[\s.\/-]/g, '');
+            if (/^[0-9]{15}$/.test(digits) && luhnOk(digits)) {
+              input.value = digits;
               validate();
               stopScanner().then(hideScanner);
+            } else {
+              setStatus('invalid', 'That barcode isn\'t an IMEI. Scan the one labelled IMEI.');
             }
           },
           function () { /* frame errors ignored */ }
@@ -195,8 +214,14 @@
       });
     }
 
+    // Release the camera when the page is hidden or left.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stopScanner().then(hideScanner);
+    });
+    window.addEventListener('pagehide', function () { stopScanner(); });
+
     validate();
   }
 
-  global.TengaSaleImeiScanner = { init: initImeiInput };
+  global.TengaSaleImeiScanner = { init: initImeiInput, luhnOk: luhnOk };
 })(typeof window !== 'undefined' ? window : globalThis);

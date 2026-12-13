@@ -180,3 +180,47 @@ class UpyaWebhookDelivery(models.Model):
 
     class Meta:
         ordering = ["-received_at"]
+
+
+class UpyaOutboxItem(models.Model):
+    """Durable outbound Upya work, written in the same transaction as the
+    business change that needs it. Sent later by ``upya_sync.outbox``.
+
+    ``operation_key`` is stable and unique, so enqueueing twice is harmless
+    and a retry can never become a second remote create.
+    """
+
+    OP_CREATE_CLIENT = "create_client"
+    OP_CREATE_CONTRACT = "create_contract"
+    OP_CHOICES = [(OP_CREATE_CLIENT, "Create client"), (OP_CREATE_CONTRACT, "Create contract")]
+
+    ST_PENDING = "pending"
+    ST_IN_FLIGHT = "in_flight"
+    ST_SUCCEEDED = "succeeded"
+    ST_RECONCILE = "needs_reconcile"   # outcome unknown, no safe lookup: HQ decides
+    ST_HELD = "held"                   # writes disabled or prerequisite missing
+    ST_FAILED = "failed"               # permanent, safe error recorded
+    STATUS_CHOICES = [
+        (ST_PENDING, "Pending"), (ST_IN_FLIGHT, "In flight"), (ST_SUCCEEDED, "Succeeded"),
+        (ST_RECONCILE, "Needs reconciliation"), (ST_HELD, "Held"), (ST_FAILED, "Failed"),
+    ]
+
+    operation = models.CharField(max_length=30, choices=OP_CHOICES)
+    operation_key = models.CharField(max_length=120, unique=True)
+    application = models.ForeignKey(
+        "applications.FinancingApplication", on_delete=models.PROTECT, related_name="upya_outbox_items",
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=ST_PENDING, db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    remote_ref = models.CharField(max_length=80, blank=True)
+    last_error = models.CharField(max_length=200, blank=True, help_text="Safe, redacted summary only")
+    last_request_id = models.CharField(max_length=80, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.operation} {self.operation_key} [{self.status}]"

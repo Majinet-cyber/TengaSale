@@ -44,7 +44,7 @@
 {% include "sales/_sticky_summary.html" %}
 <div
   class="sales-main"
-  x-data="{ showReject: false }"
+  x-data="{ showReject: false, showDeal: false }"
 >
 
   <div class="ts-back-row">
@@ -276,7 +276,7 @@
   {% endwith %}
 
 
-  <form method="post" x-show="!showReject">
+  <form method="post" x-show="!showReject && !showDeal">
     {% csrf_token %}
     <div class="ts-review-card ts-mb-8">
       <label class="ts-review-card__title" for="id_comment">Underwriter Comment</label>
@@ -294,9 +294,30 @@
       </button>
     </div>
     <button type="submit" name="decision" value="request_correction" class="ts-btn-secondary ts-btn-full ts-mt-8">
-      Send Back for Corrections
+      Request corrections
+    </button>
+    <button type="button" class="ts-btn-secondary ts-btn-full ts-mt-8" x-on:click="showDeal = true" data-testid="request-different-deal">
+      Request a different deal
     </button>
   </form>
+
+  <div x-show="showDeal" x-cloak>
+    <form method="post">
+      {% csrf_token %}
+      <div class="ts-review-card">
+        <div class="ts-review-card__title">Request a different deal</div>
+        <p class="ts-field-label">{{ app.customer_name }} · {{ app.deal|default:"No phone selected" }}</p>
+        <label class="ts-field-label" for="deal_reason">Why, and what would work <span style="color:var(--red)">*</span></label>
+        <textarea name="deal_reason" id="deal_reason" class="ts-textarea" rows="3" required
+          placeholder="e.g. Income supports a lower daily payment. Offer a lower-priced phone or a longer plan."></textarea>
+        <p class="ts-field-label">The merchant chooses new terms with the customer. The customer re-agrees and re-signs, and the case comes back for a fresh review.</p>
+      </div>
+      <div class="ts-decision-row ts-mt-16">
+        <button type="submit" name="decision" value="request_different_deal" class="ts-btn-secondary">Send to merchant</button>
+        <button type="button" class="ts-btn-secondary" x-on:click="showDeal = false">Cancel</button>
+      </div>
+    </form>
+  </div>
 
 
   <div x-show="showReject" x-cloak>

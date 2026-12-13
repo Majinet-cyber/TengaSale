@@ -371,7 +371,7 @@ def verify_imei_against_selected_device(
     if not force_recheck:
         cached = cache.get(cache_key)
         if cached:
-            logger.debug("IMEI cache hit: %s", imei)
+            logger.debug("IMEI cache hit: ••••%s", imei[-4:])
             api_brand = cached.get("api_brand", "")
             api_model = cached.get("api_model", "")
             api_raw = cached.get("api_raw_result", "")
@@ -398,14 +398,14 @@ def verify_imei_against_selected_device(
         client = ImeiCheckClient()
         raw = client.check_imei(imei)
     except Exception as exc:
-        logger.exception("IMEI API client error for IMEI %s", imei)
-        return {**base, "match_status": "api_error", "reasons": [f"API client error: {exc}"]}
+        logger.error("IMEI API client error for ••••%s: %s", imei[-4:], type(exc).__name__)
+        return {**base, "match_status": "api_error", "reasons": ["We couldn't confirm this model right now."]}
 
     if not raw.get("success") and raw.get("error") and not raw.get("raw_result") and not raw.get("object"):
         return {
             **base,
             "match_status": "api_error",
-            "reasons": [f"API error: {raw.get('error', 'Unknown')}"],
+            "reasons": ["We couldn't confirm this model right now."],
             "raw_response": raw,
         }
 

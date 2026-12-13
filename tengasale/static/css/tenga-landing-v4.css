@@ -515,3 +515,4 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
 .tl-dark .why-facts .why-cite { justify-self: start; margin-top: 6px; font-size: .78rem; color: #a3adc2; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(163,173,194,.45); }
 .tl-dark .why-facts .why-cite:hover { color: #ffb27a; }
 @media (max-width: 699px) { .tl-dark .why-story { justify-items: center; text-align: center; margin-inline: auto; } }
+.tl-dark .phone-terms__last { display: block; font-size: .78rem; font-weight: 500; color: #a3adc2; }

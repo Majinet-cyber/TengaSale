@@ -129,7 +129,7 @@
       {% if profile.contract %}
       <div class="info-row">
         <span class="info-label">Contract</span>
-        <span class="info-value">{{ profile.contract.contract_number }}</span>
+        <span class="info-value">{{ profile.contract.display_number|default:"Upya number pending" }}</span>
       </div>
       {% endif %}
       {% if profile.application %}

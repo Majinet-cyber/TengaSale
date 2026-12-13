@@ -620,10 +620,13 @@ class ApplicationListTests(ApplicationTestCase):
     def test_list_customer_and_detail_pages_contain_soft_back(self):
         app = self.create_application()
 
+        # List screens use the role navigation instead of a back link.
+        for url in (reverse("active_applications"), reverse("completed_applications"), reverse("rejected_applications")):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "ts-mobile-role-nav")
+
         urls = [
-            reverse("active_applications"),
-            reverse("completed_applications"),
-            reverse("rejected_applications"),
             reverse("edit_customer_details", args=[app.id]),
             reverse("application_detail", args=[app.id]),
         ]
@@ -797,7 +800,7 @@ class ApplicationFlowTests(ApplicationTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "already has an active TengaSale contract/application")
+        self.assertContains(response, "You already have an open case for this customer")
 
     def test_after_valid_customer_details_user_lands_on_deal_selection(self):
         app = self.create_application()
@@ -889,26 +892,24 @@ class ApplicationFlowTests(ApplicationTestCase):
     def test_device_page_contains_guided_flow_text_and_hidden_inputs(self):
         app = self.create_application()
         self.complete_customer_details(app)
-        self.create_deal()
+        deal = self.create_deal()
+        deal.term_discounts = {"3": "25", "6": "15", "12": "0"}
+        deal.save(update_fields=["term_discounts"])
 
         response = self.client.get(reverse("choose_device", args=[app.id]))
 
         self.assertContains(response, "Choose brand")
         self.assertContains(response, "Choose model")
         self.assertContains(response, "Choose specs")
-        self.assertContains(response, "Pay early, pay less")
-        self.assertContains(response, "6 months")
-        self.assertContains(response, "15% discount")
-        self.assertContains(response, "3 months")
-        self.assertContains(response, "25% discount")
+        # One server-quoted plan per HQ-published term, with the genuine saving.
+        self.assertContains(response, '"term": 3')
+        self.assertContains(response, '"term": 6')
+        self.assertContains(response, '"term": 12')
         self.assertContains(response, 'name="deal_id"')
         self.assertContains(response, 'name="selected_cash_price"')
-        self.assertContains(response, "data-term-display")
+        self.assertContains(response, 'name="term_months"')
         self.assertContains(response, "data-deal-js-error")
-        self.assertContains(response, 'document.querySelector("[data-term-display]")')
-        self.assertContains(response, "term_discounts")
-        self.assertContains(response, '"3": "25"')
-        self.assertContains(response, '"6": "15"')
+        self.assertContains(response, "data-plan-chips")
         self.assertNotContains(response, "totalLoan * 0.85")
         self.assertNotContains(response, "totalLoan * 0.75")
 
@@ -1218,9 +1219,9 @@ class KYCCaptureTests(ApplicationTestCase):
         response = self.client.get(reverse("kyc_capture", args=[app.id]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Capture Selfie")
-        self.assertContains(response, "Take ID Front Photo")
-        self.assertContains(response, "Take ID Back Photo")
+        self.assertContains(response, "Capture ID front")
+        self.assertContains(response, "Capture ID back")
+        self.assertContains(response, "Take customer photo")
         self.assertNotContains(response, "Capture Customer Phone")
         self.assertContains(response, 'capture="user"')
         self.assertContains(response, 'capture="environment"', count=2)
@@ -1254,8 +1255,12 @@ class KYCCaptureTests(ApplicationTestCase):
 
         # The broken comment marker that previously swallowed the script
         self.assertNotIn('/* ── Initial active step determination ── #}', content)
-        # The correct line comment must be present
-        self.assertIn('// ── Initial active step determination ──', content)
+        # Camera logic now lives in a static file; it must load and have balanced comments.
+        self.assertIn("js/kyc-capture.js", content)
+        import pathlib
+        js = (pathlib.Path(__file__).resolve().parents[1] / "static" / "js" / "kyc-capture.js").read_text()
+        js = js.replace("image/*", "")
+        self.assertEqual(js.count("/*"), js.count("*/"))
 
     def test_kyc_post_without_images_stays_on_page_with_errors(self):
         app = self.create_application()
@@ -1410,7 +1415,8 @@ class KYCCaptureTests(ApplicationTestCase):
 
     def test_kyc_template_skips_empty_review_src_error_binding(self):
         response = self.client.get(reverse("kyc_capture", args=[self.create_application().id]))
-        self.assertContains(response, "if (!src || src === window.location.href) return")
+        # Empty review slots carry no src, and the error binding only fires for a real src.
+        self.assertContains(response, "if(this.getAttribute('src'))")
         self.assertContains(response, 'id="kyc-img-selfie"')
         self.assertContains(response, 'id="kyc-img-id_front"')
         self.assertContains(response, 'id="kyc-img-id_back"')
@@ -2056,7 +2062,7 @@ class ApplicationPageLoadTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
-    def test_capture_imei_shows_real_submission_progress_overlay(self):
+    def test_capture_imei_shows_match_page_without_fake_progress(self):
         brand = DeviceBrand.objects.create(name="TECNO")
         deal = DeviceDeal.objects.create(
             brand=brand,
@@ -2075,10 +2081,12 @@ class ApplicationPageLoadTests(TestCase):
         self._login(self.merchant)
         response = self.client.get(reverse("capture_imei", args=[self.app.id]))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="contract-progress-overlay"')
-        self.assertContains(response, "Generating final contract")
-        self.assertContains(response, "Preparing device locking profile")
-        self.assertContains(response, "Saving records and opening contract terms")
+        self.assertContains(response, "Match the phone")
+        self.assertContains(response, "Scan IMEI")
+        self.assertContains(response, "Enter manually")
+        self.assertContains(response, "*#06#")
+        # The old timed animation claimed steps that had not happened.
+        self.assertNotContains(response, "Preparing device locking profile")
         self.assertNotContains(response, "successfully locked")
 
     def test_underwriter_review_summary_loads(self):

@@ -115,7 +115,10 @@ class LandingSourceLocks(SimpleTestCase):
         self.assertIn("container-type: inline-size", self.styles)
         self.assertIn("@container catalogue (min-width: 600px)", self.styles)
         self.assertIn("repeat(2, minmax(0, 1fr))", self.styles)
-        for row in ("Deposit today", "Payments", "Final payment", "Duration", "Total payable"):
+        # The daily amount is never labelled as a "final" payment; a rounding
+        # difference on the last instalment is a small note under each payment.
+        self.assertNotIn("<dt>Final payment</dt>", self.script)
+        for row in ("Deposit today", "Payments", "Each payment", "Duration", "Total payable"):
             self.assertIn(f"<dt>{row}</dt>", self.script)
         self.assertIn("phone.final_installment ?? phone.installment", self.script)
         self.assertIn("Number.isFinite(phone.deposit)", self.script, "a zero deposit is valid")

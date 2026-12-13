@@ -135,7 +135,7 @@
                 <div style="font-size:0.7rem;color:#64748b;font-weight:600;">{{ p.get_payout_method_display }} · {{ p.created_at|date:"d M Y" }}</div>
               </td>
               <td style="padding:8px;color:var(--primary);">
-                {% if p.contract %}<span class="mpo-contract-id" title="{{ p.contract.contract_number }}">{{ p.contract.contract_number }}</span>{% else %}—{% endif %}
+                {% if p.contract %}<span class="mpo-contract-id" title="{{ p.contract.display_number|default:"Upya number pending" }}">{{ p.contract.display_number|default:"Upya number pending" }}</span>{% else %}—{% endif %}
               </td>
               <td style="padding:8px;text-align:right;">{{ p.cash_price|mwk }}</td>
               <td style="padding:8px;text-align:right;color:var(--primary);">{{ p.merchant_commission_amount|mwk }}</td>

@@ -18,7 +18,7 @@
   <section class="ops-list" aria-label="{{ portfolio_title }} portfolio records">
   {% for contract in contracts %}
     <a class="portfolio-record ops-row" href="{% url 'contract_detail' contract.id %}" data-tenga-component="TengaRecordRow">
-      <span class="portfolio-record__main"><strong>{{ contract.customer_name }}</strong><small>{{ contract.contract_number }} · {{ contract.deal_name|default:"Device" }}</small><small>IMEI {{ contract.imei_number|default:"Not captured" }}</small></span>
+      <span class="portfolio-record__main"><strong>{{ contract.customer_name }}</strong><small>{{ contract.display_number|default:"Upya number pending" }} · {{ contract.deal_name|default:"Device" }}</small><small>IMEI {{ contract.imei_number|default:"Not captured" }}</small></span>
       <span class="portfolio-record__state"><strong>{% if contract.device_lock_profile %}{{ contract.device_lock_profile.get_lock_status_display }}{% elif contract.application.payment_contract %}{{ contract.application.payment_contract.device_lock_status|title }}{% else %}Unknown{% endif %}</strong><small>{% if contract.application.payment_contract %}{{ contract.application.payment_contract.get_status_display }} · Paid MWK {{ contract.application.payment_contract.amount_paid|floatformat:0|intcomma }}{% else %}Payment state unavailable{% endif %}</small></span>
       <i class="bi bi-chevron-right" aria-hidden="true"></i>
     </a>

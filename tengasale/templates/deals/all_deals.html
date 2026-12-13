@@ -185,12 +185,13 @@
             </div>
 
 
-            <div style="margin-bottom:10px;">
+            <p id="dd-fixed-price" class="dd-fixed-price" hidden>Cash price set by HQ: <strong>MWK <span id="dd-fixed-price-val"></span></strong></p>
+            <div id="dd-range-wrap" style="margin-bottom:10px;">
                 <div style="display:flex;justify-content:space-between;font-size:11px;color:#667085;margin-bottom:4px;">
                     <span>Cash price range</span>
                     <span>MWK <span id="dd-cash-slider-val"></span></span>
                 </div>
-                <input type="range" id="dd-cash-slider" class="deal-select" style="width:100%;accent-color:#ff5a00;"
+                <input type="range" id="dd-cash-slider" class="tl-range"
                     step="1000" min="0" max="0" value="0" aria-label="Cash price">
                 <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">
                     <span>MWK <span id="dd-min-cash"></span></span>
@@ -336,9 +337,16 @@
     function selectDeal(deal) {
         selectedDeal = deal;
         const slider = document.getElementById("dd-cash-slider");
-        slider.min = Math.round(Number(deal.min_cash_price));
-        slider.max = Math.round(Number(deal.max_cash_price));
-        slider.value = Math.round(Number(deal.default_cash_price));
+        const lo = Math.round(Number(deal.min_cash_price) || Number(deal.default_cash_price) || 0);
+        const hi = Math.round(Number(deal.max_cash_price) || lo);
+        const def = Math.min(hi, Math.max(lo, Math.round(Number(deal.default_cash_price) || lo)));
+        // Order matters: widen max before setting min/value, or the browser clamps.
+        slider.max = Math.max(hi, lo); slider.min = lo; slider.step = 1000; slider.value = def;
+        // A fixed HQ price has nothing to slide: show it plainly instead of a stuck control.
+        const fixed = hi <= lo;
+        document.getElementById("dd-range-wrap").hidden = fixed;
+        document.getElementById("dd-fixed-price").hidden = !fixed;
+        document.getElementById("dd-fixed-price-val").textContent = money(def);
 
         document.getElementById("dd-model").textContent = deal.model_name;
         document.getElementById("dd-specs").textContent = deal.specs;
@@ -375,7 +383,11 @@
 
     function updatePricing() {
         if (!selectedDeal) return;
-        const cash = Number(document.getElementById("dd-cash-slider").value) || Number(selectedDeal.default_cash_price);
+        const sliderEl = document.getElementById("dd-cash-slider");
+        const cash = Number(sliderEl.value) || Number(selectedDeal.default_cash_price);
+        // Fill the track up to the thumb so movement is visible.
+        const span = Number(sliderEl.max) - Number(sliderEl.min);
+        sliderEl.style.setProperty("--fill", (span > 0 ? (cash - Number(sliderEl.min)) * 100 / span : 0) + "%");
         const totalLoan = cash * Number(selectedDeal.loan_multiplier);
         const discountPercent = Number((selectedDeal.term_discounts || {})[String(selectedTerm)] || 0);
         const contractTotal = totalLoan * (1 - discountPercent / 100);
@@ -407,7 +419,9 @@
         if (depPct) depPct.textContent = Math.round(Number(selectedDeal.deposit_percent));
     }
 
-    document.getElementById("dd-cash-slider").addEventListener("input", updatePricing);
+    ["input", "change"].forEach(function (evt) {
+        document.getElementById("dd-cash-slider").addEventListener(evt, updatePricing);
+    });
     if (applyButton) applyButton.addEventListener("click", function() {
         if (applyButton.getAttribute("aria-disabled") === "true") return;
         applyButton.setAttribute("aria-disabled", "true");

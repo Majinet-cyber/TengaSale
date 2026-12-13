@@ -98,12 +98,13 @@ class ImeiForm(forms.ModelForm):
         from applications.services.imei_validation import (
             IMEI_DUPLICATE_MESSAGE,
             get_active_imei_conflict,
-            normalize_imei,
         )
 
-        value = normalize_imei(self.cleaned_data.get("imei_number"))
-        if not value.isdigit() or len(value) != 15:
-            raise forms.ValidationError("IMEI must be exactly 15 digits.")
+        from applications.services.device_recognition import MESSAGES, INVALID, clean_imei
+
+        value = clean_imei(self.cleaned_data.get("imei_number"))
+        if not value:
+            raise forms.ValidationError(MESSAGES[INVALID])
 
         exclude_id = self.instance.pk if self.instance and self.instance.pk else None
         exclude_app = None

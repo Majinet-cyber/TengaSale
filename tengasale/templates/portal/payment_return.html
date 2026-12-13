@@ -27,7 +27,7 @@
   {% if tx %}
   <dl class="meta">
     <dt>Contract</dt>
-    <dd>{{ contract.contract_number }}</dd>
+    <dd>{{ contract.display_number|default:"Upya number pending" }}</dd>
     <dt>PayG Number</dt>
     <dd>{{ contract.payg_number }}</dd>
     <dt>Amount Paid</dt>
@@ -39,7 +39,7 @@
     <dd>{{ tx.paid_at|date:"j M Y, H:i" }} CAT</dd>
     {% endif %}
   </dl>
-  <a href="/pay/contract/{{ contract.contract_number }}/" class="tp-button tp-button--primary">View Contract</a>
+  <a href="/pay/contract/{{ contract.display_number|default:"Upya number pending" }}/" class="tp-button tp-button--primary">View Contract</a>
   {% endif %}
 
 {% elif status == "failed" %}
@@ -73,7 +73,7 @@
     <dd>{{ tx.internal_reference }}</dd>
     {% if contract %}
     <dt>Contract</dt>
-    <dd>{{ contract.contract_number }}</dd>
+    <dd>{{ contract.display_number|default:"Upya number pending" }}</dd>
     {% endif %}
   </dl>
   {% endif %}

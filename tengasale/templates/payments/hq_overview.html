@@ -307,7 +307,7 @@ html, body { max-width:100%; overflow-x:hidden; }
           {% for txn in recent_txns %}
           <tr>
             <td><a href="{% url 'payments:transaction_detail' ref=txn.internal_reference %}" style="color:var(--pay-orange);font-family:monospace;font-size:12px;">{{ txn.internal_reference }}</a></td>
-            <td style="font-size:12px;">{{ txn.payment_contract.contract_number|default:"—" }}</td>
+            <td style="font-size:12px;">{{ txn.payment_contract.display_number|default:"Upya number pending" }}</td>
             <td>{{ txn.payment_contract.customer_name|default:"—" }}</td>
             <td style="font-weight:700;">MWK {{ txn.amount|intcomma }}</td>
             <td>{{ txn.get_provider_display }}</td>

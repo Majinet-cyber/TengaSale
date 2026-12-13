@@ -524,10 +524,10 @@ class SalesMobileUITests(TestCase):
         response = self._get_sales_home()
         content = response.content.decode()
         self.assertTrue(
-            "© TengaSale" in content or "&copy; TengaSale" in content,
-            "Footer must contain © TengaSale or &copy; TengaSale",
+            "© Tenga" in content or "&copy; Tenga" in content,
+            "Footer must contain © Tenga",
         )
-        self.assertContains(response, "v1.0.0")
+        self.assertContains(response, 'data-testid="version-label"')
 
     def test_sales_home_no_yellow_africa(self):
         response = self._get_sales_home()
@@ -543,13 +543,13 @@ class SalesMobileUITests(TestCase):
         response = self._get_sales_home()
         content = response.content.decode()
         self.assertTrue(
-            "🇲🇼" in content or "Malawi" in content or 'viewBox="0 0 20 14"' in content,
+            "🇲🇼" in content or "Malawi" in content or "images/flags/mw.svg" in content,
             "Home must contain Malawi flag (SVG or text)",
         )
 
     def test_sales_home_uses_mobile_header(self):
         response = self._get_sales_home()
-        self.assertContains(response, "mobile-header")
+        self.assertContains(response, 'data-testid="tenga-topbar"')
 
     def test_sales_home_has_mobile_shell(self):
         response = self._get_sales_home()
@@ -607,11 +607,11 @@ class SalesMobileUITests(TestCase):
         """Footer must not use fixed positioning that overlays content."""
         response = self._get_sales_home()
         content = response.content.decode()
-        self.assertContains(response, "sales-footer")
+        self.assertContains(response, '<footer class="footer">')
         self.assertNotRegex(
             content,
-            r"\.sales-footer\s*\{[^}]*position:\s*fixed",
-            msg="sales-footer must not be position:fixed",
+            r"\.footer\s*\{[^}]*position:\s*fixed",
+            msg="footer must not be position:fixed",
         )
 
     def test_customer_call_no_yellow(self):

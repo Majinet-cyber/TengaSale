@@ -165,7 +165,9 @@ class ContractFlowTests(TestCase):
         self.assertEqual(self.app.status, "imei_entry")
 
     def test_imei_must_be_exactly_15_digits(self):
-        self.assertTrue(ImeiForm(data={"imei_number": "123456789012345"}).is_valid())
+        self.assertTrue(ImeiForm(data={"imei_number": "123456789012347"}).is_valid())
+        # Right length, wrong Luhn check digit.
+        self.assertFalse(ImeiForm(data={"imei_number": "123456789012345"}).is_valid())
         self.assertFalse(ImeiForm(data={"imei_number": "1234567890123456"}).is_valid())
         self.assertFalse(ImeiForm(data={"imei_number": "12345abc9012345"}).is_valid())
 
@@ -175,13 +177,14 @@ class ContractFlowTests(TestCase):
         contract.imei_number = "123456789012345"
         contract.save()
 
+        # Opening the page must not change anything.
         self.client.get(reverse("contract_progress", args=[contract.id]))
         contract.refresh_from_db()
-        self.app.refresh_from_db()
-        self.assertEqual(contract.status, Contract.STATUS_CONTRACT_CREATED)
-        self.assertEqual(self.app.status, "warranty_check")
+        self.assertEqual(contract.status, Contract.STATUS_IMEI_ENTERED)
 
         self.client.post(reverse("contract_progress", args=[contract.id]), {"action": "warranty"})
+        contract.refresh_from_db()
+        self.assertTrue(contract.warranty_checked)
         self.client.post(reverse("contract_progress", args=[contract.id]), {"action": "locked"})
         response = self.client.post(reverse("contract_progress", args=[contract.id]), {"action": "deposit"})
         contract.refresh_from_db()

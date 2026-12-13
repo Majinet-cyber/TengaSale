@@ -36,7 +36,7 @@
     <div class="readonly-detail-head">
       <div>
         <h1 class="readonly-detail-title">Completed Application</h1>
-        <p class="readonly-detail-sub">{{ app.application_number|default:app.id }}{% if app.contract.contract_number %} / {{ app.contract.contract_number }}{% endif %}</p>
+        <p class="readonly-detail-sub">{{ app.application_number|default:app.id }}{% if app.contract.contract_number %} / {{ app.contract.display_number|default:"Upya number pending" }}{% endif %}</p>
       </div>
       <span class="readonly-detail-badge">{{ app.get_status_display }}</span>
     </div>
@@ -68,7 +68,7 @@
   {% if app.contract %}
   <section class="readonly-detail-card">
     <h2 class="readonly-detail-section-title">Contract Summary</h2>
-    <div class="readonly-detail-row"><span>Contract</span><strong>{{ app.contract.contract_number|default:app.contract.id }}</strong></div>
+    <div class="readonly-detail-row"><span>Contract</span><strong>{{ app.contract.display_number|default:"Upya number pending" }}</strong></div>
     <div class="readonly-detail-row"><span>PayG number</span><strong>{{ app.contract.payg_number|default:"Not available" }}</strong></div>
     <div class="readonly-detail-row"><span>Status</span><strong>{{ app.contract.get_status_display|default:app.contract.status }}</strong></div>
     <div class="readonly-detail-row"><span>Terms accepted</span><strong>{% if app.contract.terms_accepted_at %}{{ app.contract.terms_accepted_at|date:"Y/m/d, H:i" }}{% else %}Not recorded{% endif %}</strong></div>

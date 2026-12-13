@@ -6,17 +6,15 @@
 {% block content %}
 <div class="sales-main">
   <div class="ts-success-screen">
-    <div class="ts-success-icon">
-      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-    </div>
-    <h2 class="ts-success-heading">Application Approved!</h2>
+    {% include "partials/_celebrate.html" with title="Approved!" sub="Next: the merchant matches the phone and sets up the contract." stats=celebrate_stats reward=celebrate_reward %}
+    <h2 class="ts-success-heading" style="position:absolute;left:-9999px">Application Approved!</h2>
     <p class="ts-success-body">
       <strong>{{ app.customer_name }}</strong>'s application
       <strong>{{ app.application_number }}</strong> has been approved.
     </p>
     {% if portal_contract %}
     <div class="ts-review-card ts-mb-8" style="text-align:left;">
-      <div class="ts-review-row"><span>Contract Number</span><strong>{{ portal_contract.contract_number }}</strong></div>
+      <div class="ts-review-row"><span>Contract Number</span><strong>{{ portal_contract.display_number|default:"Upya number pending" }}</strong></div>
       <div class="ts-review-row"><span>PayG Number</span><strong>{% if portal_contract.payg_number %}{{ portal_contract.payg_number }}{% else %}PAYG pending device lock{% endif %}</strong></div>
       <div class="ts-review-row"><span>Customer</span><strong>{{ app.customer_name }}</strong></div>
       <div class="ts-review-row"><span>Device</span><strong>{% if app.deal %}{{ app.deal }}{% else %}Pending setup{% endif %}</strong></div>

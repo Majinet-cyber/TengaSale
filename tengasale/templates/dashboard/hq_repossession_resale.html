@@ -497,7 +497,7 @@ html, body { overflow-x: hidden; }
           <div class="repo-contract-info">
             <h3>{{ contract.customer_name|default:"Unknown Customer" }}</h3>
             <div class="repo-contract-meta">
-              <span>Contract: <strong>{{ contract.contract_number }}</strong></span>
+              <span>Contract: <strong>{{ contract.display_number|default:"Upya number pending" }}</strong></span>
               <span>·</span>
               <span>Balance: <strong>{{ contract.remaining_amount|mwk }}</strong></span>
               {% if contract.imei_number %}<span>·</span><span class="frd-mono" style="font-family:monospace;font-size:11px;">{{ contract.imei_number }}</span>{% endif %}
@@ -581,7 +581,7 @@ html, body { overflow-x: hidden; }
           <div class="repo-contract-info">
             <h3>{{ contract.customer_name|default:"Unknown Customer" }}</h3>
             <div class="repo-contract-meta">
-              <span>Contract: <strong>{{ contract.contract_number }}</strong></span>
+              <span>Contract: <strong>{{ contract.display_number|default:"Upya number pending" }}</strong></span>
               <span>·</span>
               <span>Balance: <strong>{{ contract.remaining_amount|mwk }}</strong></span>
               {% if contract.customer_phone %}<span>·</span><span>{{ contract.customer_phone }}</span>{% endif %}
@@ -640,7 +640,7 @@ html, body { overflow-x: hidden; }
           <div class="repo-contract-info">
             <h3>{{ contract.customer_name|default:"Unknown Customer" }}</h3>
             <div class="repo-contract-meta">
-              <span>Contract: <strong>{{ contract.contract_number }}</strong></span>
+              <span>Contract: <strong>{{ contract.display_number|default:"Upya number pending" }}</strong></span>
               {% if contract.imei_number %}<span>·</span><span class="frd-mono" style="font-family:monospace;font-size:11px;">{{ contract.imei_number }}</span>{% endif %}
               {% if contract.device_model %}<span>·</span><span>{{ contract.device_model }}</span>{% endif %}
               <span>·</span>
@@ -664,7 +664,7 @@ html, body { overflow-x: hidden; }
               {% csrf_token %}
               <input type="hidden" name="contract_id" value="{{ contract.id }}">
               <input type="hidden" name="action" value="write_off">
-              <button type="submit" class="repo-btn repo-btn--danger" onclick="return confirm('Write off {{ contract.contract_number }}? This cannot be undone.')">Write Off</button>
+              <button type="submit" class="repo-btn repo-btn--danger" onclick="return confirm('Write off {{ contract.display_number|default:"Upya number pending" }}? This cannot be undone.')">Write Off</button>
             </form>
           </div>
         </div>
@@ -701,7 +701,7 @@ html, body { overflow-x: hidden; }
           <div class="repo-contract-info">
             <h3>{{ contract.customer_name|default:"Unknown Customer" }} <span style="font-size:11px;color:#64748b;font-weight:600;">— old customer</span></h3>
             <div class="repo-contract-meta">
-              <span>Contract: <strong>{{ contract.contract_number }}</strong></span>
+              <span>Contract: <strong>{{ contract.display_number|default:"Upya number pending" }}</strong></span>
               {% if contract.device_model %}<span>·</span><span>{{ contract.device_model }}</span>{% endif %}
               {% if contract.imei_number %}<span>·</span><span class="frd-mono" style="font-family:monospace;font-size:11px;">{{ contract.imei_number }}</span>{% endif %}
             </div>
@@ -827,7 +827,7 @@ html, body { overflow-x: hidden; }
                 <div style="font-size:13px;">{{ contract.device_model|default:"—" }}</div>
                 {% if contract.imei_number %}<div style="font-size:10.5px;font-family:monospace;color:#64748b;">{{ contract.imei_number }}</div>{% endif %}
               </td>
-              <td style="font-family:monospace;font-size:12px;color:#64748b;">{{ contract.contract_number }}</td>
+              <td style="font-family:monospace;font-size:12px;color:#64748b;">{{ contract.display_number|default:"Upya number pending" }}</td>
               <td style="font-family:monospace;font-size:12px;font-weight:700;color:#ff5a00;">{{ contract.provider_metadata.reassigned_to_contract|default:"—" }}</td>
               <td style="font-weight:700;">{{ contract.provider_metadata.reassignment_base_value|default:"—" }}</td>
               <td>{{ contract.provider_metadata.new_deposit_13pct|default:"—" }}</td>
@@ -854,7 +854,7 @@ html, body { overflow-x: hidden; }
             {% for contract in resold_devices %}
             <tr>
               <td style="font-weight:700;">{{ contract.customer_name|default:"—" }}</td>
-              <td style="font-family:monospace;font-size:12px;">{{ contract.contract_number }}</td>
+              <td style="font-family:monospace;font-size:12px;">{{ contract.display_number|default:"Upya number pending" }}</td>
               <td>{{ contract.device_model|default:"—" }}</td>
               <td>{{ contract.total_amount|mwk }}</td>
               <td>{{ contract.amount_paid|mwk }}</td>
@@ -905,7 +905,7 @@ html, body { overflow-x: hidden; }
             {% for contract in written_off %}
             <tr>
               <td style="font-weight:700;">{{ contract.customer_name|default:"—" }}</td>
-              <td style="font-family:monospace;font-size:12px;">{{ contract.contract_number }}</td>
+              <td style="font-family:monospace;font-size:12px;">{{ contract.display_number|default:"Upya number pending" }}</td>
               <td>{{ contract.device_model|default:"—" }}</td>
               <td>{{ contract.total_amount|mwk }}</td>
               <td>{{ contract.amount_paid|mwk }}</td>
@@ -957,7 +957,7 @@ html, body { overflow-x: hidden; }
           <tbody>
             {% for cost in recovery_costs %}
             <tr>
-              <td style="font-family:monospace;font-size:12px;font-weight:700;">{{ cost.contract.contract_number }}</td>
+              <td style="font-family:monospace;font-size:12px;font-weight:700;">{{ cost.contract.display_number|default:"Upya number pending" }}</td>
               <td>{{ cost.get_cost_type_display }}</td>
               <td style="font-weight:700;">{{ cost.amount|mwk }}</td>
               <td style="max-width:200px;font-size:12px;color:#475569;">{{ cost.description|default:"—"|truncatechars:60 }}</td>

@@ -209,7 +209,8 @@
         $("[data-offer-condition]").textContent = d.condition; $("[data-offer-stock]").textContent = d.stock_status;
         var ranged = Number(d.min_cash_price) !== Number(d.max_cash_price);
         $("[data-range-field]").hidden = !ranged;
-        slider.min = Math.round(Number(d.min_cash_price)); slider.max = Math.round(Number(d.max_cash_price)); slider.value = Math.round(Number(d.default_cash_price));
+        slider.max = Math.round(Number(d.max_cash_price)); slider.min = Math.round(Number(d.min_cash_price)); slider.value = Math.round(Number(d.default_cash_price));
+        fillSlider();
         $("[data-min-cash]").textContent = fmt.format(slider.min); $("[data-max-cash]").textContent = fmt.format(slider.max);
         hiddenDeal.value = d.id; hiddenPrice.value = d.default_cash_price; hiddenVersion.value = d.pricing_version;
         renderPlans(d.plans || []);
@@ -263,6 +264,11 @@
     filter.addEventListener("input", function () {
         model = ""; specSection.hidden = true; resetOffer(); renderModels();
     });
+    function fillSlider() {
+        var span = Number(slider.max) - Number(slider.min);
+        slider.style.setProperty("--fill", (span > 0 ? (Number(slider.value) - Number(slider.min)) * 100 / span : 0) + "%");
+    }
+    slider.addEventListener("input", fillSlider);
     slider.addEventListener("input", function () {
         ++seq; enableOffer(false);
         hiddenPrice.value = slider.value; $("[data-cash-output]").textContent = fmt.format(slider.value);

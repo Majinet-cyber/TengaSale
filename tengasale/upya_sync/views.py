@@ -180,3 +180,40 @@ def portfolio(request):
         "title": "Portfolio", "page_heading": "Portfolio", "p": data, "fresh": freshness(),
         "configured": manage_configured(),
     })
+
+
+# ── HQ: outbound Upya work (onboarding transfers) ────────────────────────────
+
+@hq_required
+def outbox_worklist(request):
+    from core.operating_mode import current_mode, upya_writes_allowed
+
+    from .models import UpyaOutboxItem
+
+    if request.method == "POST":
+        item = UpyaOutboxItem.objects.filter(pk=request.POST.get("item_id")).first()
+        if item and item.status != UpyaOutboxItem.ST_SUCCEEDED:
+            # Safe: every attempt looks the record up in Upya before any create.
+            item.status = UpyaOutboxItem.ST_PENDING
+            item.next_attempt_at = timezone.now()
+            item.save(update_fields=["status", "next_attempt_at", "updated_at"])
+            from core.models import AuditLog
+
+            AuditLog.objects.create(user=request.user, action="upya_outbox_retry",
+                                    object_type="UpyaOutboxItem", object_id=str(item.pk), detail={})
+            messages.success(request, "Queued. It will check Upya first, then continue.")
+        return redirect(f"{request.path}?status={request.GET.get('status', '')}")
+
+    status = request.GET.get("status", "")
+    items = UpyaOutboxItem.objects.select_related("application").order_by("-updated_at")
+    if status == "attention":
+        items = items.filter(status__in=[UpyaOutboxItem.ST_RECONCILE, UpyaOutboxItem.ST_FAILED, UpyaOutboxItem.ST_HELD])
+    elif status:
+        items = items.filter(status=status)
+    return render(request, "upya_sync/outbox.html", {
+        "page_heading": "Upya transfers",
+        "items": items[:200],
+        "status": status,
+        "mode": current_mode(),
+        "writes_allowed": upya_writes_allowed(),
+    })

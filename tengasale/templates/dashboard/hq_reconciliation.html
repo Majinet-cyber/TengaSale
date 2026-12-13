@@ -132,7 +132,7 @@
               </span>
             </td>
             <td>
-              {% if txn.payment_contract %}{{ txn.payment_contract.contract_number }}{% else %}<span style="color:#dc2626;font-size:0.75rem;">Unlinked</span>{% endif %}
+              {% if txn.payment_contract %}{{ txn.payment_contract.display_number|default:"Upya number pending" }}{% else %}<span style="color:#dc2626;font-size:0.75rem;">Unlinked</span>{% endif %}
             </td>
             <td style="text-align:center;color:#64748b;">{{ txn.created_at|date:"d M Y" }}</td>
             <td style="text-align:center;">

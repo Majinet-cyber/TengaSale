@@ -298,6 +298,12 @@ class PaymentContract(models.Model):
     def payg_pending_label(self):
         return "PAYG pending device lock"
 
+    @property
+    def display_number(self):
+        from core.contract_numbers import display_contract_number
+
+        return display_contract_number(getattr(self, "source_application", None), self.contract_number)
+
     def __str__(self):
         payg = self.payg_number or self.contract_number
         return f"{payg} — {self.customer_name}"

@@ -102,6 +102,9 @@ class DeviceDeal(models.Model):
 
     total_12_month_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     is_active = models.BooleanField(default=True)
+    # HQ-entered mapping to the matching Upya deal (pricing terms). Blank = not
+    # mapped: Upya contract creation is held until HQ fills it in. Never guessed.
+    upya_deal_number = models.CharField(max_length=60, blank=True, default="")
     is_featured = models.BooleanField(default=False)
     popularity_score = models.PositiveIntegerField(default=0)
 

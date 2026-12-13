@@ -1,7 +1,7 @@
 {% extends "public/shell.html" %}
 {% load static ts_filters %}
 
-{% block page_title %}{{ contract.payg_number|default:contract.contract_number }} | Tenga PayG{% endblock %}
+{% block page_title %}{{ contract.payg_number|default:contract.display_number }} | Tenga PayG{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/portal_customer.css' %}?v=2.1.0">
@@ -26,7 +26,7 @@
       <div>
         <div class="cpd-label">{% if deposit_focus %}Tenga Contract{% else %}Tenga PayG{% endif %}</div>
         {% if deposit_focus %}
-        <h1 class="cpd-contract-num">{{ contract.contract_number }}</h1>
+        <h1 class="cpd-contract-num">{{ contract.display_number|default:"Upya number pending" }}</h1>
         {% if contract.payg_number %}<p class="cpd-payg-customer">PayG {{ contract.payg_number }}</p>{% endif %}
         {% else %}
         {% if contract.payg_number %}

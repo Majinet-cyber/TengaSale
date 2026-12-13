@@ -1,0 +1,29 @@
+{% extends "base/base.html" %}
+{% block page_title %}Upya transfers · Tenga HQ{% endblock %}
+{% block content %}
+<div class="ux-page" style="max-width:960px;margin:0 auto;padding:16px;color:#142339">
+  <h1 style="font-size:24px;margin:0 0 4px">Upya transfers</h1>
+  <p style="margin:0 0 16px;color:#465970">Mode: <strong>{{ mode }}</strong> · Upya writes {% if writes_allowed %}<strong>on</strong>{% else %}<strong>off</strong> (nothing is sent){% endif %}</p>
+  <nav style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px" aria-label="Filter">
+    <a href="?status=" {% if not status %}aria-current="page"{% endif %}>All</a> ·
+    <a href="?status=attention" {% if status == "attention" %}aria-current="page"{% endif %}>Needs attention</a> ·
+    <a href="?status=pending">Pending</a> · <a href="?status=succeeded">Succeeded</a>
+  </nav>
+  {% if items %}
+  <ul style="list-style:none;padding:0;margin:0;display:grid;gap:8px">
+    {% for it in items %}
+    <li style="background:#fff;border:1px solid #e0e6ec;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center">
+      <span style="flex:1 1 220px"><strong>{{ it.application.application_number }}</strong> · {{ it.get_operation_display }}<br>
+        <small style="color:#465970">{{ it.get_status_display }} · attempt {{ it.attempts }}{% if it.remote_ref %} · Upya {{ it.remote_ref }}{% endif %}{% if it.last_error %} · {{ it.last_error }}{% endif %}{% if it.last_request_id %} · ref {{ it.last_request_id }}{% endif %}</small></span>
+      {% if it.status != "succeeded" %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="item_id" value="{{ it.id }}">
+        <button type="submit" style="min-height:48px;padding:0 16px;border-radius:12px;border:1.5px solid #c9d3de;background:#fff;font:inherit;font-weight:650">Check and retry</button></form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p style="color:#465970">Nothing here.</p>
+  {% endif %}
+</div>
+{% endblock %}

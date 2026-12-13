@@ -177,11 +177,37 @@ def new_application(request):
     if merchant and not merchant.has_signed_agreement:
         return render(request, "merchants/agreement_required.html", {"merchant": merchant})
 
-    app = FinancingApplication.objects.create(
-        created_by=request.user,
-        status="started",
-    )
+    app = _get_or_create_blank_draft(request.user)
     return redirect("edit_customer_details", app_id=app.id)
+
+
+def _get_or_create_blank_draft(user):
+    """One blank draft per merchant.
+
+    Refresh, back/forward, double taps and parallel tabs all land on the same
+    untouched draft instead of minting new cases. The merchant's user row is
+    locked so two simultaneous requests cannot both create.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db import transaction
+
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().filter(pk=user.pk).first()
+        blank = (
+            FinancingApplication.objects.filter(
+                created_by=user,
+                status__in=("started", "draft"),
+                customer_name="",
+                customer_phone="",
+                national_id="",
+                deal__isnull=True,
+            )
+            .order_by("-id")
+            .first()
+        )
+        if blank:
+            return blank
+        return FinancingApplication.objects.create(created_by=user, status="started")
 
 
 @merchant_required
@@ -205,12 +231,18 @@ def edit_customer_details(request, app_id):
             customer_phone = form.cleaned_data.get("customer_phone", "").strip()
             duplicate = _strong_identifier_duplicate(app, national_id=national_id, customer_phone=customer_phone)
             if duplicate:
-                existing_contract = getattr(duplicate, "contract", None) or getattr(duplicate, "payment_contract", None)
-                existing_number = getattr(existing_contract, "contract_number", "") or duplicate.application_number
-                msg = (
-                    "This customer already has an active TengaSale contract/application: "
-                    f"{existing_number} ({duplicate.get_status_display()}). Open the existing record instead."
-                )
+                own_case = duplicate.created_by_id == request.user.id
+                if own_case:
+                    msg = (
+                        f"You already have an open case for this customer ({duplicate.application_number}). "
+                        "Continue that case instead."
+                    )
+                else:
+                    # Opaque for other merchants: no reference, status or merchant name.
+                    msg = (
+                        "This customer can't start a new application right now. "
+                        "Contact Tenga support if you think this is wrong."
+                    )
                 field = "national_id" if national_id and (duplicate.national_id or "").upper() == national_id else "customer_phone"
                 form.add_error(field, msg)
                 messages.error(request, msg)
@@ -218,7 +250,7 @@ def edit_customer_details(request, app_id):
                     "app": app,
                     "form": form,
                     "has_active_contract": True,
-                    "existing_active_application": duplicate,
+                    "existing_active_application": duplicate if own_case else None,
                     **bh,
                 })
 
@@ -558,6 +590,7 @@ def kyc_capture(request, app_id):
             "kyc_complete": kyc_complete,
             "kyc_missing_labels": kyc_missing_image_labels(app),
             "kyc_status_label": KYC_STATUS_DISPLAY.get(app.kyc_status, "Not Started"),
+            **_didit_ui(),
         },
     )
 
@@ -764,68 +797,92 @@ def application_review(request, app_id):
 
 @merchant_required
 def capture_imei(request, app_id):
+    """Post-approval device match: recognise the phone, then bind it safely.
+
+    The server re-runs recognition, variant match, duplicate checks and the
+    approved-deal check on every POST, whatever the browser showed before.
+    """
+    from applications.services import device_recognition as dr
+
     app = merchant_application(request, app_id)
-    if app.status not in {"approved", "approved_pending_device_lock", "imei_required", "device_locked"}:
-        messages.warning(request, "IMEI is only required after underwriter approval.")
+    if app.status not in dr.BINDABLE_STATUSES:
+        messages.warning(request, "The phone is matched after the application is approved.")
         return redirect(app.get_continue_url())
 
-    if request.method == "POST":
-        from applications.services.imei_validation import (
-            IMEI_DUPLICATE_MESSAGE,
-            get_active_imei_conflict,
-            is_valid_imei,
-            normalize_imei,
-        )
-        from applications.services.device_matching import compare_deal_to_imei_result
+    ctx = {
+        "app": app,
+        "page_heading": "Match phone",
+        "expected": dr.expected_from_deal(app.deal),
+        "variant_choices": dr.variant_choices_for(app.deal),
+        "support_url": _safe_reverse("ticket_create"),
+    }
 
-        imei = normalize_imei(request.POST.get("imei_number"))
-        imei_2 = normalize_imei(request.POST.get("imei_number_2"))
-        serial_number = (request.POST.get("device_serial_number") or "").strip()
+    if request.method == "POST":
         locking_provider = (request.POST.get("locking_provider") or "").strip()
         lock_status = (request.POST.get("locking_confirmation_status") or "").strip()
-        if not is_valid_imei(imei):
-            messages.error(request, "Enter a valid 15-digit IMEI before continuing.")
-        elif imei_2 and not is_valid_imei(imei_2):
-            messages.error(request, "IMEI 2 must be 15 digits if provided.")
-        elif get_active_imei_conflict(imei, exclude_application_id=app.id):
-            messages.error(request, IMEI_DUPLICATE_MESSAGE)
-        elif not locking_provider:
-            messages.error(request, "Select the locking provider before continuing.")
-        elif lock_status != FinancingApplication.LOCK_STATUS_CONFIRMED:
-            messages.error(request, "Confirm the device lock status before generating the contract.")
-        else:
-            if app.imei_number == imei and (app.imei_api_brand or app.imei_api_model):
-                device_match = compare_deal_to_imei_result(
-                    app.deal,
-                    api_brand=app.imei_api_brand,
-                    api_model=app.imei_api_model,
-                    imei=imei,
+        storage = request.POST.get("confirmed_storage_gb") or None
+        try:
+            storage = int(storage) if storage else None
+        except (TypeError, ValueError):
+            storage = None
+        # Keep typed values (never echoed back in full anywhere but the field itself).
+        ctx["entered_imei1"] = (request.POST.get("imei_number") or "").strip()[:24]
+        ctx["entered_imei2"] = (request.POST.get("imei_number_2") or "").strip()[:24]
+        ctx["confirmed_storage_gb"] = storage
+        ctx["form_locking_provider"] = locking_provider
+        ctx["form_lock_status"] = lock_status
+        try:
+            rec = dr.bind_device(
+                app,
+                imei1=request.POST.get("imei_number"),
+                imei2=request.POST.get("imei_number_2"),
+                seen_deal_id=request.POST.get("deal_id") or None,
+                confirmed_storage_gb=storage,
+                merchant_confirmed=request.POST.get("merchant_confirmed") == "1",
+            )
+        except dr.BindingRefused as refused:
+            if refused.status in (dr.CONFIRM_VARIANT, dr.MISMATCH):
+                rec = dr.recognise(
+                    request.POST.get("imei_number"), request.POST.get("imei_number_2"),
+                    deal=app.deal, confirmed_storage_gb=storage,
+                    exclude_application_id=app.pk, check_duplicates=False,
                 )
-                if not device_match["matches"] and not device_match["invalid_imei"]:
-                    messages.error(request, "The IMEI device and deal device do not match.")
-                    return render(request, "applications/capture_imei.html", {
-                        "app": app,
-                        "device_mismatch": device_match,
-                        "current_imei": imei,
-                    })
-            app.imei_number = imei
-            app.imei_number_2 = imei_2
-            app.device_serial_number = serial_number
-            app.locking_provider = locking_provider
-            app.locking_confirmation_status = lock_status
-            app.status = "device_locked"
-            app.save(update_fields=[
-                "imei_number",
-                "imei_number_2",
-                "device_serial_number",
-                "locking_provider",
-                "locking_confirmation_status",
-                "status",
-            ])
-            messages.success(request, "Device IMEI and lock confirmation saved.")
-            return redirect("contract_terms", app_id=app.id)
+                ctx["recognition"] = rec.to_public_dict()
+            else:
+                ctx["recognition"] = {"status": refused.status, "message": refused.message}
+            return render(request, "applications/capture_imei.html", ctx, status=200)
 
-    return render(request, "applications/capture_imei.html", {"app": app})
+        ctx["recognition"] = rec.to_public_dict()
+        if not locking_provider:
+            ctx["lock_error"] = "Choose the locking provider."
+            return render(request, "applications/capture_imei.html", ctx)
+        if lock_status != FinancingApplication.LOCK_STATUS_CONFIRMED:
+            ctx["lock_error"] = "Confirm the device lock before continuing."
+            return render(request, "applications/capture_imei.html", ctx)
+        app.device_serial_number = (request.POST.get("device_serial_number") or "").strip()[:80]
+        app.locking_provider = locking_provider
+        app.locking_confirmation_status = lock_status
+        app.status = "device_locked"
+        app.save(update_fields=["device_serial_number", "locking_provider", "locking_confirmation_status", "status"])
+        messages.success(request, "Phone matched.")
+        return redirect("contract_terms", app_id=app.id)
+
+    return render(request, "applications/capture_imei.html", ctx)
+
+
+def _didit_ui():
+    from applications.kyc_gates import didit_ui_context
+
+    return didit_ui_context()
+
+
+def _safe_reverse(name, *args):
+    from django.urls import NoReverseMatch
+
+    try:
+        return reverse(name, args=args)
+    except NoReverseMatch:
+        return ""
 
 
 @merchant_required
@@ -1169,66 +1226,18 @@ def customer_field_correction(request, token):
 @merchant_required
 @require_POST
 def verify_imei_ajax(request, app_id):
-    """
-    AJAX endpoint: verify an IMEI against the application's selected deal.
-    Called by the merchant IMEI entry form before submission.
-    The API key is never included in the response.
-    """
-    from django.conf import settings as django_settings
-    from applications.services.imei_verification import (
-        verify_imei_against_selected_device,
-        save_verification_result,
-    )
-    from applications.services.device_matching import compare_deal_to_imei_result
+    """Optional "Scan phone" lookup. Never binds, never returns provider text
+    or a full identifier, never reveals configuration."""
+    from applications.services import device_recognition as dr
 
     app = get_object_or_404(FinancingApplication, id=app_id, created_by=request.user)
-
-    imei = request.POST.get("imei", "").strip()
-    force_recheck = request.POST.get("force_recheck", "false").lower() == "true"
-
-    if not imei:
-        return JsonResponse({"error": "No IMEI provided"}, status=400)
-
-    if not app.deal_id:
-        return JsonResponse(
-            {"error": "No smartphone deal selected — cannot verify IMEI"},
-            status=400,
-        )
-
-    if not getattr(django_settings, "IMEI_CHECK_ENABLED", True):
-        return JsonResponse({"match_status": "api_error", "reasons": ["IMEI verification disabled"]})
-
-    result = verify_imei_against_selected_device(
-        imei=imei,
-        selected_device=app.deal,
-        user=request.user,
-        force_recheck=force_recheck,
+    storage = request.POST.get("confirmed_storage_gb") or None
+    try:
+        storage = int(storage) if storage else None
+    except (TypeError, ValueError):
+        storage = None
+    rec = dr.recognise(
+        request.POST.get("imei", ""), request.POST.get("imei2", ""),
+        deal=app.deal, confirmed_storage_gb=storage, exclude_application_id=app.pk,
     )
-    device_match = compare_deal_to_imei_result(
-        app.deal,
-        api_brand=result.get("api_brand", ""),
-        api_model=result.get("api_model", ""),
-        imei=imei,
-    )
-
-    # Save result to the application
-    if result.get("match_status") not in ("api_error",) or result.get("api_brand") or result.get("api_model"):
-        app.imei_number = imei
-        app.save(update_fields=["imei_number"])
-        save_verification_result(app, result, user=request.user)
-
-    # Return safe response — never expose raw API key or internal config
-    return JsonResponse({
-        "match_status": result.get("match_status", "unknown"),
-        "confidence": result.get("confidence", 0),
-        "reasons": result.get("reasons", []),
-        "api_brand": result.get("api_brand", ""),
-        "api_model": result.get("api_model", ""),
-        "selected_brand": result.get("selected_brand", ""),
-        "selected_model": result.get("selected_model", ""),
-        "should_block": result.get("should_block", False),
-        "device_match": device_match,
-        "order_id": result.get("order_id", ""),
-        "api_raw_result": result.get("api_raw_result", ""),
-        "success": result.get("success", False),
-    })
+    return JsonResponse(rec.to_public_dict())

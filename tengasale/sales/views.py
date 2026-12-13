@@ -9,6 +9,8 @@ clean URL surface and enriched context for the polished sales UI.
 from datetime import timedelta
 from decimal import Decimal
 
+import logging
+
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -56,6 +58,9 @@ from .review_progress import next_review_stage
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+logger = logging.getLogger(__name__)
+
 
 def _queue_rule():
     return QueueRule.for_country("MW")
@@ -352,6 +357,8 @@ def sales_home(request):
         "at_max_capacity": at_max_capacity,
         "in_cooldown": in_cooldown,
         "queue_rule": rule,
+        "queue": _queue_state_safe(request.user),
+        "progress": _progress_safe(request.user),
         "wallet": wallet,
     })
 
@@ -374,9 +381,70 @@ def sales_queue_status(request):
         "cooldown_remaining": int(cooldown_remaining),
         "cooldown_expires_at": cooldown_expires_at,
         "can_claim": can_claim and pending_count > 0,
+        "queue": _queue_state_safe(request.user),
     })
     response["Cache-Control"] = "no-store"
     return response
+
+
+def _progress_safe(user):
+    from core.gamify import reviewer_progress
+
+    try:
+        return reviewer_progress(user)
+    except Exception:
+        logger.exception("Reviewer progress unavailable")
+        return None
+
+
+def _queue_state_safe(user):
+    from sales import assignment
+
+    try:
+        return assignment.queue_state(user)
+    except Exception:
+        logger.exception("Queue state unavailable")
+        return {"state": "unavailable"}
+
+
+@underwriter_required
+@require_POST
+def sales_set_availability(request):
+    from sales import assignment
+
+    assignment.set_available(request.user, request.POST.get("available") == "1")
+    return JsonResponse(assignment.queue_state(request.user)) if request.headers.get("Accept") == "application/json" \
+        else redirect("sales_home")
+
+
+@underwriter_required
+@require_POST
+def sales_heartbeat(request):
+    from sales import assignment
+
+    assignment.heartbeat(request.user)
+    response = JsonResponse(assignment.queue_state(request.user))
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@underwriter_required
+@require_POST
+def sales_start_offer(request, offer_id):
+    from sales import assignment
+
+    app, reason = assignment.start_offer(request.user, offer_id)
+    if not app:
+        text = {
+            "expired": "That offer expired. The case went back to the queue.",
+            "gone": "That case is no longer waiting.",
+            "at_capacity": "You're at your active limit.",
+        }.get(reason, "That offer isn't available.")
+        messages.info(request, text)
+        return redirect("sales_home")
+    _audit(request.user, AuditLog.ACTION_CLAIM, "FinancingApplication", app.id,
+           {"application_number": app.application_number, "strategy": "fair_offer"}, request)
+    return redirect("sales_review_summary", app_id=app.id)
 
 
 # ---------------------------------------------------------------------------
@@ -385,38 +453,25 @@ def sales_queue_status(request):
 
 @underwriter_required
 def sales_claim_next(request):
+    from sales import assignment
+
     if request.method != "POST":
-        messages.info(request, "Tap CLAIM NEXT on the home screen to claim an application.")
+        messages.info(request, "Tap Start review on the home screen.")
         return redirect("sales_home")
-    rule = _queue_rule()
-    active_count = FinancingApplication.objects.filter(
-        claimed_by=request.user, status="under_review"
-    ).count()
-
-    if active_count >= rule.max_active_applications:
-        messages.error(request, f"You already have {active_count} active applications. Complete one before claiming more.")
+    if assignment.strategy() == assignment.FAIR_OFFER:
+        messages.info(request, "Cases are offered in turn. Stay available and start the case when it is offered.")
         return redirect("sales_home")
 
-    _, can_claim, _ = _cooldown_state(request.user)
-    if not can_claim:
-        messages.error(request, "Please wait before claiming another application.")
+    app, reason = assignment.claim_next(request.user)
+    if reason == "at_capacity":
+        messages.error(request, "You're at your active limit. Complete a review before starting another.")
         return redirect("sales_home")
-
-    with transaction.atomic():
-        app = (
-            FinancingApplication.objects.select_for_update()
-            .filter(status="pending_review", claimed_by__isnull=True)
-            .order_by("submitted_at", "id")
-            .first()
-        )
-        if not app:
-            messages.info(request, "No applications pending in the queue.")
-            return redirect("sales_home")
-        app.claimed_by = request.user
-        app.claimed_at = timezone.now()
-        app.status = "under_review"
-        app.review_status = "under_review"
-        app.save(update_fields=["claimed_by", "claimed_at", "status", "review_status"])
+    if reason == "cooldown":
+        messages.error(request, "Please wait before starting another review.")
+        return redirect("sales_home")
+    if not app:
+        messages.info(request, "No applications are waiting.")
+        return redirect("sales_home")
 
     _audit(request.user, AuditLog.ACTION_CLAIM, "FinancingApplication", app.id,
            {"application_number": app.application_number}, request)
@@ -878,6 +933,13 @@ def sales_final_review(request, app_id):
 
     if request.method == "POST":
         decision = request.POST.get("decision")
+        if decision in ("reject", "request_correction", "request_different_deal"):
+            # A stale page or second tap must not produce a second decision.
+            with transaction.atomic():
+                fresh = FinancingApplication.objects.select_for_update().get(pk=app.pk)
+                if fresh.status != "under_review" or fresh.claimed_by_id != request.user.id:
+                    messages.info(request, "This case already has a decision.")
+                    return redirect("sales_home")
         review.comment = request.POST.get("manager_comment", "")
         review.save(update_fields=["comment", "updated_at"])
         app.manager_comment = review.comment
@@ -907,6 +969,31 @@ def sales_final_review(request, app_id):
                 pass
             messages.error(request, "Application rejected.")
             return render(request, "sales/reject_success.html", {"app": app, "page_heading": "Rejected"})
+
+        if decision == "request_different_deal":
+            reason = request.POST.get("deal_reason", "").strip()
+            if not reason:
+                messages.error(request, "Say why a different deal is needed.")
+                return redirect("sales_final_review", app_id=app.id)
+            from applications.models import ApplicationCorrection
+
+            with transaction.atomic():
+                ApplicationCorrection.objects.create(
+                    application=app, field_name="selected_deal", section="device",
+                    label="Different deal requested", note=reason[:1000], created_by=request.user,
+                )
+                # Terms are changing: the customer must re-agree and re-sign, and
+                # the case gets a fresh review. No silent price edit.
+                app.agreed_to_terms = False
+                app.status = "sent_back"
+                app.review_status = "sent_back"
+                app.save(update_fields=["status", "review_status", "manager_comment", "reviewed_by",
+                                        "reviewed_at", "agreed_to_terms"])
+                sync_legacy_corrections(app)
+            _audit(request.user, "request_different_deal", "FinancingApplication", app.id,
+                   {"reason": reason[:200]}, request)
+            messages.success(request, "Sent back to the merchant for a different deal.")
+            return redirect("sales_home")
 
         if decision == "request_correction":
             if not app.corrections.filter(resolved=False).exists() and not review.comment.strip():
@@ -1086,10 +1173,19 @@ def sales_confirm_approve(request, app_id):
 
         _audit(request.user, AuditLog.ACTION_APPROVE, "FinancingApplication", app.id,
                {"application_number": app.application_number}, request)
+        from core.gamify import commission_for, reviewer_progress
+
+        progress = reviewer_progress(request.user)
+        stats = [{"value": progress["decisions_today"], "label": "decisions today"},
+                 {"value": progress["approved_today"], "label": "approved today"}]
+        if progress["streak"] >= 2:
+            stats.append({"value": f"{progress['streak']} days", "label": "review streak"})
         return render(request, "sales/approve_success.html", {
             "app": app,
             "portal_contract": None,
             "page_heading": "Approved",
+            "celebrate_stats": stats,
+            "celebrate_reward": commission_for(app, request.user),
         })
     return render(request, "sales/confirm_approve.html", {
         "app": app,

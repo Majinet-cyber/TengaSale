@@ -179,8 +179,14 @@ class Contract(models.Model):
             },
         )
 
+    @property
+    def display_number(self):
+        from core.contract_numbers import display_contract_number
+
+        return display_contract_number(self.application, self.contract_number)
+
     def __str__(self):
-        return self.contract_number or f"Contract for {self.application_id}"
+        return self.display_number or f"Contract for {self.application_id}"
 
     @property
     def payg_number(self):
