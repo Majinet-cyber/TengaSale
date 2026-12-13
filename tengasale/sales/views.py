@@ -921,6 +921,13 @@ def sales_final_review(request, app_id):
 
     if request.method == "POST":
         decision = request.POST.get("decision")
+        if decision in ("reject", "request_correction", "request_different_deal"):
+            # A stale page or second tap must not produce a second decision.
+            with transaction.atomic():
+                fresh = FinancingApplication.objects.select_for_update().get(pk=app.pk)
+                if fresh.status != "under_review" or fresh.claimed_by_id != request.user.id:
+                    messages.info(request, "This case already has a decision.")
+                    return redirect("sales_home")
         review.comment = request.POST.get("manager_comment", "")
         review.save(update_fields=["comment", "updated_at"])
         app.manager_comment = review.comment
@@ -950,6 +957,31 @@ def sales_final_review(request, app_id):
                 pass
             messages.error(request, "Application rejected.")
             return render(request, "sales/reject_success.html", {"app": app, "page_heading": "Rejected"})
+
+        if decision == "request_different_deal":
+            reason = request.POST.get("deal_reason", "").strip()
+            if not reason:
+                messages.error(request, "Say why a different deal is needed.")
+                return redirect("sales_final_review", app_id=app.id)
+            from applications.models import ApplicationCorrection
+
+            with transaction.atomic():
+                ApplicationCorrection.objects.create(
+                    application=app, field_name="selected_deal", section="device",
+                    label="Different deal requested", note=reason[:1000], created_by=request.user,
+                )
+                # Terms are changing: the customer must re-agree and re-sign, and
+                # the case gets a fresh review. No silent price edit.
+                app.agreed_to_terms = False
+                app.status = "sent_back"
+                app.review_status = "sent_back"
+                app.save(update_fields=["status", "review_status", "manager_comment", "reviewed_by",
+                                        "reviewed_at", "agreed_to_terms"])
+                sync_legacy_corrections(app)
+            _audit(request.user, "request_different_deal", "FinancingApplication", app.id,
+                   {"reason": reason[:200]}, request)
+            messages.success(request, "Sent back to the merchant for a different deal.")
+            return redirect("sales_home")
 
         if decision == "request_correction":
             if not app.corrections.filter(resolved=False).exists() and not review.comment.strip():

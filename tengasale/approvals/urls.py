@@ -13,8 +13,12 @@ from sales import views as sales_views
 
 
 def _legacy_review(request, app_id):
-    if request.method == "POST" and request.POST.get("decision"):
-        return legacy_views.review_application(request, app_id)
+    decision = request.POST.get("decision") if request.method == "POST" else ""
+    if decision == "approve":
+        return legacy_views.review_application(request, app_id)  # → locked confirm-approve step
+    if decision:
+        # One handler for reject / corrections / different deal: same reasons, locks, stale checks.
+        return sales_views.sales_final_review(request, app_id)
     return sales_views.sales_review_summary(request, app_id)
 
 
