@@ -1,0 +1,37 @@
+{# One answer to "can the phone leave the shop?" — from verified state only. #}
+<section class="ho-check {% if handover.ready %}ho-check--ready{% endif %}" aria-labelledby="ho-title" data-testid="handover-checklist">
+  <style>
+    .ho-check{background:#fff;border:1px solid #e0e6ec;border-radius:16px;padding:16px;margin:0 0 16px;color:#142339;font-size:16px}
+    .ho-check--ready{border-color:#9ed3c3;background:#f1faf6}
+    .ho-check h2{font-size:20px;margin:0 0 4px;line-height:1.25}
+    .ho-check--ready h2{color:#066950}
+    .ho-check__demo{display:inline-block;font-size:13px;font-weight:700;background:#fff1e8;color:#8a3b0c;border-radius:999px;padding:2px 10px;margin:0 0 8px}
+    .ho-check ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+    .ho-check li{display:flex;gap:10px;align-items:flex-start;min-height:28px}
+    .ho-check li svg{flex:0 0 22px;width:22px;height:22px;margin-top:1px}
+    .ho-check li.is-done{color:#066950}.ho-check li.is-wait{color:#465970}
+    .ho-check li small{display:block;color:#465970;font-size:13px}
+    .ho-check__actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    .ho-check__actions a{display:inline-flex;align-items:center;min-height:48px;padding:0 16px;border:1.5px solid #c9d3de;border-radius:12px;color:#142339;font-weight:650;text-decoration:none}
+  </style>
+  {% if handover.demo %}<span class="ho-check__demo">Demo · no real payment or device commands</span>{% endif %}
+  <h2 id="ho-title" role="status" aria-live="polite">{{ handover.headline }}</h2>
+  <ol>
+    {% for c in handover.checks %}
+    <li class="{% if c.done %}is-done{% else %}is-wait{% endif %}">
+      {% if c.done %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      {% else %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>
+      {% endif %}
+      <span>{{ c.label }}{% if c.done and c.evidence %}<small>Confirmed by {{ c.evidence }}</small>{% elif not c.done %}<small>Not yet</small>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if not handover.ready %}
+  <div class="ho-check__actions">
+    <a href="{{ request.path }}">Check status</a>
+    <a href="{% url 'ticket_create' %}">Support · ref {{ application.application_number }}</a>
+  </div>
+  {% endif %}
+</section>

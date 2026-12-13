@@ -7,6 +7,8 @@
 
 <h1 class="greeting">Contract Progress</h1>
 
+{% include "contracts/_handover_checklist.html" %}
+
 <div class="card ts-slide-up activation-stage-card">
     <div class="activation-stage-card__icon">
         {% if contract.deposit_paid %}
@@ -197,10 +199,10 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span class="btn-label">Mark Warranty Checked</span>
         </button>
-    {% elif not contract.phone_locked %}
+    {% elif not contract.phone_locked and handover.demo %}
         <button class="action-btn-large secondary" name="action" value="locked">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span class="btn-label">Mark Device Locked</span>
+            <span class="btn-label">Simulate device lock (demo)</span>
         </button>
     {% elif not contract.deposit_paid %}
         <div class="card" style="background:#fff8f5; border:1.5px solid var(--ts-orange-border); margin:0;">
@@ -222,9 +224,11 @@
             <span class="btn-label">Customer Payment Link</span>
         </a>
         {% endif %}
+        {% if handover.demo %}
         <button class="action-btn-large outline" name="action" value="deposit" style="font-size:12px; min-height:40px; opacity:.7;">
-            <span class="btn-label">Mark Paid Manually</span>
+            <span class="btn-label">Simulate deposit (demo)</span>
         </button>
+        {% endif %}
     {% else %}
         <a href="{% url 'contract_complete' contract.id %}" class="action-btn-large primary">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>

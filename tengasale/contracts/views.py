@@ -330,6 +330,21 @@ def contract_progress(request, contract_id):
 
     if request.method == "POST":
         action = request.POST.get("action")
+        from core.operating_mode import is_demo
+
+        if action in ("locked", "deposit") and not is_demo():
+            # Connected mode: lock and deposit come from the provider and the
+            # payment ledger. A merchant tap is never evidence of remote state.
+            messages.info(request, "This updates automatically once Tenga's systems confirm it. Tap Check status.")
+            return redirect("contract_progress", contract_id=contract.id)
+        if action == "deposit":
+            from django.db import transaction as _tx
+
+            with _tx.atomic():
+                locked_contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                if locked_contract.status == Contract.STATUS_COMPLETE:
+                    # Second tap / stale page: no second completion, commission or notification.
+                    return redirect("contract_complete", contract_id=contract.id)
         if action == "warranty":
             contract.warranty_checked = True
             contract.status = Contract.STATUS_WARRANTY_CHECKED
@@ -438,9 +453,12 @@ def contract_progress(request, contract_id):
     except Exception:
         pass
 
+    from contracts.handover import readiness as _readiness
+
     return render(request, "contracts/progress.html", {
         "contract": contract,
         "application": application,
+        "handover": _readiness(contract),
         "lock_profile": lock_profile,
         "lock_readiness": lock_readiness,
         "deposit_due": deposit_due,

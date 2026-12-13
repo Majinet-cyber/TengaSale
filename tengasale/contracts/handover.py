@@ -1,0 +1,136 @@
+"""When can the phone leave the shop? One answer, from verified state.
+
+Demo mode keeps the local lifecycle: the merchant's lock and deposit taps are
+simulations, clearly labelled. Connected mode never accepts a merchant tap as
+evidence of remote state: lock comes from the device-lock provider profile,
+deposit from confirmed ledger allocations, entitlement from Upya data.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Optional
+
+from core.operating_mode import is_demo
+
+
+@dataclass
+class Check:
+    key: str
+    label: str
+    done: bool
+    waiting_text: str = ""
+    evidence: str = ""   # which system confirmed it
+
+
+@dataclass
+class Readiness:
+    checks: list = field(default_factory=list)
+    demo: bool = False
+
+    @property
+    def ready(self) -> bool:
+        return all(c.done for c in self.checks)
+
+    @property
+    def next_check(self) -> Optional[Check]:
+        return next((c for c in self.checks if not c.done), None)
+
+    @property
+    def headline(self) -> str:
+        if self.ready:
+            return "Ready to hand over"
+        done = [c for c in self.checks if c.done]
+        nxt = self.next_check
+        if done and done[-1].key == "deposit" and nxt:
+            return f"Deposit received. {nxt.waiting_text}"
+        return nxt.waiting_text if nxt else ""
+
+
+def _payment_contract(application):
+    try:
+        return application.payment_contract
+    except Exception:
+        return None
+
+
+def _device_bound(contract, application) -> bool:
+    imei = contract.imei_number or application.imei_number
+    if not imei:
+        return False
+    if application.device_reservations.filter(identifier=imei, released_at__isnull=True).exists():
+        return True
+    # Records bound before reservations existed: accept only a recorded verified match.
+    return bool(application.imei_verified and application.imei_number == imei)
+
+
+def _lock_confirmed(contract, demo) -> tuple[bool, str]:
+    if demo:
+        return bool(contract.phone_locked), "demo simulation"
+    try:
+        from device_lock.models import DeviceLockProfile
+
+        profile = DeviceLockProfile.objects.filter(contract=contract).first()
+    except Exception:
+        profile = None
+    if profile and profile.lock_status in (
+        DeviceLockProfile.STATUS_ENROLLED, DeviceLockProfile.STATUS_ACTIVE,
+        DeviceLockProfile.STATUS_LOCKED, DeviceLockProfile.STATUS_UNLOCKED,
+    ) and profile.last_sync_at:
+        return True, f"lock provider ({profile.get_lock_status_display()})"
+    return False, ""
+
+
+def _deposit_confirmed(contract, application, demo) -> tuple[bool, str]:
+    if demo:
+        return bool(contract.deposit_paid), "demo simulation"
+    pc = _payment_contract(application)
+    if pc is None:
+        return False, ""
+    if not pc.deposit_required:
+        # An authorised zero-deposit offer: explicit zero on the contract, not a fake payment.
+        return True, "zero-deposit offer"
+    return bool(pc.deposit_complete), "confirmed payment allocation" if pc.deposit_complete else ""
+
+
+def _entitlement_confirmed(contract, application) -> tuple[bool, str]:
+    imei = contract.imei_number or application.imei_number
+    if not imei:
+        return False, ""
+    try:
+        from upya_sync.models import UpyaAsset
+
+        asset = UpyaAsset.objects.filter(serial_number=imei).first()
+    except Exception:
+        asset = None
+    pc = _payment_contract(application)
+    if asset and asset.status.upper() == "DEPLOYED" and pc and asset.contract_number and \
+            asset.contract_number == getattr(pc, "contract_number", None):
+        return True, f"Upya (synced {asset.synced_at:%d %b %H:%M})"
+    return False, ""
+
+
+def readiness(contract) -> Readiness:
+    application = contract.application
+    demo = is_demo()
+    r = Readiness(demo=demo)
+    r.checks.append(Check("terms", "Final terms accepted",
+                          bool(contract.customer_terms_accepted or contract.terms_review_confirmed),
+                          "Waiting for the customer to accept the final terms."))
+    r.checks.append(Check("signature", "Contract signed", bool(contract.customer_contract_signature),
+                          "Waiting for the contract signature."))
+    r.checks.append(Check("device", "Approved phone matched", _device_bound(contract, application),
+                          "Match the approved phone."))
+    r.checks.append(Check("warranty", "Warranty checked", bool(contract.warranty_checked),
+                          "Check the warranty."))
+    lock_ok, lock_ev = _lock_confirmed(contract, demo)
+    r.checks.append(Check("lock", "Device lock confirmed", lock_ok,
+                          "Waiting for device lock confirmation.", lock_ev))
+    dep_ok, dep_ev = _deposit_confirmed(contract, application, demo)
+    r.checks.append(Check("deposit", "Deposit received", dep_ok,
+                          "Waiting for the deposit to be confirmed.", dep_ev))
+    if not demo:
+        ent_ok, ent_ev = _entitlement_confirmed(contract, application)
+        r.checks.append(Check("entitlement", "Device entitlement on", ent_ok,
+                              "Waiting for device confirmation.", ent_ev))
+    return r
