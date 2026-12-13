@@ -43,3 +43,6 @@ select.dm-input{font-family:inherit;letter-spacing:0;font-size:16px}
 @media (max-width:360px){.dm-title{font-size:22px}.dm-page{padding-inline:12px}}
 .dm-confirm{display:flex;gap:10px;align-items:flex-start;margin:4px 0 8px;font-size:15px}
 .dm-confirm input{width:24px;height:24px;flex:0 0 24px;margin-top:1px;accent-color:#ff7028}
+.dm-imei{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;font-size:18px}
+.dm-imei mark{background:#ff7028;color:#142339;border-radius:4px;padding:0 3px}
+.dm-result h2 .emoji{font-size:22px}

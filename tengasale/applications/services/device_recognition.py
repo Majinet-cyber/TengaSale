@@ -85,6 +85,21 @@ def clean_imei(value) -> Optional[str]:
     return compact if luhn_ok(compact) else None
 
 
+def luhn_fix(value) -> str:
+    """For 15 digits that fail only the check digit, return the corrected IMEI.
+
+    Lets the screen say "so close — did you mean …5?" instead of a bare error.
+    Never auto-applied on the server: the merchant must choose it.
+    """
+    compact = _SEPARATORS.sub("", str(value or "").strip())
+    if len(compact) != 15 or not compact.isascii() or not compact.isdigit() or luhn_ok(compact):
+        return ""
+    for d in "0123456789":
+        if luhn_ok(compact[:14] + d):
+            return compact[:14] + d
+    return ""
+
+
 def tac_of(imei: str) -> str:
     return imei[:8]
 

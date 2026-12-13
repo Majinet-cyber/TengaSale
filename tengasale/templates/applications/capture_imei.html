@@ -4,7 +4,7 @@
 {% block page_title %}Match phone · Tenga{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/device-match.css' %}?v=1.3.0">
+<link rel="stylesheet" href="{% static 'css/device-match.css' %}?v=1.3.1">
 {% endblock %}
 
 {% block content %}
@@ -50,6 +50,14 @@
         <button class="dm-btn" type="submit" form="dm-form" formnovalidate onclick="var c=document.querySelector('[name=merchant_confirmed]');if(c)c.checked=false;">Try again</button>
         {% if support_url %}<a class="dm-btn" href="{{ support_url }}?category=imei_submission_problem&amp;application={{ app.id }}">Ask HQ to review</a>{% endif %}
       </div>
+    {% elif recognition.status == "invalid" and imei_suggestion %}
+      <h2>🎯 So close!</h2>
+      <p>That's 15 digits, but the last one doesn't add up. Every IMEI ends with a check digit.</p>
+      <p>Did you mean <strong class="dm-imei">{{ imei_suggestion|slice:":14" }}<mark>{{ imei_suggestion|slice:"14:" }}</mark></strong>?</p>
+      <div class="dm-row">
+        <button type="button" class="dm-btn dm-primary" data-use-imei="{{ imei_suggestion }}" data-testid="use-suggested-imei">Use this number</button>
+      </div>
+      <p class="dm-help">On a real phone, check the number on *#06# again.</p>
     {% else %}
       <h2>{{ recognition.message|default:"Check the IMEI" }}</h2>
     {% endif %}
@@ -125,7 +133,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'js/imei-scanner.js' %}?v=1.3.0"></script>
+<script src="{% static 'js/imei-scanner.js' %}?v=1.3.1"></script>
 <script>
 (function () {
   var input = document.getElementById('imei_number');
@@ -139,6 +147,15 @@
       scannerFallback: document.getElementById('scanner-fallback')
     });
   }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-use-imei]'), function (b) {
+    b.addEventListener('click', function () {
+      input.value = b.getAttribute('data-use-imei');
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+      var r = document.getElementById('dm-result');
+      if (r) { r.className = 'dm-result dm-result--matched'; r.innerHTML = '<h2>✅ Fixed! Now tap “Match phone and continue”.</h2>'; }
+    });
+  });
   var manual = document.getElementById('btn-manual-imei');
   if (manual) manual.addEventListener('click', function () { input.focus(); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-dm-rescan]'), function (a) {

@@ -85,11 +85,18 @@
         return false;
       }
       if (!luhnOk(digits)) {
-        setStatus('invalid', 'Check the digits. This isn\'t a valid IMEI.');
+        var fix = '';
+        for (var k = 0; k < 10 && !fix; k++) { if (luhnOk(digits.slice(0, 14) + k)) fix = digits.slice(0, 14) + k; }
+        setStatus('invalid', '🎯 So close! The last digit should be ' + fix.slice(14) + '. Tap here to fix it.');
+        if (statusEl) {
+          statusEl.style.cursor = 'pointer';
+          statusEl.onclick = function () { input.value = fix; statusEl.onclick = null; validate(); };
+        }
         if (submitBtn) submitBtn.disabled = true;
         return false;
       }
-      setStatus('valid', 'Valid IMEI');
+      if (statusEl) statusEl.onclick = null;
+      setStatus('valid', '✅ Looks like a real IMEI');
       if (submitBtn) submitBtn.disabled = false;
       if (typeof onValid === 'function') onValid(digits);
       return true;
