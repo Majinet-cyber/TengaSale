@@ -177,11 +177,37 @@ def new_application(request):
     if merchant and not merchant.has_signed_agreement:
         return render(request, "merchants/agreement_required.html", {"merchant": merchant})
 
-    app = FinancingApplication.objects.create(
-        created_by=request.user,
-        status="started",
-    )
+    app = _get_or_create_blank_draft(request.user)
     return redirect("edit_customer_details", app_id=app.id)
+
+
+def _get_or_create_blank_draft(user):
+    """One blank draft per merchant.
+
+    Refresh, back/forward, double taps and parallel tabs all land on the same
+    untouched draft instead of minting new cases. The merchant's user row is
+    locked so two simultaneous requests cannot both create.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db import transaction
+
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().filter(pk=user.pk).first()
+        blank = (
+            FinancingApplication.objects.filter(
+                created_by=user,
+                status__in=("started", "draft"),
+                customer_name="",
+                customer_phone="",
+                national_id="",
+                deal__isnull=True,
+            )
+            .order_by("-id")
+            .first()
+        )
+        if blank:
+            return blank
+        return FinancingApplication.objects.create(created_by=user, status="started")
 
 
 @merchant_required
@@ -205,12 +231,18 @@ def edit_customer_details(request, app_id):
             customer_phone = form.cleaned_data.get("customer_phone", "").strip()
             duplicate = _strong_identifier_duplicate(app, national_id=national_id, customer_phone=customer_phone)
             if duplicate:
-                existing_contract = getattr(duplicate, "contract", None) or getattr(duplicate, "payment_contract", None)
-                existing_number = getattr(existing_contract, "contract_number", "") or duplicate.application_number
-                msg = (
-                    "This customer already has an active TengaSale contract/application: "
-                    f"{existing_number} ({duplicate.get_status_display()}). Open the existing record instead."
-                )
+                own_case = duplicate.created_by_id == request.user.id
+                if own_case:
+                    msg = (
+                        f"You already have an open case for this customer ({duplicate.application_number}). "
+                        "Continue that case instead."
+                    )
+                else:
+                    # Opaque for other merchants: no reference, status or merchant name.
+                    msg = (
+                        "This customer can't start a new application right now. "
+                        "Contact Tenga support if you think this is wrong."
+                    )
                 field = "national_id" if national_id and (duplicate.national_id or "").upper() == national_id else "customer_phone"
                 form.add_error(field, msg)
                 messages.error(request, msg)
@@ -218,7 +250,7 @@ def edit_customer_details(request, app_id):
                     "app": app,
                     "form": form,
                     "has_active_contract": True,
-                    "existing_active_application": duplicate,
+                    "existing_active_application": duplicate if own_case else None,
                     **bh,
                 })
 

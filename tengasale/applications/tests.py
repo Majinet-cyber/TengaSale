@@ -797,7 +797,7 @@ class ApplicationFlowTests(ApplicationTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "already has an active TengaSale contract/application")
+        self.assertContains(response, "You already have an open case for this customer")
 
     def test_after_valid_customer_details_user_lands_on_deal_selection(self):
         app = self.create_application()
