@@ -74,3 +74,18 @@ def apply_manual_kyc_override(application, reason: str, user) -> None:
     application.kyc_status = "approved"
     application.didit_status = application.didit_status or "Approved"
     application.didit_verified_at = application.didit_verified_at or timezone.now()
+
+
+def didit_configured() -> bool:
+    return bool(
+        (getattr(settings, "DIDIT_API_KEY", "") or "").strip()
+        and (getattr(settings, "DIDIT_WORKFLOW_ID", "") or "").strip()
+    )
+
+
+def didit_ui_context() -> dict:
+    """What the merchant capture page may show. Never exposes setting names."""
+    return {
+        "didit_available": didit_configured(),
+        "didit_required": didit_kyc_required_for_approval(),
+    }

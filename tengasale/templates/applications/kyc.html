@@ -11,8 +11,6 @@
 <h1 class="greeting">ID and customer photo</h1>
 <p class="text-muted small kyc-flow__lead">ID front, ID back, then the customer photo. Photos are saved to this application only.</p>
 
-{% include "applications/partials/didit_kyc_card.html" with app=app kyc_status_label=kyc_status_label %}
-
 <ol class="kyc-step-indicator" id="kyc-step-indicator" aria-label="Photo steps">
     <li class="kyc-step-dot {% if app.id_front_image %}done{% endif %}" data-step-dot="id_front"><button type="button" data-goto="id_front" class="kyc-step-circle" aria-label="ID front">1</button><span class="kyc-step-label">ID front</span></li>
     <li class="kyc-step-dot {% if app.id_back_image %}done{% endif %}" data-step-dot="id_back"><button type="button" data-goto="id_back" class="kyc-step-circle" aria-label="ID back">2</button><span class="kyc-step-label">ID back</span></li>
@@ -129,6 +127,7 @@
     </section>
     <a class="work-save-exit" data-exit-photos href="{% url 'merchant_dashboard' %}" hidden>Exit to Home</a>
 </form>
+{% include "applications/partials/didit_kyc_card.html" with app=app kyc_status_label=kyc_status_label %}
 </div>
 
 {# ── Camera (one shared surface) ─────────────────────────────────────── #}

@@ -29,8 +29,10 @@ class HQUserConflictTests(TestCase):
     def test_duplicate_submission_preserves_existing_account(self):
         url = reverse("hq_users")
         data = self.payload("duplicate-user")
-        self.assertRedirects(self.client.post(url, data), url)
+        first = self.client.post(url, data)
         existing = self.User.objects.get(username="duplicate-user")
+        # Success redirect carries the created user so the list can highlight it.
+        self.assertRedirects(first, f"{url}?created={existing.pk}", fetch_redirect_response=False)
         data["role"] = "hq"
         data["password"] = "different-test-pass"
         response = self.client.post(url, data)

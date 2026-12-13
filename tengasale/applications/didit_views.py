@@ -55,6 +55,9 @@ def get_application_for_didit(request, app_id):
     return app
 
 
+MERCHANT_UNAVAILABLE = "Verification is unavailable. Save and try again or contact support."
+
+
 def _format_didit_detail_snippet(detail) -> str:
     if not detail:
         return ""
@@ -67,7 +70,15 @@ def _format_didit_detail_snippet(detail) -> str:
     return str(detail)[:500]
 
 
-def _didit_api_error_response(exc: DiditAPIError, *, app_id: int | None = None) -> JsonResponse:
+def _unavailable(user, diagnostic: str = "") -> JsonResponse:
+    body = {"success": False, "error": MERCHANT_UNAVAILABLE}
+    # Authorised HQ/superusers get a setup diagnostic (no raw provider payload).
+    if diagnostic and user is not None and (user.is_superuser or is_hq(user)):
+        body["diagnostic"] = diagnostic[:300]
+    return JsonResponse(body, status=200)
+
+
+def _didit_api_error_response(exc: DiditAPIError, *, app_id: int | None = None, user=None) -> JsonResponse:
     didit_detail = exc.payload if exc.payload is not None else {}
     error_text = exc.user_message or format_didit_session_error_message(
         status_code=exc.status_code,
@@ -85,16 +96,9 @@ def _didit_api_error_response(exc: DiditAPIError, *, app_id: int | None = None) 
         detail_snippet or (exc.response_text or "")[:500],
         exc.request_payload_keys,
     )
-    body: dict = {
-        "success": False,
-        "error": error_text,
-        "didit_error_text": detail_snippet or error_text,
-        "didit_status": exc.status_code,
-        "didit_detail": didit_detail,
-    }
-    if exc.request_payload_keys:
-        body["request_payload_keys"] = exc.request_payload_keys
-    return JsonResponse(body, status=200)
+    # Merchants get one plain message. Provider detail stays in the server log
+    # and the HQ setup diagnostic, never in the browser.
+    return _unavailable(user, error_text)
 
 
 @login_required
@@ -120,9 +124,10 @@ def didit_start_kyc(request, app_id):
     try:
         response = create_didit_session(app)
     except DiditConfigurationError as exc:
-        return JsonResponse({"success": False, "error": str(exc)})
+        logger.warning("Didit start refused for application %s: not configured", app.pk)
+        return _unavailable(request.user, str(exc))
     except DiditAPIError as exc:
-        return _didit_api_error_response(exc, app_id=app.pk)
+        return _didit_api_error_response(exc, app_id=app.pk, user=request.user)
 
     apply_didit_session_response(app, response)
     app.save(
@@ -270,9 +275,10 @@ def didit_refresh_decision(request, app_id):
     try:
         decision = retrieve_didit_decision(app.didit_session_id)
     except DiditConfigurationError as exc:
-        return JsonResponse({"success": False, "error": str(exc)})
+        logger.warning("Didit start refused for application %s: not configured", app.pk)
+        return _unavailable(request.user, str(exc))
     except DiditAPIError as exc:
-        return _didit_api_error_response(exc, app_id=app.pk)
+        return _didit_api_error_response(exc, app_id=app.pk, user=request.user)
 
     apply_didit_decision(app, decision)
     status_raw = decision.get("status") or app.didit_status

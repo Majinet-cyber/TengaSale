@@ -590,6 +590,7 @@ def kyc_capture(request, app_id):
             "kyc_complete": kyc_complete,
             "kyc_missing_labels": kyc_missing_image_labels(app),
             "kyc_status_label": KYC_STATUS_DISPLAY.get(app.kyc_status, "Not Started"),
+            **_didit_ui(),
         },
     )
 
@@ -866,6 +867,12 @@ def capture_imei(request, app_id):
         return redirect("contract_terms", app_id=app.id)
 
     return render(request, "applications/capture_imei.html", ctx)
+
+
+def _didit_ui():
+    from applications.kyc_gates import didit_ui_context
+
+    return didit_ui_context()
 
 
 def _safe_reverse(name, *args):

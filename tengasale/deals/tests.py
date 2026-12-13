@@ -84,16 +84,12 @@ class AllDealsPageTests(TestCase):
         self.assertContains(response, "models")
         self.assertContains(response, "Choose a model")
         self.assertContains(response, "Choose specs")
-        self.assertContains(response, "Pay early, pay less")
-        self.assertContains(response, "3 months")
-        self.assertContains(response, "25% discount")
-        self.assertContains(response, "6 months")
-        self.assertContains(response, "15% discount")
+        # Plan lengths are HQ-published per deal (term_discounts); seeded offers are 12-month only.
+        self.assertContains(response, "data-term-note")
         self.assertContains(response, "deal-summary-card")
         self.assertContains(response, "deal-config-progress")
         self.assertContains(response, "product-card__brand-logo")
         self.assertContains(response, "deal-detail-brand-logo")
-        self.assertContains(response, "Verified early-payment saving")
         self.assertContains(response, "Continue — MWK")
         self.assertEqual(settings.TENGA_WHATSAPP_NUMBER, "")
         self.assertNotContains(response, 'class="icon-button whatsapp-button"')
@@ -103,6 +99,8 @@ class AllDealsPageTests(TestCase):
     def test_seeded_deals_render_in_page_data(self):
         call_command("seed_tengasale", verbosity=0)
         self.publish_seeded_offers()
+        # HQ publishes shorter plans explicitly; nothing is assumed.
+        DeviceDeal.objects.update(term_discounts={"3": "25", "6": "15", "12": "0"})
 
         response = self.client.get(reverse("all_deals"))
 

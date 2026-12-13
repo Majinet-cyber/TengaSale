@@ -24,7 +24,8 @@ def assert_merchant_dashboard_malawi_flag(test_case, response):
     test_case.assertEqual(response.status_code, 200)
     test_case.assertContains(response, 'data-testid="country-pill-mw"', count=1)
     test_case.assertContains(response, 'aria-label="Malawi"')
-    test_case.assertContains(response, 'viewBox="0 0 20 14"', count=1)
+    # The flag is the shared flag asset (one image), not inline SVG or text.
+    test_case.assertContains(response, "images/flags/mw.svg", count=1)
     test_case.assertNotContains(response, ">Malawi<")
     test_case.assertNotContains(response, ">MW<")
 
@@ -456,8 +457,9 @@ class HomePageTests(TestCase):
         response = self.client.get(reverse("hq_dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No payment activity for this period")
-        self.assertContains(response, "All clear")
+        # Honest empty states, no invented figures.
+        self.assertContains(response, "No confirmed payments in the last 7 days.")
+        self.assertContains(response, 'data-testid="hq-portfolio-summary"')
 
     def test_hq_dashboard_does_not_show_preview_links_for_normal_hq_user(self):
         self.create_user("hq", "HQ")
@@ -584,10 +586,9 @@ class HomePageTests(TestCase):
         response = self.client.get(reverse("hq_dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Portfolio Overview")
-        self.assertContains(response, 'id="hqPaymentPerformanceChart"')
-        self.assertContains(response, 'id="hqPaymentPeriod"')
-        self.assertContains(response, "No payment activity for this period")
+        # Home is "Today at a glance" + daily collections; the old chart hero is retired.
+        self.assertContains(response, 'data-testid="hq-daily-collections"')
+        self.assertContains(response, "No confirmed payments in the last 7 days.")
         self.assertContains(response, "Repossession")
         self.assertContains(response, "Repossession &amp; Resale")
         self.assertContains(response, reverse("hq_repossession_resale"))
@@ -656,7 +657,7 @@ class HomePageTests(TestCase):
         )
 
         created = get_user_model().objects.get(username="new-underwriter")
-        self.assertRedirects(response, reverse("hq_users"))
+        self.assertTrue(response["Location"].startswith(reverse("hq_users") + "?created="), response.get("Location"))
         self.assertTrue(created.groups.filter(name="Underwriter").exists())
         self.assertEqual(created.userprofile.role, "underwriter")
 
@@ -675,7 +676,7 @@ class HomePageTests(TestCase):
                 "is_active": "on",
             },
         )
-        self.assertRedirects(response, reverse("hq_users"))
+        self.assertTrue(response["Location"].startswith(reverse("hq_users") + "?created="), response.get("Location"))
         self.client.logout()
 
         login_response = self.client.post(
