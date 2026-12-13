@@ -436,6 +436,11 @@ def calculate_commission_amount(sale_amount, percent):
 
 @transaction.atomic
 def process_application_approval(application, approved_by):
+    # Durable Upya onboarding work, in the same transaction as the approval.
+    # Connected mode only; nothing is sent until writes are separately enabled.
+    from upya_sync.outbox import enqueue_onboarding
+
+    enqueue_onboarding(application)
     settings = get_business_settings()
     sale_amount = get_sale_amount(application, settings)
     if sale_amount <= 0:
