@@ -25,11 +25,13 @@
       <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>Model matched · Confirm storage</h2>
       <p>{{ recognition.device }}. Check the storage in Settings › About phone, or on the box label, then choose it below.</p>
     {% elif recognition.status == "mismatch" %}
-      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>This phone doesn't match the deal</h2>
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>Wrong phone. You can't continue this sale</h2>
+      <p><strong>{{ recognition.message }}</strong></p>
       <dl class="dm-compare">
         <dt>Approved</dt><dd>{{ recognition.expected }}</dd>
         <dt>Scanned</dt><dd>{{ recognition.device }}</dd>
       </dl>
+      {% if recognition.attribution %}<p class="dm-help">{{ recognition.attribution }}</p>{% endif %}
       <p>Don't hand this phone over. Scan the approved phone, or ask for a different deal.</p>
       <div class="dm-row">
         <a class="dm-btn" href="#imei_number" data-dm-rescan>Scan again</a>

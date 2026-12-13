@@ -178,6 +178,7 @@ class Recognition:
             "imei2": redact(self.imei2) if self.imei2 else "",
             "device": self.identity.label if self.identity else "",
             "source": self.identity.source if self.identity else "",
+            "attribution": "Source: imeicheck.com" if self.identity and self.identity.source == "imeicheck" else "",
             "expected": (self.expected or {}).get("label", ""),
             "variant_choices": self.variant_choices,
         }
@@ -275,13 +276,69 @@ class ImeiCheckProvider(DeviceInfoProvider):
         return DeviceIdentity(brand=brand, model=model, model_code=_plain(obj.get("modelCode") or ""), source="provider")
 
 
+class ImeiCheckModelLookupProvider(DeviceInfoProvider):
+    """IMEICheck "model / brand / name" lookup (documented free-with-key endpoint).
+
+    Contract (imeicheck.com/imei-tac-database-info): GET with ``key``, a full
+    Luhn-valid ``imei`` and ``format=json``; success only when ``status`` is
+    exactly "succes"; structured ``object.brand/model/name``; 30 req/min,
+    HTTP 429 with Retry-After. Server-side only, separate approved key, no
+    shared cache: the result is kept only on the application it was asked for.
+    """
+
+    name = "imeicheck"
+    DEFAULT_URL = "https://alpha.imeicheck.com/api/free_with_key/modelBrandName"
+
+    def lookup(self, imei):
+        from core.operating_mode import imei_model_lookup_allowed
+
+        if not imei_model_lookup_allowed():
+            raise ProviderUnavailable("not_configured")
+        import requests
+        from django.conf import settings
+
+        url = getattr(settings, "IMEI_MODEL_LOOKUP_URL", "") or self.DEFAULT_URL
+        try:
+            resp = requests.get(
+                url,
+                params={"key": settings.IMEI_MODEL_LOOKUP_KEY, "imei": imei, "format": "json"},
+                timeout=int(getattr(settings, "IMEI_CHECK_TIMEOUT_SECONDS", 20)),
+                headers={"Accept": "application/json", "User-Agent": "Tenga/1.3"},
+            )
+        except requests.RequestException:
+            raise ProviderUnavailable("timeout")
+        if resp.status_code == 429:
+            raise ProviderUnavailable("rate_limited")
+        if resp.status_code != 200:
+            raise ProviderUnavailable(f"http_{resp.status_code}")
+        try:
+            data = resp.json()
+        except ValueError:
+            raise ProviderUnavailable("unstructured")
+        if not isinstance(data, dict) or data.get("status") != "succes":
+            return None  # documented: anything else is not a successful identification
+        obj = data.get("object") or {}
+        if not isinstance(obj, dict):
+            return None
+        brand = _plain(obj.get("brand"))
+        code = _plain(obj.get("model"))
+        marketing = _plain(obj.get("name"))
+        if not brand or not (marketing or code):
+            return None
+        # Prefer the marketing name for matching; keep the model code separately.
+        return DeviceIdentity(brand=brand, model=marketing or code, model_code=code, source="imeicheck")
+
+
 def default_providers() -> list[DeviceInfoProvider]:
-    from core.operating_mode import imei_provider_allowed, is_demo
+    from core.operating_mode import imei_model_lookup_allowed, imei_provider_allowed, is_demo
 
     providers: list[DeviceInfoProvider] = [StockProvider()]
     if is_demo():
         providers.append(TestDoubleProvider())
-    elif imei_provider_allowed():
+        return providers
+    if imei_model_lookup_allowed():
+        providers.append(ImeiCheckModelLookupProvider())
+    if imei_provider_allowed():
         providers.append(ImeiCheckProvider())
     return providers
 
@@ -334,6 +391,13 @@ def model_key(brand: str, model: str) -> tuple[str, tuple[str, ...]]:
     tokens = tuple(sorted(w for w in words if w in _SIGNIFICANT_TOKENS))
     family = "".join(w for w in words if w not in _SIGNIFICANT_TOKENS)
     return f"{b}:{family}", tokens
+
+
+def mismatch_message(actual_label: str, expected: dict) -> str:
+    want = expected.get("label") or f"{expected.get('brand', '')} {expected.get('model', '')}".strip()
+    def art(label):
+        return "an" if label[:1].lower() in "aeiou" else "a"
+    return f"This is {art(actual_label)} {actual_label}, not {art(want)} {want}. You can't continue this sale with this phone."
 
 
 def expected_from_deal(deal) -> dict:
@@ -462,7 +526,7 @@ def recognise(
     expected = expected_from_deal(deal)
     if model_key(identity.brand, identity.model) != model_key(expected["brand"], expected["model"]):
         return Recognition(status=MISMATCH, imei1=i1, imei2=i2, identity=identity, expected=expected,
-                           message=MESSAGES[MISMATCH])
+                           message=mismatch_message(identity.label, expected))
 
     # Same model family. Now the memory variant.
     if identity.variant_authoritative:
@@ -481,7 +545,7 @@ def recognise(
     if have[1] != want[1] or (want[0] and have[0] and have[0] != want[0]):
         shown = DeviceIdentity(identity.brand, identity.model, have[0], have[1], identity.model_code, identity.source)
         return Recognition(status=MISMATCH, imei1=i1, imei2=i2, identity=shown, expected=expected,
-                           message=MESSAGES[MISMATCH])
+                           message=mismatch_message(shown.label, expected))
     shown = DeviceIdentity(identity.brand, identity.model, want[0], want[1], identity.model_code, identity.source,
                            identity.variant_authoritative)
     return Recognition(status=MATCHED, imei1=i1, imei2=i2, identity=shown, expected=expected,

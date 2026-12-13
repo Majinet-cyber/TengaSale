@@ -307,6 +307,11 @@ UPYA_WRITES_ENABLED = os.environ.get("UPYA_WRITES_ENABLED", "false").lower() in 
 REVIEW_ASSIGNMENT_STRATEGY = os.environ.get("REVIEW_ASSIGNMENT_STRATEGY", "claim_next").strip().lower()
 REVIEW_OFFER_SECONDS = int(os.environ.get("REVIEW_OFFER_SECONDS", "90"))
 REVIEW_HEARTBEAT_STALE_SECONDS = int(os.environ.get("REVIEW_HEARTBEAT_STALE_SECONDS", "60"))
+# Online IMEI → make/model lookup (IMEICheck model endpoint). Separate approved key;
+# off by default; never used in demo mode or tests.
+IMEI_MODEL_LOOKUP_ENABLED = os.environ.get("IMEI_MODEL_LOOKUP_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+IMEI_MODEL_LOOKUP_KEY = os.environ.get("IMEI_MODEL_LOOKUP_KEY", "")
+IMEI_MODEL_LOOKUP_URL = os.environ.get("IMEI_MODEL_LOOKUP_URL", "")
 # IMEI provider lookups (paid) stay off until the service contract is validated.
 IMEI_PROVIDER_LOOKUPS_ENABLED = os.environ.get("IMEI_PROVIDER_LOOKUPS_ENABLED", "false").lower() in ("true", "1", "yes", "on")
 UPYA_MANAGE_BASE_URL = os.environ.get("UPYA_MANAGE_BASE_URL", "https://data.upya.io")

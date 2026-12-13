@@ -52,6 +52,15 @@ def imei_provider_allowed() -> bool:
     )
 
 
+def imei_model_lookup_allowed() -> bool:
+    """IMEICheck model lookup: connected mode, explicit flag and its own key."""
+    return (
+        is_connected()
+        and bool(getattr(settings, "IMEI_MODEL_LOOKUP_ENABLED", False))
+        and bool(getattr(settings, "IMEI_MODEL_LOOKUP_KEY", ""))
+    )
+
+
 @register()
 def operating_mode_checks(app_configs, **kwargs):
     issues = []

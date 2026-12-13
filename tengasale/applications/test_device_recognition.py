@@ -237,7 +237,7 @@ class CaptureImeiViewTests(TestCase):
     def test_wrong_storage_is_stopped_then_correct_unit_binds(self):
         r = self.post(imei_number=POP20_A, confirmed_storage_gb="64")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "This phone doesn")
+        self.assertContains(r, "You can&#x27;t continue this sale")
         self.assertContains(r, "Request a different deal")
         html = r.content.decode()
         result = html[html.index('id="dm-result"'):html.index('id="dm-form"')]
@@ -321,3 +321,109 @@ def reverse_lazy_verify(app_id):
     from django.urls import reverse
 
     return reverse("verify_imei_ajax", args=[app_id])
+
+
+@override_settings(TENGA_OPERATING_MODE="demo", UPYA_ENABLED=False, ENABLE_UPYA=False)
+class WrongBrandTests(TestCase):
+    """The user's case: an itel scanned against a TECNO POP 20 deal."""
+
+    @classmethod
+    def setUpTestData(cls):
+        tecno = DeviceBrand.objects.create(name="TECNO")
+        cls.deal = DeviceDeal.objects.create(brand=tecno, model_name="POP 20", specs="4+128", cash_price=Decimal("340000"))
+
+    def test_message_names_the_actual_phone(self):
+        with _NoNetwork():
+            r = dr.recognise(ITEL, deal=self.deal)
+        self.assertEqual(r.status, dr.MISMATCH)
+        self.assertEqual(
+            r.message,
+            "This is an itel A80, not a TECNO POP 20 · 4 GB / 128 GB. You can't continue this sale with this phone.",
+        )
+
+    def test_binding_refused(self):
+        user = get_user_model().objects.create_user("wb_m", password="x")
+        app = FinancingApplication.objects.create(created_by=user, status="approved", deal=self.deal)
+        with _NoNetwork():
+            with self.assertRaises(dr.BindingRefused) as cm:
+                dr.bind_device(app, imei1=ITEL, confirmed_storage_gb=128)
+        self.assertEqual(cm.exception.status, dr.MISMATCH)
+        app.refresh_from_db()
+        self.assertEqual(app.status, "approved")
+        self.assertEqual(app.imei_number, "")
+
+
+class _Resp:
+    def __init__(self, status, payload):
+        self.status_code = status
+        self._payload = payload
+
+    def json(self):
+        if isinstance(self._payload, Exception):
+            raise self._payload
+        return self._payload
+
+
+@override_settings(TENGA_OPERATING_MODE="connected", IMEI_MODEL_LOOKUP_ENABLED=True,
+                   IMEI_MODEL_LOOKUP_KEY="test-key", UPYA_ENABLED=True, ENABLE_UPYA=True)
+class OnlineModelLookupTests(TestCase):
+    """Documented IMEICheck model-lookup contract, mocked (no real IMEIs, no network)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        tecno = DeviceBrand.objects.create(name="TECNO")
+        cls.deal = DeviceDeal.objects.create(brand=tecno, model_name="POP 20", specs="4+128", cash_price=Decimal("340000"))
+
+    def lookup(self, resp):
+        with mock.patch("requests.get", return_value=resp) as g:
+            out = dr.ImeiCheckModelLookupProvider().lookup(POP20_A)
+        params = g.call_args.kwargs["params"]
+        self.assertEqual(params["format"], "json")
+        self.assertEqual(params["imei"], POP20_A)
+        return out
+
+    def test_succes_parses_structured_fields_only(self):
+        ident = self.lookup(_Resp(200, {
+            "status": "succes", "result": "<b>Brand: itel</b><script>x</script>",
+            "object": {"brand": "itel", "model": "A671L", "name": "A80"},
+        }))
+        self.assertEqual((ident.brand, ident.model, ident.model_code), ("itel", "A80", "A671L"))
+
+    def test_other_status_is_not_success(self):
+        self.assertIsNone(self.lookup(_Resp(200, {"status": "success", "object": {"brand": "itel", "name": "A80"}})))
+        self.assertIsNone(self.lookup(_Resp(200, {"status": "failed"})))
+
+    def test_rate_limit_and_errors_are_unavailable(self):
+        for resp in (_Resp(429, {}), _Resp(500, {}), _Resp(200, ValueError("html"))):
+            with mock.patch("requests.get", return_value=resp):
+                with self.assertRaises(dr.ProviderUnavailable):
+                    dr.ImeiCheckModelLookupProvider().lookup(POP20_A)
+
+    def test_timeout_is_unavailable(self):
+        import requests
+
+        with mock.patch("requests.get", side_effect=requests.Timeout()):
+            with self.assertRaises(dr.ProviderUnavailable):
+                dr.ImeiCheckModelLookupProvider().lookup(POP20_A)
+
+    def test_online_itel_blocks_pop20_sale_with_attribution(self):
+        resp = _Resp(200, {"status": "succes", "object": {"brand": "itel", "model": "A671L", "name": "A80"}})
+        with mock.patch("requests.get", return_value=resp):
+            r = dr.recognise(POP20_A, deal=self.deal)
+        self.assertEqual(r.status, dr.MISMATCH)
+        self.assertTrue(r.message.startswith("This is an itel A80, not a TECNO POP 20"))
+        self.assertEqual(r.to_public_dict()["attribution"], "Source: imeicheck.com")
+
+    @override_settings(TENGA_OPERATING_MODE="demo", UPYA_ENABLED=False, ENABLE_UPYA=False)
+    def test_never_called_in_demo(self):
+        with mock.patch("requests.get") as g:
+            with _NoNetwork():
+                dr.recognise(POP20_A, deal=self.deal)
+        g.assert_not_called()
+
+    @override_settings(IMEI_MODEL_LOOKUP_KEY="")
+    def test_missing_key_is_unavailable_not_success(self):
+        with mock.patch("requests.get") as g:
+            r = dr.recognise(UNKNOWN_TAC, deal=self.deal)
+        g.assert_not_called()
+        self.assertIn(r.status, (dr.UNKNOWN, dr.UNAVAILABLE))
