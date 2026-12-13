@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{% static 'css/payment-status.css' %}?v=2.0.0">
 {% endblock %}
 
-{% block content %}<span hidden data-update-guard="payment-in-progress"></span>
+{% block content %}{% if not status_data.is_final %}<span hidden data-update-guard="payment-in-progress"></span>{% endif %}
 <main class="pay-status-page {% if not status_data.is_final %}is-payment-pending{% elif status_data.status == 'successful' %}is-payment-success{% else %}is-payment-failed{% endif %}" data-payment-wait data-status-url="{{ status_url }}" data-state="{{ status_data.status }}" data-current-step="{{ status_data.current_step }}">
   <div class="pay-status-wrap">
     <header class="pay-status-header">
@@ -159,6 +159,10 @@
     var failed=['failed','cancelled','expired','reversed'].indexOf(state)!==-1;
     isFinal=!!data.final;
     page.dataset.state=state;
+    if (isFinal) {
+      var pendingUpdateGuard = document.querySelector('[data-update-guard="payment-in-progress"]');
+      if (pendingUpdateGuard) pendingUpdateGuard.remove();
+    }
     page.classList.toggle('is-polling-stopped',!!stopped&&!isFinal);
     title.textContent=stopped&&!data.final?'Still waiting for Airtel':(data.status_label||'Waiting for Airtel');
     copy.textContent=stopped&&!data.final?'Still waiting. Do not pay again yet.':(data.message||'Still checking the previous request. Please do not pay again.');

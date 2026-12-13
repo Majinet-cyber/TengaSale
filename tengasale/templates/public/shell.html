@@ -47,11 +47,12 @@
     <a href="{% url 'website_privacy' %}">Privacy</a>
     <a href="/#support">Support</a>
     <a class="tenga-version-label" href="{% url 'about_tenga' %}" data-testid="version-label">Tenga v{{ app_version }}</a>
+    <button type="button" class="tenga-update-pill" data-tenga-update-open hidden>Update available</button>
   </footer>
   {% endblock page_footer %}
   {% block extra_scripts %}{% endblock %}
   <script src="{% static 'js/tenga-safe-submit.js' %}?v=2.0.0" defer></script>
-  <link rel="stylesheet" href="{% static 'css/tenga-update.css' %}?v=1.0.0">
-  <script src="{% static 'js/tenga-update.js' %}?v=1.0.1" defer></script>
+  <link rel="stylesheet" href="{% static 'css/tenga-update.css' %}?v=1.2.1">
+  <script src="{% static 'js/tenga-update.js' %}?v=1.2.1" defer></script>
 </body>
 </html>

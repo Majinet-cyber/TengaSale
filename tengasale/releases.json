@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "version": "1.2.1",
+      "date": "2026-12-13",
+      "notes": [
+        "A new version prompt now lets you refresh when you are ready or choose Later."
+      ]
+    },
+    {
       "version": "1.2.0",
       "date": "2026-12-13",
       "notes": [
