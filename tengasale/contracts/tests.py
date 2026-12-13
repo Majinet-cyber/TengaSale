@@ -177,13 +177,14 @@ class ContractFlowTests(TestCase):
         contract.imei_number = "123456789012345"
         contract.save()
 
+        # Opening the page must not change anything.
         self.client.get(reverse("contract_progress", args=[contract.id]))
         contract.refresh_from_db()
-        self.app.refresh_from_db()
-        self.assertEqual(contract.status, Contract.STATUS_CONTRACT_CREATED)
-        self.assertEqual(self.app.status, "warranty_check")
+        self.assertEqual(contract.status, Contract.STATUS_IMEI_ENTERED)
 
         self.client.post(reverse("contract_progress", args=[contract.id]), {"action": "warranty"})
+        contract.refresh_from_db()
+        self.assertTrue(contract.warranty_checked)
         self.client.post(reverse("contract_progress", args=[contract.id]), {"action": "locked"})
         response = self.client.post(reverse("contract_progress", args=[contract.id]), {"action": "deposit"})
         contract.refresh_from_db()

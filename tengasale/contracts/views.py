@@ -301,6 +301,7 @@ def contract_imei(request, contract_id):
 
             # Create DeviceLockProfile (and optionally auto-enroll)
             _try_create_lock_profile(contract, triggered_by=request.user)
+            _advance_after_imei(contract, application)
 
             return redirect("contract_progress", contract_id=contract.id)
     else:
@@ -315,6 +316,14 @@ def contract_imei(request, contract_id):
     })
 
 
+def _advance_after_imei(contract, application):
+    if contract.status == Contract.STATUS_IMEI_ENTERED:
+        contract.status = Contract.STATUS_CONTRACT_CREATED
+        contract.save(update_fields=["status", "updated_at"])
+        application.status = "warranty_check"
+        application.save(update_fields=["status"])
+
+
 @merchant_required
 def contract_progress(request, contract_id):
     contract = get_object_or_404(Contract.objects.select_related("application"), id=contract_id)
@@ -322,13 +331,10 @@ def contract_progress(request, contract_id):
     if not can_access_contract_flow(request.user, application):
         raise PermissionDenied
 
-    if contract.status == Contract.STATUS_IMEI_ENTERED:
-        contract.status = Contract.STATUS_CONTRACT_CREATED
-        contract.save(update_fields=["status", "updated_at"])
-        application.status = "warranty_check"
-        application.save(update_fields=["status"])
-
     if request.method == "POST":
+        # Reads have no side effects; the IMEI-entered → created step happens on
+        # the first deliberate action (or straight after IMEI entry).
+        _advance_after_imei(contract, application)
         action = request.POST.get("action")
         from core.operating_mode import is_demo
 
