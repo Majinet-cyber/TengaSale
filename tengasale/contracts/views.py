@@ -490,6 +490,8 @@ def contract_complete(request, contract_id):
     return render(request, "contracts/complete.html", {
         "contract": contract,
         "application": contract.application,
+        "page_heading": "Contract complete",
+        "is_demo": __import__("core.operating_mode", fromlist=["is_demo"]).is_demo(),
         "celebrate": contract.status == Contract.STATUS_COMPLETE,
         "celebrate_stats": stats,
         "celebrate_reward": commission_for(contract.application, request.user),

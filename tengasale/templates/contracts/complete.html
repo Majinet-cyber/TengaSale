@@ -8,6 +8,13 @@
 {% include "partials/_celebrate.html" with title="Phone handed over!" sub=contract.customer_name stats=celebrate_stats reward=celebrate_reward %}
 {% endif %}
 
+{% if celebrate %}
+<div class="card detail-card" style="text-align:center;padding:14px 16px;">
+    <div style="font-size:13px;color:#465970;">{% if is_demo %}Demo contract (not an Upya number){% else %}Upya contract{% endif %}</div>
+    <div style="font-family:monospace;font-size:20px;font-weight:700;color:#142339;letter-spacing:1px;">{{ contract.display_number|default:"Upya number pending" }}</div>
+    {% if contract.payg_number %}<div style="font-family:monospace;font-size:14px;color:#64748b;">PayG: {{ contract.payg_number }}</div>{% endif %}
+</div>
+{% else %}
 <div class="card complete-card ts-scale-in" style="border-top:4px solid #ff5a00; text-align:center; padding:24px 20px;">
     <div style="width:64px;height:64px;border-radius:50%;background:#dcfce7;display:flex;align-items:center;justify-content:center;margin:0 auto 14px; animation: ts-scale-in 300ms ease;">
         <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -16,6 +23,7 @@
     <div style="font-family:monospace;font-size:20px;font-weight:700;color:#ff5a00;letter-spacing:1px;margin-bottom:4px;">{{ contract.display_number|default:"Upya number pending" }}</div>
     {% if contract.payg_number %}<div style="font-family:monospace;font-size:14px;color:#64748b;">PayG: {{ contract.payg_number }}</div>{% endif %}
 </div>
+{% endif %}
 
 <div class="card detail-card ts-slide-up" style="animation-delay:60ms;">
     <div class="detail-row"><span>Customer</span><strong>{{ contract.customer_name }}</strong></div>
