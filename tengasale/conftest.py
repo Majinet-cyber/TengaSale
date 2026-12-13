@@ -22,6 +22,11 @@ def _guarded_connect(self, address):
 
 @pytest.fixture(autouse=True, scope="session")
 def _block_network():
+    import os
+
+    # A loopback HTTP proxy would otherwise tunnel requests out; drop proxy settings.
+    saved = {k: os.environ.pop(k) for k in list(os.environ) if k.lower() in ("http_proxy", "https_proxy", "all_proxy")}
     socket.socket.connect = _guarded_connect
     yield
     socket.socket.connect = _real_connect
+    os.environ.update(saved)

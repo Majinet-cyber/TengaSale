@@ -388,13 +388,9 @@ class HomePageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Applications")
-        self.assertContains(response, "Portfolio Overview")
-        self.assertContains(response, "Seller Quality")
-        self.assertContains(response, "Earnings")
-        self.assertContains(response, "Active")
-        self.assertContains(response, "Completed")
-        self.assertContains(response, "Archived")
-        self.assertNotContains(response, "Tools")
+        for row in ("Drafts", "Active", "Follow-ups", "Completed", "Archived or declined", "Deals", "Earnings"):
+            self.assertContains(response, row)
+        self.assertContains(response, ">Tools<")
         self.assertNotContains(response, "My Earnings")
         self.assertNotContains(response, "Payments")
         self.assertNotContains(response, ">Support<")
@@ -1869,14 +1865,15 @@ class LayoutRegressionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Active")
 
-    def test_merchant_dashboard_has_earnings_link_without_tools_section(self):
+    def test_merchant_dashboard_has_earnings_and_deals_in_tools(self):
         self.client.login(username="reg_merchant", password="pass123")
         response = self.client.get(reverse("merchant_dashboard"))
         self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
         self.assertContains(response, 'data-testid="merchant-row-earnings"')
-        self.assertRegex(response.content.decode(), r"Earnings (&amp;|&) wallet")
+        self.assertContains(response, 'data-testid="merchant-row-deals"')
         self.assertContains(response, reverse("earnings_home"))
-        self.assertNotContains(response, "Tools")
+        self.assertLess(html.index(">Tools<"), html.index('data-testid="merchant-row-earnings"'))
 
     def test_merchant_dashboard_no_oversized_hero(self):
         """The orange hero block must not dominate the page."""

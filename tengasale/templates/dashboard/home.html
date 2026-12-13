@@ -25,26 +25,11 @@
     </section>
 
     {% with merchant=request.user.merchant_set.first %}
-      {% if merchant and not merchant.has_signed_agreement or not is_business_hours %}
-        <details class="dashboard-notice"{% if merchant and not merchant.has_signed_agreement %} open{% endif %}>
-          <summary>
-            <i class="bi bi-info-circle" aria-hidden="true"></i>
-            Notice
-          </summary>
-          <div class="dashboard-notice__body">
-            {% if merchant and not merchant.has_signed_agreement %}
-              <div>
-                Sign your Merchant Agreement to unlock all features.
-                <a href="{% url 'merchant_agreement_sign' %}" class="dashboard-notice__action">Sign Now</a>
-              </div>
-            {% endif %}
-            {% if not is_business_hours %}
-              <div{% if merchant and not merchant.has_signed_agreement %} style="margin-top:8px;"{% endif %}>
-                Support hours: {{ business_hours_label }}
-              </div>
-            {% endif %}
-          </div>
-        </details>
+      {% if merchant and not merchant.has_signed_agreement %}
+        <p class="dashboard-notice" role="status">Sign your Merchant Agreement to start applications.
+          <a href="{% url 'merchant_agreement_sign' %}" class="dashboard-notice__action">Sign now</a></p>
+      {% elif after_hours_notice %}
+        <p class="dashboard-notice" role="status" data-testid="after-hours-notice">{{ after_hours_notice }}</p>
       {% endif %}
     {% endwith %}
 
@@ -59,90 +44,48 @@
       </a>
     </div>
 
-    <nav class="work-next" aria-label="Continue work">
-      {% if correction_count %}
-      <a class="work-next__item work-next__urgent" href="{% url 'needs_edit_applications' %}">
-        <i class="bi bi-arrow-return-left" aria-hidden="true"></i>
-        <span><strong>{{ correction_count }} returned for correction</strong><small>Check the underwriter’s notes</small></span>
-        <i class="bi bi-chevron-right" aria-hidden="true"></i>
-      </a>
-      {% endif %}
-      {% if latest_draft %}
-      <a class="work-next__item" data-testid="merchant-resume" href="{{ latest_draft.get_continue_url }}">
-        <i class="bi bi-pencil-square" aria-hidden="true"></i>
-        <span><strong>Resume {{ latest_draft.customer_name|default:"application" }}</strong><small>{{ latest_draft.application_number|default:latest_draft.id }} · {{ latest_draft.created_at|date:"d M" }}</small></span>
-        <i class="bi bi-chevron-right" aria-hidden="true"></i>
-      </a>
-      {% endif %}
-    </nav>
-    <section class="dashboard-section ops-section" aria-label="Portfolio Overview">
-      <div class="portfolio-overview" data-testid="merchant-portfolio-overview">
-        <div class="portfolio-overview__header">
-          <h2 class="portfolio-overview__title">Portfolio Overview</h2>
-          <a href="{% url 'all_deals' %}" class="ts-dashboard-menu-value">Deals</a>
-        </div>
-        <div class="portfolio-overview__grid">
-          <a class="portfolio-overview__metric" href="{% url 'merchant_portfolio' %}?portfolio=financed" aria-label="View all financed contracts">
-            <span class="portfolio-overview__icon" aria-hidden="true"><i class="bi bi-phone"></i></span>
-            <span class="portfolio-overview__value">{{ device_financing_stats.total_financed_devices|default:0 }}</span>
-            <span class="portfolio-overview__label">Financed</span>
-          </a>
-          <a class="portfolio-overview__metric" href="{% url 'merchant_portfolio' %}?portfolio=active" aria-label="View active contracts">
-            <span class="portfolio-overview__icon" aria-hidden="true"><i class="bi bi-broadcast"></i></span>
-            <span class="portfolio-overview__value">{{ device_financing_stats.active_contracts|default:0 }}</span>
-            <span class="portfolio-overview__label">Active</span>
-          </a>
-          <a class="portfolio-overview__metric" href="{% url 'merchant_portfolio' %}?portfolio=locked" aria-label="View locked devices">
-            <span class="portfolio-overview__icon" aria-hidden="true"><i class="bi bi-lock"></i></span>
-            <span class="portfolio-overview__value">{{ device_financing_stats.locked_devices|default:0 }}</span>
-            <span class="portfolio-overview__label">Locked</span>
-          </a>
-          <a class="portfolio-overview__metric" href="{% url 'merchant_portfolio' %}?portfolio=overdue" aria-label="View overdue contracts">
-            <span class="portfolio-overview__icon" aria-hidden="true"><i class="bi bi-exclamation-triangle"></i></span>
-            <span class="portfolio-overview__value">{{ device_financing_stats.overdue_contracts|default:0 }}</span>
-            <span class="portfolio-overview__label">Overdue</span>
-          </a>
-        </div>
-      </div>
-    </section>
+    {% if urgent_case %}
+    <a class="mh-urgent" href="{{ urgent_case.url }}" data-testid="merchant-urgent-case">
+      <span class="mh-urgent__body">
+        <strong class="mh-urgent__action">{{ urgent_case.action }}</strong>
+        <span class="mh-urgent__who">{{ urgent_case.app.customer_name|default:"Customer" }} · {{ urgent_case.app.application_number }}</span>
+        {% if urgent_case.reason %}<span class="mh-urgent__why">{{ urgent_case.reason }}</span>{% endif %}
+      </span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+    {% endif %}
+    <style>
+      .mh-urgent{display:flex;align-items:center;gap:12px;min-height:72px;margin:12px 0 0;padding:14px 16px;background:#fff;border:1.5px solid #ff7028;border-radius:16px;color:#142339;text-decoration:none}
+      .mh-urgent__body{flex:1;display:grid;gap:2px;min-width:0}
+      .mh-urgent__action{font-size:17px;font-weight:750}
+      .mh-urgent__who{font-size:14px;color:#465970;overflow-wrap:anywhere}
+      .mh-urgent__why{font-size:14px;color:#78380d}
+      .mh-urgent svg{width:22px;height:22px;fill:none;stroke:#142339;stroke-width:2;flex:0 0 auto}
+    </style>
 
     <div class="work-groups"><div>
     <h2 class="dashboard-section-title">Applications</h2>
     <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Applications">
       {% url 'active_applications' as active_url %}
-      {% include "partials/dashboard_menu_row.html" with href=active_url icon="bi-broadcast" icon_class="signal-active" label="Active" only %}
       {% include "partials/dashboard_menu_row.html" with href=active_url|add:"?view=drafts" icon="bi-pencil-square" label="Drafts" value=draft_count only %}
-      {% url 'approved_applications' as approved_url %}
-      {% include "partials/dashboard_menu_row.html" with href=approved_url icon="bi-phone" label="Ready for handover" only %}
-      {% url 'pending_applications' as pending_url %}
-      {% include "partials/dashboard_menu_row.html" with href=pending_url icon="bi-inbox" icon_class="signal-pending" label="Pending queue" value=pending_queue_count only %}
+      {% include "partials/dashboard_menu_row.html" with href=active_url icon="bi-broadcast" icon_class="signal-active" label="Active" value=active_count only %}
+      {% url 'needs_edit_applications' as followups_url %}
+      {% include "partials/dashboard_menu_row.html" with href=followups_url icon="bi-arrow-return-left" icon_class="signal-pending" label="Follow-ups" value=correction_count testid="merchant-row-followups" only %}
       {% url 'completed_applications' as completed_url %}
       {% include "partials/dashboard_menu_row.html" with href=completed_url icon="bi-check2" label="Completed" value=completed_count icon_class="ts-dashboard-menu-icon--green" only %}
       {% url 'rejected_applications' as rejected_url %}
-      {% include "partials/dashboard_menu_row.html" with href=rejected_url icon="bi-archive" icon_class="signal-neutral" label="Archived & rejected" only %}
+      {% include "partials/dashboard_menu_row.html" with href=rejected_url icon="bi-archive" icon_class="signal-neutral" label="Archived or declined" value=archived_rejected_count only %}
     </nav>
 
     </div><div>
-    <h2 class="dashboard-section-title">Seller Quality</h2>
-    <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Seller Quality">
-      {% url 'needs_edit_applications' as quality_url %}
-      <a href="{{ quality_url }}" class="ts-dashboard-menu-row dashboard-row seller-quality-row ops-row" data-testid="merchant-seller-quality-row">
-        <span class="ts-dashboard-menu-icon ts-dashboard-menu-icon--green" aria-hidden="true">
-          <i class="bi bi-award"></i>
-        </span>
-        <span class="ts-dashboard-menu-label">
-          Corrections
-          <span class="seller-quality-row__sub">{{ active_count }} Active &middot; {{ completed_count }} Completed</span>
-        </span>
-        <span class="ts-dashboard-menu-value">{{ correction_count }}</span>
-        <span class="ts-dashboard-menu-chevron row-arrow" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
-      </a>
-    </nav>
-
-    <h2 class="dashboard-section-title">Earnings</h2>
-    <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Earnings">
+    <h2 class="dashboard-section-title">Tools</h2>
+    <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Tools">
+      {% url 'all_deals' as deals_url %}
+      {% include "partials/dashboard_menu_row.html" with href=deals_url icon="bi-phone" label="Deals" supporting="Phones and prices from HQ" testid="merchant-row-deals" only %}
       {% url 'earnings_home' as earnings_url %}
-      {% include "partials/dashboard_menu_row.html" with href=earnings_url icon="bi-wallet2" icon_class="signal-money" label="Earnings & wallet" supporting="Commissions and payouts" testid="merchant-row-earnings" only %}
+      {% include "partials/dashboard_menu_row.html" with href=earnings_url icon="bi-wallet2" icon_class="signal-money" label="Earnings" supporting="Commissions and payouts" testid="merchant-row-earnings" only %}
+      {% url 'merchant_portfolio' as portfolio_url %}
+      {% include "partials/dashboard_menu_row.html" with href=portfolio_url icon="bi-collection" label="Customers" supporting="Financed phones and payments" only %}
     </nav>
     </div></div>
   </div>
