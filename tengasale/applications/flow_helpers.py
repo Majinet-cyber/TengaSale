@@ -13,6 +13,19 @@ from core.commercial import ALLOWED_CONTRACT_TERMS, pricing_from_application
 
 logger = logging.getLogger("tengasale.applications")
 
+MERCHANT_DRAFT_STATUSES = (
+    "draft", "started", "customer_details", "device_selection", "kyc", "kyc_capture",
+    "location", "location_details", "work", "work_details", "signature",
+)
+
+
+def saved_drafts(queryset):
+    """Opening the New application page alone must not create a resume prompt."""
+    return queryset.filter(status__in=MERCHANT_DRAFT_STATUSES).exclude(
+        status__in=("draft", "started"), customer_name="", customer_phone=""
+    )
+
+
 KYC_IMAGE_FIELDS = ("customer_face_image", "id_front_image", "id_back_image")
 
 KYC_IMAGE_LABELS = {
@@ -156,7 +169,7 @@ def merchant_application_continue_url(app) -> str:
     if app.status in {"correction_requested", "sent_back"}:
         return reverse("application_corrections", args=[app.id])
 
-    if app.status in {"started", "customer_details"}:
+    if app.status in {"draft", "started", "customer_details"}:
         if not _customer_details_complete(app):
             return reverse("edit_customer_details", args=[app.id])
         if not application_has_complete_deal(app):

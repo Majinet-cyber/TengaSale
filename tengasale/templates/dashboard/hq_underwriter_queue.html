@@ -3,51 +3,34 @@
 {% block page_title %}Underwriter Queue — Tenga HQ{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width:1050px;margin:0 auto;padding:20px 16px;">
-
-  <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+<div class="hq-queue">
+  <div class="hq-page-head">
     <div>
-      <h1 style="font-size:1.4rem;font-weight:800;margin:0;">Underwriter Queue</h1>
-      <p style="font-size:0.8rem;color:var(--muted);margin:2px 0 0 0;">Monitor claimed and pending applications in the review queue.</p>
+      <h1>Underwriter Queue</h1>
+      <p class="hq-page-head__sub">Check case ownership and today’s review workload.</p>
+    </div>
+    <div class="hq-page-head__actions">
+      <a href="{% url 'hq_applications' %}?status=awaiting_review" class="hq-btn">Waiting cases</a>
+      <a href="{% url 'hq_safe_operations' %}" class="hq-btn">Manage claims</a>
     </div>
   </div>
-
-
-  {% if uw_stats %}
-  <div class="glass-card" style="padding:16px;margin-bottom:20px;">
-    <h2 style="font-size:0.95rem;font-weight:700;margin-bottom:12px;">Underwriter Activity Today</h2>
-    <div style="overflow-x:auto;">
-      <table style="width:100%;border-collapse:collapse;font-size:0.83rem;">
-        <thead>
-          <tr style="border-bottom:2px solid var(--border);">
-            <th style="padding:8px;text-align:left;">Underwriter</th>
-            <th style="padding:8px;text-align:center;">Active Reviews</th>
-            <th style="padding:8px;text-align:center;">Approved Today</th>
-            <th style="padding:8px;text-align:center;">Rejected Today</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for uw in uw_stats %}
-            <tr style="border-bottom:1px solid var(--border);">
-              <td style="padding:8px;font-weight:600;">{{ uw.user.get_full_name|default:uw.user.username }}</td>
-              <td style="padding:8px;text-align:center;">
-                <span style="background:{% if uw.active > 0 %}#fef3c7{% else %}#f3f4f6{% endif %};padding:2px 8px;border-radius:4px;">
-                  {{ uw.active }}
-                </span>
-              </td>
-              <td style="padding:8px;text-align:center;color:var(--success);">{{ uw.approved_today }}</td>
-              <td style="padding:8px;text-align:center;color:var(--danger);">{{ uw.rejected_today }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <section class="hq-card work-load">
+    <h2>Underwriter Activity Today</h2>
+    <div class="work-load__grid">
+      {% for uw in uw_stats %}
+      <article>
+        <h3>{{ uw.user.get_full_name|default:uw.user.username }}</h3>
+        <dl>
+          <div><dt>Active</dt><dd>{{ uw.active }}</dd></div>
+          <div><dt>Approved</dt><dd>{{ uw.approved_today }}</dd></div>
+          <div><dt>Rejected</dt><dd>{{ uw.rejected_today }}</dd></div>
+        </dl>
+      </article>
+      {% empty %}<p>No underwriter activity recorded today.</p>{% endfor %}
     </div>
-  </div>
-  {% endif %}
-
-
+  </section>
   <form method="get" style="display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap;">
-    <input type="text" name="search" placeholder="App number / customer name…" value="{{ search|default:'' }}"
+    <input aria-label="Case or customer" type="search" name="search" placeholder="App number / customer name…" value="{{ search|default:'' }}"
            style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:0.85rem;min-width:220px;">
     <button type="submit" style="background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:0.85rem;">Search</button>
     <a href="{% url 'hq_underwriter_queue' %}" style="color:var(--muted);font-size:0.85rem;text-decoration:none;">Reset</a>

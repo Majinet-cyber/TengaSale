@@ -99,11 +99,11 @@
 <div class="loc-page application-flow-page application-flow-page--desktop-workspace">
 {% include "applications/partials/stepper.html" with current_step=4 %}
 <p class="tenga-page-header__eyebrow t-type-section-label t-type-section-label--brand">Application {{ app.application_number|default:app.id }}</p>
-<h1 class="greeting">Location</h1>
-<p class="text-muted small" style="margin-top:-8px;margin-bottom:18px;">Step 4 — Customer location &amp; next of kin</p>
+<h1 class="greeting">Location &amp; next of kin</h1>
 
-<form method="post" enctype="multipart/form-data" class="form-card card application-form-surface questionnaire-grid{% if app.district %} section-locked{% endif %}" data-lockable-section>
-    {% if app.district %}
+
+<form method="post" action="{{ request.path }}" enctype="multipart/form-data" class="form-card card application-form-surface questionnaire-grid{% if app.district and not form.errors %} section-locked{% endif %}" data-lockable-section>
+    {% if app.district and not form.errors %}
     <div class="section-lock-header">
       <span class="section-lock-label">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -118,6 +118,12 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
 
+    <div class="form-group questionnaire-field--full place-search" hidden>
+        <label for="place-lookup">Find a location</label>
+        <input type="search" id="place-lookup" autocomplete="off" placeholder="District, TA, ward or area" aria-controls="place-results">
+        <div id="place-results"></div>
+    </div>
+    <div id="place-feedback" class="questionnaire-field--full" role="status"></div>
     <div class="form-group{% if 'region' in app.correction_fields %} has-correction{% endif %}">
         <label for="{{ form.region.id_for_label }}">Region <span class="required-star">*</span></label>
         {{ form.region }}
@@ -125,13 +131,13 @@
     </div>
 
     <div class="form-group{% if 'district' in app.correction_fields %} has-correction{% endif %}">
-        <label for="{{ form.district.id_for_label }}">District <span class="required-star">*</span></label>
+        <label for="{{ form.district.id_for_label }}">District or city <span class="required-star">*</span></label>
         {{ form.district }}
         {{ form.district.errors }}
     </div>
 
     <div class="form-group{% if 'traditional_authority' in app.correction_fields %} has-correction{% endif %}">
-        <label for="{{ form.traditional_authority.id_for_label }}">Traditional authority</label>
+        <label for="{{ form.traditional_authority.id_for_label }}"><span id="place-label">Traditional authority or area</span> <span class="required-star">*</span></label>
         {{ form.traditional_authority }}
         {{ form.traditional_authority.errors }}
     </div>
@@ -228,55 +234,15 @@
     <div class="form-actions form-actions--sticky-bottom">
         <a href="{% url 'kyc_capture' app.id %}" class="btn btn-outline ts-button-outline">← Back</a>
         <button type="submit" class="btn ts-button-primary">Continue →</button>
+        <button type="submit" class="work-save-exit" formaction="{{ request.path }}?save_exit=1">Save &amp; exit</button>
     </div>
 </form>
 </div>
 
 {{ geography_data|json_script:"geography-data" }}
 
+<script src="{% static 'js/malawi-location.js' %}?v=1.2.0" defer></script>
 <script>
-/* ── Geography cascade ─────────────────────────────────────────── */
-(function () {
-    const geographyData = JSON.parse(document.getElementById("geography-data").textContent || "{}");
-    const region = document.getElementById("id_region");
-    const district = document.getElementById("id_district");
-    const ta = document.getElementById("id_traditional_authority");
-    if (!region || !district) return;
-
-    const currentDistrict = district.value;
-    const currentTA = ta ? ta.value : "";
-
-    function updateDistricts() {
-        const options = Object.keys(geographyData[region.value] || {});
-        district.innerHTML = '<option value="">Select district</option>';
-        options.forEach(function (name) {
-            const option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-            if (name === currentDistrict) option.selected = true;
-            district.appendChild(option);
-        });
-        updateTAs();
-    }
-
-    function updateTAs() {
-        if (!ta) return;
-        const options = (geographyData[region.value] && geographyData[region.value][district.value]) || [];
-        ta.innerHTML = '<option value="">Select traditional authority</option>';
-        options.forEach(function (name) {
-            const option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-            if (name === currentTA) option.selected = true;
-            ta.appendChild(option);
-        });
-    }
-
-    region.addEventListener("change", updateDistricts);
-    district.addEventListener("change", updateTAs);
-    updateDistricts();
-})();
-
 /* ── Phone input clamp ─────────────────────────────────────────── */
 (function () {
     document.querySelectorAll("[data-phone-input]").forEach(function (input) {
@@ -289,7 +255,7 @@
 /* ── GPS Capture Alpine component ──────────────────────────────── */
 function gpsCapture() {
   /* Seed with any existing coordinate from the server */
-  const existingCoords = "{{ app.gps_coordinates|default:'' }}";
+  const existingCoords = "{{ form.gps_coordinates.value|default:''|escapejs }}";
 
   return {
     state: existingCoords ? 'success' : 'idle',

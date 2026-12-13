@@ -54,6 +54,11 @@
       if (k === key) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current');
     });
     refreshReview();
+    var exit = form.querySelector('[data-exit-photos]');
+    if (exit) {
+      exit.hidden = key === 'review';
+      exit.textContent = SLOTS.some(function (s) { return state[s.key].saved; }) ? 'Photos saved · Exit to Home' : 'Exit to Home';
+    }
     var heading = form.querySelector('[data-slot="' + key + '"] h2');
     if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({ preventScroll: true }); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -61,6 +66,10 @@
   form.addEventListener('click', function (e) {
     var go = e.target.closest('[data-goto]');
     if (go) { e.preventDefault(); show(go.dataset.goto); }
+  });
+
+  dots.forEach(function (dot) {
+    dot.querySelector('button').addEventListener('click', function () { show(dot.dataset.stepDot); });
   });
 
   function refreshReview() {
@@ -106,9 +115,8 @@
     cam.querySelector('[data-camera-title]').textContent = slot.kind === 'card' ? 'Capture ' + slot.label : 'Customer photo';
     cam.querySelector('[data-camera-hint]').textContent = slot.kind === 'card'
       ? 'Keep all four corners inside the frame.'
-      : 'Head and shoulders inside the frame, face upright.';
-    cam.hidden = false;
-    document.body.classList.add('kyc-camera-open');
+      : 'Centre the face inside the circle.';
+    openSurface(cam);
     startStream();
   }
 
@@ -191,22 +199,24 @@
   function closeCamera() {
     startToken++;
     stopStream();
-    if (cam) cam.hidden = true;
-    document.body.classList.remove('kyc-camera-open');
+    if (cam) closeSurface(cam);
   }
   cam && cam.querySelector('[data-camera-close]').addEventListener('click', closeCamera);
-  document.addEventListener('visibilitychange', function () { if (document.hidden && stream) closeCamera(); });
-  window.addEventListener('pagehide', stopStream);
+  document.addEventListener('visibilitychange', function () { if (document.hidden && cam && !cam.hidden) closeCamera(); });
+  window.addEventListener('pagehide', function () { if (cam && !cam.hidden) closeCamera(); });
 
   if (shutter) shutter.addEventListener('click', function () {
-    if (shutter.disabled || !active) return;
+    if (shutter.disabled || !active || video.readyState < 2) return;
     var sw = video.videoWidth, sh = video.videoHeight;
     var vr = video.getBoundingClientRect(), gr = guide.getBoundingClientRect();
+    // A round viewport previews the central square of an upright portrait.
+    // Retain the full head/shoulder margin in private storage.
+    var gh = active.kind === 'portrait' ? gr.width / FACE_RATIO : gr.height;
     var fit = getComputedStyle(video).objectFit === 'contain' ? 'contain' : 'cover';
     var crop = Crop.guideToSource({
       sw: sw, sh: sh, vw: vr.width, vh: vr.height,
-      gx: gr.left - vr.left, gy: gr.top - vr.top, gw: gr.width, gh: gr.height,
-      fit: fit, mirrored: cam.classList.contains('is-mirrored'), margin: 0.03
+      gx: gr.left - vr.left, gy: gr.top - vr.top + (gr.height - gh) / 2, gw: gr.width, gh: gh,
+      fit: fit, mirrored: cam.classList.contains('is-mirrored'), margin: active.kind === 'portrait' ? 0 : 0.03
     });
     if (!crop) { msg('The camera has not delivered a picture yet. Hold still and try again.'); return; }
     var out = Crop.outputSize(crop, MAX_LONG);
@@ -272,6 +282,32 @@
   var cropLayer = check && check.querySelector('[data-crop-layer]');
   var candidate = null; // { slot, source canvas, turns, crop {x,y,w,h} in 0..1 }
 
+  // The animated application shell can establish its own fixed-position
+  // containing block. Put both capture surfaces directly on the viewport.
+  var page = document.querySelector('.app-shell');
+  var opener = null;
+  function openSurface(panel) {
+    opener = document.activeElement;
+    document.body.appendChild(panel);
+    panel.hidden = false;
+    document.documentElement.classList.add('kyc-camera-open');
+    document.body.classList.add('kyc-camera-open');
+    if (page) page.inert = true;
+    panel.querySelector('button').focus({preventScroll:true});
+  }
+  function closeSurface(panel) {
+    panel.hidden = true;
+    document.documentElement.classList.remove('kyc-camera-open');
+    document.body.classList.remove('kyc-camera-open');
+    if (page) page.inert = false;
+    if (opener && opener.isConnected) opener.focus({preventScroll:true});
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!cam.hidden) closeCamera();
+    else if (!check.hidden) closeCheck(false);
+  });
+
   function renderCandidate() {
     var src = candidate.source;
     var cropPx = {
@@ -302,10 +338,11 @@
       text = 'Tick each check after looking at the photo.';
     }
     checkMsg.textContent = text;
-    useBtn.disabled = !shape || !confirmed || candidate.saving;
+    useBtn.disabled = !shape || !confirmed || candidate.saving || !cropLayer.hidden;
   }
 
   function openCheck(slot, sourceCanvas, origin) {
+    check.querySelectorAll('button, input').forEach(function (el) { el.disabled = false; });
     candidate = { slot: slot, source: sourceCanvas, turns: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, origin: origin, saving: false };
     check.querySelector('[data-check-title]').textContent = slot.title;
     useBtn.querySelector('[data-use-label]').textContent = slot.next;
@@ -314,17 +351,17 @@
       var box = li.querySelector('input'); if (box) box.checked = false; // never preselected
     });
     check.querySelector('[data-retry-save]').hidden = true;
-    check.hidden = false;
-    document.body.classList.add('kyc-camera-open');
+    check.dataset.kind = slot.kind;
+    openSurface(check);
     endCropEdit();
     renderCandidate();
-    useBtn.focus();
+    check.querySelector('.kyc-check__options').scrollTop = 0;
   }
 
   function closeCheck(force) {
+    if (!force && candidate && candidate.saving) return false;
     if (!force && candidate && !candidate.saved && !window.confirm('Discard this photo? The saved photo stays as it is.')) return false;
-    check.hidden = true;
-    document.body.classList.remove('kyc-camera-open');
+    closeSurface(check);
     candidate = null;
     return true;
   }
@@ -358,6 +395,8 @@
     candidate.crop = { x: 0, y: 0, w: 1, h: 1 };
     renderCandidate();
     cropLayer.hidden = false;
+    check.classList.add('is-cropping');
+    validateCandidate();
     placeBox({ x: 0.04, y: 0.04, w: 0.92, h: 0.92 });
     check.querySelector('[data-adjust-crop]').textContent = 'Apply crop';
   }
@@ -369,6 +408,8 @@
       renderCandidate();
     }
     cropLayer.hidden = true;
+    check.classList.remove('is-cropping');
+    validateCandidate();
     check.querySelector('[data-adjust-crop]').textContent = 'Adjust crop';
   }
   var box = cropLayer && cropLayer.querySelector('[data-crop-box]');
@@ -416,10 +457,11 @@
 
   function saveCandidate() {
     var c = candidate;
-    if (!c || !saveUrl) return;
+    if (!c || c.saving || !saveUrl || !cropLayer.hidden) return;
     var slot = c.slot, st = state[slot.key];
     var seq = ++st.seq;
     c.saving = true;
+    check.querySelectorAll('button, input').forEach(function (el) { el.disabled = true; });
     useBtn.disabled = true;
     useBtn.querySelector('[data-use-label]').textContent = 'Saving…';
     check.querySelector('[data-retry-save]').hidden = true;
@@ -431,12 +473,14 @@
       body.append('image', blob, slot.key + '.jpg');
       body.append('capture_seq', String(Date.now() * 10 + (seq % 10)));
       body.append('csrfmiddlewaretoken', csrf);
-      fetch(saveUrl, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      var controller = new AbortController();
+      var timeout = setTimeout(function () { controller.abort(); }, 30000);
+      fetch(saveUrl, { method: 'POST', signal: controller.signal, body: body, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
         .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
         .then(function (res) {
           if (seq !== st.seq) return; // a newer retake owns this slot now
           if (!res.data || !res.data.ok) {
-            if (res.data && res.data.stale) return;
+            if (res.data && res.data.stale) { failed('A more recent photo was saved. Check it before retrying.'); return; }
             failed((res.data && res.data.error) || 'The photo did not save. Tap Retry.');
             return;
           }
@@ -451,16 +495,17 @@
         })
         .catch(function () {
           if (seq !== st.seq) return;
-          failed('No connection. Your photo is still here — tap Retry when you are back online.');
-        });
+          failed('Could not confirm the save. Check your connection and try again.');
+        }).finally(function () { clearTimeout(timeout); });
     }, 'image/jpeg', 0.92);
 
     function failed(text) {
       c.saving = false;
-      checkMsg.textContent = text;
+      check.querySelectorAll('button, input').forEach(function (el) { el.disabled = false; });
       check.querySelector('[data-retry-save]').hidden = false;
       useBtn.querySelector('[data-use-label]').textContent = slot.next;
       validateCandidate();
+      checkMsg.textContent = text;
       setStatus(slot, st.saved ? 'Captured' : 'Not saved', st.saved ? 'ok' : 'warn');
     }
   }
@@ -472,20 +517,25 @@
   // Show a saved photo only after it has really downloaded and decoded; the old
   // photo stays visible meanwhile, and a slower older response never wins.
   function updatePreviews(slot, url, seq) {
+    if (!url) { previewFailed(slot); return; }
     var probe = new Image();
+    var frame = document.querySelector('[data-kyc-frame="' + REVIEW_KEY[slot.key] + '"]');
+    if (frame) frame.dataset.retryUrl = url;
     probe.decoding = 'async';
     var done = function () {
+      if (state[slot.key].seq !== seq) return;
       if (seq && shownSeq[slot.key] && seq < shownSeq[slot.key]) return;
       if (!probe.naturalWidth || !probe.naturalHeight) { previewFailed(slot); return; }
       shownSeq[slot.key] = seq || Date.now();
       applyPreview(slot, url);
     };
-    probe.onload = function () { (probe.decode ? probe.decode().catch(function () {}) : Promise.resolve()).then(done); };
-    probe.onerror = function () { previewFailed(slot); };
+    probe.onload = function () { (probe.decode ? probe.decode() : Promise.resolve()).then(done, probe.onerror); };
+    probe.onerror = function () { if (state[slot.key].seq === seq) previewFailed(slot); };
     probe.src = url;
   }
 
   function applyPreview(slot, url) {
+    alertSlot(slot, '');
     form.querySelectorAll('[data-preview-for="' + slot.key + '"]').forEach(function (img) {
       img.src = url; img.hidden = false; img.style.display = '';
       var empty = document.getElementById(img.id + '-empty');
@@ -494,6 +544,8 @@
     var section = form.querySelector('[data-slot="' + slot.key + '"]');
     if (section) {
       section.dataset.existing = 'true';
+      section.querySelectorAll('[data-goto]').forEach(function (el) { el.hidden = false; });
+      section.querySelector('[data-open-camera] .btn-label').textContent = 'Retake';
       var card = section.querySelector('[data-preview-card]');
       if (card) card.classList.add('is-visible');
     }
@@ -512,9 +564,11 @@
     }
     if (frame) {
       frame.dataset.state = 'ready';
-      frame.querySelectorAll('[data-photo-empty], [data-photo-fallback]').forEach(function (n) { n.hidden = true; n.style.display = 'none'; });
+      delete frame.dataset.retryUrl;
+      frame.closest('[data-kyc-card]').classList.remove('kyc-smart-card--missing');
+      frame.querySelectorAll('[data-photo-empty], [data-photo-fallback]').forEach(function (n) { n.hidden = true; n.style.display = ''; });
     }
-    document.querySelectorAll('[data-kyc-full="' + ct + '"]').forEach(function (a) { a.href = url.split('?')[0]; a.hidden = false; });
+    document.querySelectorAll('[data-kyc-full="' + ct + '"]').forEach(function (a) { a.href = url; a.hidden = false; });
   }
 
   function previewFailed(slot) {
@@ -522,7 +576,12 @@
     var frame = document.querySelector('[data-kyc-frame="' + ct + '"]');
     var img = document.getElementById('kyc-img-' + ct);
     // Keep a previous valid image; never leave an empty frame.
-    if (img && img.getAttribute('src') && !img.hidden) return;
+    if (img && img.getAttribute('src') && !img.hidden) {
+      alertSlot(slot, 'Showing the previous photo while the new one is unavailable.');
+      var old = frame.querySelector('[data-photo-fallback]');
+      if (old) { old.hidden = false; old.style.display = ''; }
+      return;
+    }
     if (frame) {
       frame.dataset.state = 'broken';
       var fb = frame.querySelector('[data-photo-fallback]'); if (fb) { fb.hidden = false; fb.style.display = ''; }
@@ -530,6 +589,11 @@
     }
     alertSlot(slot, 'The photo saved but its preview did not load. Tap Try again on the review screen, or retake it.');
   }
+
+  form.addEventListener('kyc-preview-recovered', function (e) {
+    var slot = SLOTS.find(function (s) { return REVIEW_KEY[s.key] === e.target.dataset.kycFrame; });
+    if (slot) applyPreview(slot, e.detail.url);
+  });
 
   // ── Wire slot buttons ───────────────────────────────────────────────────
   SLOTS.forEach(function (slot) {

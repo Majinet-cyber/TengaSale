@@ -2,8 +2,9 @@
 Inclusion tag: {% include "sales/_step_bar.html" with step=2 total_steps=6 %}
 {% endcomment %}
 {% with step_labels="Summary,Identity,Address,Customer Call,Income,Review" %}
-<div class="step-bar">
-  {% for i in "123456" %}
+<p class="work-progress">Step {{ step }} of {{ total_steps|default:"6" }} · {% if step == 1 %}Overview{% elif step == 2 %}Identity{% elif step == 3 %}Address{% elif step == 4 %}Customer call{% elif total_steps == 7 and step == 5 %}Guarantor call{% elif step == 5 %}Income{% else %}Final review{% endif %}</p>
+<div class="step-bar" aria-hidden="true">
+  {% for i in "1234567"|slice:total_steps %}
     {% with forloop.counter as n %}
       <div class="step-dot {% if n < step %}step-dot--done{% elif n == step %}step-dot--active{% endif %}">
         {% if n < step %}

@@ -3,321 +3,13 @@
 
 {% block page_title %}Home{% endblock %}
 
-{% block extra_head %}
-<style>
-.merchant-dashboard-shell {
-  min-height: 100vh;
-  background: #fff;
-}
-.merchant-shell {
-  width: min(100%, 500px);
-  margin: 0 auto;
-  padding: 0 16px calc(100px + env(safe-area-inset-bottom, 0));
-  box-sizing: border-box;
-}
-.tenga-topbar--merchant { position:sticky; top:0; z-index:40; margin-inline:-16px; }
-.merchant-greeting {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 22px 0 12px;
-}
-.merchant-greeting-title {
-  margin: 0;
-  color: #101828;
-  font-size: 24px;
-  line-height: 1.15;
-  font-weight: 850;
-  overflow-wrap: anywhere;
-}
-.merchant-greeting-sub {
-  margin: 4px 0 0;
-  color: #667085;
-  font-size: 13px;
-}
-.dashboard-notice {
-  margin: 4px 0 14px;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  background: #f9fafb;
-  color: #344054;
-}
-.dashboard-notice summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 750;
-}
-.dashboard-notice__body {
-  border-top: 1px solid #e5e7eb;
-  padding: 10px 12px 12px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-.dashboard-notice__action {
-  display: inline-flex;
-  margin-top: 8px;
-  color: #c2410c;
-  font-weight: 750;
-  text-decoration: none;
-}
-.merchant-cta-wrap {
-  padding: 2px 0 8px;
-}
-.dashboard-primary-action {
-  min-height: 104px;
-  max-height: 112px;
-  padding: 18px 22px;
-  border-radius: 22px;
-}
-.dashboard-row {
-  min-height: 68px;
-  padding: 16px 20px;
-}
-.dashboard-section {
-  margin-top: 28px;
-}
-.dashboard-card-stack {
-  gap: 12px;
-}
-.primary-big-action {
-  min-height: 104px;
-  max-height: 112px;
-  width: 100%;
-  display: flex !important;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 18px 22px;
-  border-radius: 22px;
-  background: #ff5a00;
-  color: #fff;
-  text-decoration: none;
-  font-size: 18px;
-  font-weight: 900;
-  letter-spacing: .02em;
-}
-.primary-big-action:hover {
-  background: #ea580c;
-}
-.primary-contract-btn__icon,
-.primary-contract-btn__arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-}
-.primary-contract-btn__icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 18px;
-  background: rgba(255,255,255,.18);
-  flex: 0 0 54px;
-}
-.primary-contract-btn__label {
-  flex: 1;
-  min-width: 0;
-}
-.portfolio-overview {
-  padding: 20px;
-  border: 1px solid #e5e7eb;
-  border-radius: 22px;
-  background: #fff;
-}
-.portfolio-overview__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.portfolio-overview__title {
-  margin: 0;
-  color: #101828;
-  font-size: 15px;
-  font-weight: 850;
-}
-.portfolio-overview__grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-}
-.portfolio-overview__metric {
-  min-width: 0;
-  padding: 6px;
-  color: inherit;
-  text-decoration: none;
-  border-radius: 10px;
-  transition: background-color 180ms ease, transform 180ms ease;
-}
-.portfolio-overview__metric:hover { background: rgba(255,90,0,.05); }
-.portfolio-overview__metric:focus-visible { outline: 2px solid #ff5a00; outline-offset: 3px; }
-.portfolio-overview__metric:active { transform: translateY(1px); }
-.portfolio-overview__icon {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 8px;
-  border-radius: 12px;
-  background: #fff7ed;
-  color: #c2410c;
-}
-.portfolio-overview__value {
-  display: block;
-  color: #101828;
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 900;
-}
-.portfolio-overview__label {
-  display: block;
-  margin-top: 4px;
-  color: #667085;
-  font-size: 11px;
-  font-weight: 700;
-}
-.seller-quality-row {
-  display: block;
-}
-.seller-quality-row__sub {
-  display: block;
-  margin-top: 3px;
-  color: #667085;
-  font-size: 12px;
-  font-weight: 500;
-}
-.dashboard-section-title {
-  margin: 0;
-  padding: 16px 0 8px;
-  color: #667085;
-  font-size: 13px;
-  font-weight: 800;
-}
-.ts-dashboard-menu-list {
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  overflow: hidden;
-}
-.ts-dashboard-menu-row {
-  min-height: 68px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 18px;
-  color: #101828;
-  text-decoration: none;
-  border-bottom: 1px solid #e5e7eb;
-  box-sizing: border-box;
-}
-.ts-dashboard-menu-row:last-child {
-  border-bottom: 0;
-}
-.ts-dashboard-menu-row:hover {
-  background: #f9fafb;
-}
-.ts-dashboard-menu-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #667085;
-  font-size: 16px;
-  flex: 0 0 42px;
-  background: #f3f4f6;
-}
-.ts-dashboard-menu-icon--orange {
-  color: #c2410c;
-  background: #fff7ed;
-}
-.ts-dashboard-menu-icon--green {
-  color: #15803d;
-  background: #f0fdf4;
-}
-.ts-dashboard-menu-label {
-  flex: 1;
-  min-width: 0;
-  color: #101828;
-  font-size: 15px;
-  font-weight: 650;
-}
-.ts-dashboard-menu-value {
-  color: #667085;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.ts-dashboard-menu-value--money {
-  color: #15803d;
-}
-.ts-dashboard-menu-chevron {
-  width: 16px;
-  color: #98a2b3;
-  text-align: right;
-  flex: 0 0 16px;
-  font-size: 14px;
-}
-@media (max-width: 380px) {
-  .merchant-shell {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-  .merchant-header {
-    margin-left: -12px;
-    margin-right: -12px;
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-  .merchant-greeting-title {
-    font-size: 22px;
-  }
-  .merchant-header-btn {
-    width: 44px;
-    height: 44px;
-  }
-  .dashboard-primary-action,
-  .primary-big-action {
-    min-height: 88px;
-    padding: 16px 18px;
-    border-radius: 18px;
-  }
-  .portfolio-overview__grid {
-    gap: 8px;
-  }
-  .portfolio-overview__value {
-    font-size: 18px;
-  }
-  .ts-dashboard-menu-row {
-    padding-left: 11px;
-    padding-right: 11px;
-  }
-}
-@media (min-width: 768px) {
-  .dashboard-primary-action,
-  .primary-big-action {
-    min-height: 100px;
-    max-width: 760px;
-  }
-}
-</style>
+{% block topbar %}
+{% include "partials/tenga_topbar.html" with home_url="merchant_dashboard" title="Home" title_class="topbar-page-title" title_testid="merchant-page-title" header_class="merchant-header tenga-topbar--merchant" %}
 {% endblock %}
 
-{% block topbar %}{% endblock %}
-{% block page_footer %}{% endblock %}
-
 {% block content %}
-<div class="merchant-dashboard-shell ops-shell" data-tenga-component="TengaAppShell">
+<div class="merchant-dashboard-shell ops-shell staff-desk" data-tenga-component="TengaAppShell">
   <div class="merchant-shell ops-main">
-    {% include "partials/tenga_topbar.html" with home_url="merchant_dashboard" title="Home" title_class="topbar-page-title" title_testid="merchant-page-title" header_class="tenga-topbar--merchant" %}
-
     <section class="merchant-greeting" aria-label="Greeting">
       <div>
         <h1 class="merchant-greeting-title">Hi, {{ request.user.first_name|default:request.user.username }}</h1>
@@ -367,6 +59,22 @@
       </a>
     </div>
 
+    <nav class="work-next" aria-label="Continue work">
+      {% if correction_count %}
+      <a class="work-next__item work-next__urgent" href="{% url 'needs_edit_applications' %}">
+        <i class="bi bi-arrow-return-left" aria-hidden="true"></i>
+        <span><strong>{{ correction_count }} returned for correction</strong><small>Check the underwriter’s notes</small></span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+      {% if latest_draft %}
+      <a class="work-next__item" data-testid="merchant-resume" href="{{ latest_draft.get_continue_url }}">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+        <span><strong>Resume {{ latest_draft.customer_name|default:"application" }}</strong><small>{{ latest_draft.application_number|default:latest_draft.id }} · {{ latest_draft.created_at|date:"d M" }}</small></span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+    </nav>
     <section class="dashboard-section ops-section" aria-label="Portfolio Overview">
       <div class="portfolio-overview" data-testid="merchant-portfolio-overview">
         <div class="portfolio-overview__header">
@@ -398,30 +106,35 @@
       </div>
     </section>
 
+    <div class="work-groups"><div>
     <h2 class="dashboard-section-title">Applications</h2>
     <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Applications">
       {% url 'active_applications' as active_url %}
       {% include "partials/dashboard_menu_row.html" with href=active_url icon="bi-broadcast" icon_class="signal-active" label="Active" only %}
+      {% include "partials/dashboard_menu_row.html" with href=active_url|add:"?view=drafts" icon="bi-pencil-square" label="Drafts" value=draft_count only %}
+      {% url 'approved_applications' as approved_url %}
+      {% include "partials/dashboard_menu_row.html" with href=approved_url icon="bi-phone" label="Ready for handover" only %}
       {% url 'pending_applications' as pending_url %}
-      {% include "partials/dashboard_menu_row.html" with href=pending_url icon="bi-inbox" icon_class="signal-pending" label="Pending queue" only %}
+      {% include "partials/dashboard_menu_row.html" with href=pending_url icon="bi-inbox" icon_class="signal-pending" label="Pending queue" value=pending_queue_count only %}
       {% url 'completed_applications' as completed_url %}
-      {% include "partials/dashboard_menu_row.html" with href=completed_url icon="bi-check2" label="Completed" icon_class="ts-dashboard-menu-icon--green" only %}
+      {% include "partials/dashboard_menu_row.html" with href=completed_url icon="bi-check2" label="Completed" value=completed_count icon_class="ts-dashboard-menu-icon--green" only %}
       {% url 'rejected_applications' as rejected_url %}
       {% include "partials/dashboard_menu_row.html" with href=rejected_url icon="bi-archive" icon_class="signal-neutral" label="Archived & rejected" only %}
     </nav>
 
+    </div><div>
     <h2 class="dashboard-section-title">Seller Quality</h2>
     <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Seller Quality">
-      {% url 'active_applications' as quality_url %}
+      {% url 'needs_edit_applications' as quality_url %}
       <a href="{{ quality_url }}" class="ts-dashboard-menu-row dashboard-row seller-quality-row ops-row" data-testid="merchant-seller-quality-row">
         <span class="ts-dashboard-menu-icon ts-dashboard-menu-icon--green" aria-hidden="true">
           <i class="bi bi-award"></i>
         </span>
         <span class="ts-dashboard-menu-label">
-          Seller Quality
+          Corrections
           <span class="seller-quality-row__sub">{{ active_count }} Active &middot; {{ completed_count }} Completed</span>
         </span>
-        <span class="ts-dashboard-menu-value">Good Standing</span>
+        <span class="ts-dashboard-menu-value">{{ correction_count }}</span>
         <span class="ts-dashboard-menu-chevron row-arrow" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
       </a>
     </nav>
@@ -431,6 +144,7 @@
       {% url 'earnings_home' as earnings_url %}
       {% include "partials/dashboard_menu_row.html" with href=earnings_url icon="bi-wallet2" icon_class="signal-money" label="Earnings & wallet" supporting="Commissions and payouts" testid="merchant-row-earnings" only %}
     </nav>
+    </div></div>
   </div>
 </div>
 {% endblock %}

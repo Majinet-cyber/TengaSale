@@ -257,6 +257,11 @@ def home(request):
 
 
 def merchant_dashboard_context(user):
+    from applications.flow_helpers import saved_drafts
+
+    applications = FinancingApplication.objects.filter(created_by=user)
+    drafts = saved_drafts(applications).order_by("-created_at", "-pk")
+    corrections = applications.filter(status__in=["correction_requested", "sent_back"])
     active_count = FinancingApplication.objects.filter(
         created_by=user,
         status__in=[
@@ -329,6 +334,9 @@ def merchant_dashboard_context(user):
     merchant_agreement = merchant_obj.active_agreement if merchant_obj else None
 
     return {
+        "latest_draft": drafts.first(),
+        "draft_count": drafts.count(),
+        "correction_count": corrections.count(),
         "active_count": active_count,
         "pending_queue_count": pending_queue_count,
         "completed_count": completed_count,

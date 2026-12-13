@@ -50,6 +50,7 @@ from core.view_safety import safe_page
 from earnings.models import ManagerPayout, MerchantPayout, Wallet, WalletTransaction
 from earnings.security import earnings_lock_required
 from rewards.models import SpinReward, SpinWallet
+from .review_progress import next_review_stage
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +230,7 @@ def _format_cooldown_label(seconds):
 
 
 def _active_app_card(app):
+    route, stage_label = next_review_stage(app)
     deal = app.deal
     device_label = str(deal) if deal else "Device pending"
     location = ", ".join(part for part in [app.region, app.district] if part) or "Location pending"
@@ -248,6 +250,8 @@ def _active_app_card(app):
     return {
         "app": app,
         "merchant_name": _merchant_business_name(app),
+        "resume_url": reverse(route, args=[app.pk]),
+        "resume_step": stage_label,
         "device_label": device_label,
         "location": location,
         "risk_label": risk_label,
@@ -266,7 +270,7 @@ def sales_home(request):
     rule = _queue_rule()
     active_apps = FinancingApplication.objects.filter(
         claimed_by=request.user, status="under_review"
-    ).select_related("deal", "deal__brand", "created_by").order_by("-claimed_at")
+    ).select_related("deal", "deal__brand", "created_by", "underwriter_review").order_by("-claimed_at")
     active_count = active_apps.count()
 
     pending_qs = FinancingApplication.objects.filter(

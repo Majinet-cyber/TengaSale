@@ -49,15 +49,13 @@ table.app-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
 
   <div class="app-hdr">
     <div>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-      </div>
       <h1 class="app-title">Applications</h1>
-      <p class="app-sub">All financing applications across the platform.</p>
+      <p class="app-sub">{{ total_count }} matching application{{ total_count|pluralize }}</p>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a href="?export=csv&search={{ search|urlencode }}&status={{ status_filter|urlencode }}&merchant={{ merchant_filter|urlencode }}&dup_risk={{ dup_filter|urlencode }}" style="font-size:0.78rem;color:#334155;text-decoration:none;padding:8px 14px;border:1.5px solid #e2e8f0;border-radius:8px;background:#fff;font-weight:800;">Export CSV</a>
-      <a href="?export=pdf&search={{ search|urlencode }}&status={{ status_filter|urlencode }}&merchant={{ merchant_filter|urlencode }}&dup_risk={{ dup_filter|urlencode }}" style="font-size:0.78rem;color:#334155;text-decoration:none;padding:8px 14px;border:1.5px solid #e2e8f0;border-radius:8px;background:#fff;font-weight:800;">Export PDF</a>
-      <a href="{% url 'hq_audit_trail' %}" style="font-size:0.78rem;color:#64748b;text-decoration:none;padding:8px 14px;border:1.5px solid #e2e8f0;border-radius:8px;background:#fff;">Audit Trail</a>
+    <div class="hq-page-head__actions">
+      <a href="?export=csv&search={{ search|urlencode }}&status={{ status_filter|urlencode }}&merchant={{ merchant_filter|urlencode }}&dup_risk={{ dup_filter|urlencode }}" class="hq-btn">Export CSV</a>
+      <a href="?export=pdf&search={{ search|urlencode }}&status={{ status_filter|urlencode }}&merchant={{ merchant_filter|urlencode }}&dup_risk={{ dup_filter|urlencode }}" class="hq-btn">Export PDF</a>
+      <a href="{% url 'hq_audit_trail' %}" class="hq-btn">Audit Trail</a>
     </div>
   </div>
 
@@ -70,15 +68,25 @@ table.app-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
   {% endif %}
 
 
+  <nav class="work-tabs" aria-label="Application queues">
+    <a href="{% url 'hq_applications' %}" {% if not status_filter %}aria-current="page"{% endif %}>All applications</a>
+    <a href="?status=awaiting_review" {% if status_filter == 'awaiting_review' %}aria-current="page"{% endif %}>Waiting</a>
+    <a href="?status=under_review" {% if status_filter == 'under_review' %}aria-current="page"{% endif %}>In review</a>
+    <a href="?status=correction_requested" {% if status_filter == 'correction_requested' %}aria-current="page"{% endif %}>Corrections</a>
+    <a href="{% url 'hq_underwriter_queue' %}">Underwriter workload</a>
+  </nav>
   <form method="get" class="app-filter">
     <div>
-      <label style="font-size:0.7rem;font-weight:700;color:#64748b;display:block;margin-bottom:3px;">Search</label>
-      <input type="text" name="search" placeholder="Name / ID / Phone / Ref" value="{{ search|default:'' }}" style="min-width:180px;">
+      <label for="staff-search">Search</label>
+      <input type="text" id="staff-search" name="search" placeholder="Name / ID / Phone / Ref" value="{{ search|default:'' }}" style="min-width:180px;">
     </div>
     <div>
-      <label style="font-size:0.7rem;font-weight:700;color:#64748b;display:block;margin-bottom:3px;">Status</label>
-      <select name="status">
+      <label for="staff-status">Status</label>
+      <select id="staff-status" name="status">
         <option value="">All Statuses</option>
+        <option value="awaiting_review" {% if status_filter == 'awaiting_review' %}selected{% endif %}>Awaiting review</option>
+        <option value="correction_requested" {% if status_filter == 'correction_requested' %}selected{% endif %}>Correction requested</option>
+        <option value="sent_back" {% if status_filter == 'sent_back' %}selected{% endif %}>Sent back</option>
         <option value="pending_review" {% if status_filter == 'pending_review' %}selected{% endif %}>Pending Review</option>
         <option value="under_review" {% if status_filter == 'under_review' %}selected{% endif %}>Under Review</option>
         <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
@@ -89,12 +97,12 @@ table.app-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
       </select>
     </div>
     <div>
-      <label style="font-size:0.7rem;font-weight:700;color:#64748b;display:block;margin-bottom:3px;">Merchant</label>
-      <input type="text" name="merchant" placeholder="Merchant name / username" value="{{ merchant_filter|default:'' }}" style="min-width:160px;">
+      <label for="staff-merchant">Merchant</label>
+      <input type="text" id="staff-merchant" name="merchant" placeholder="Merchant name / username" value="{{ merchant_filter|default:'' }}" style="min-width:160px;">
     </div>
     <div>
-      <label style="font-size:0.7rem;font-weight:700;color:#64748b;display:block;margin-bottom:3px;">Risk</label>
-      <select name="dup_risk">
+      <label for="staff-dup_risk">Risk</label>
+      <select id="staff-dup_risk" name="dup_risk">
         <option value="">All</option>
         <option value="1" {% if dup_filter == '1' %}selected{% endif %}>Third-party risk flagged</option>
       </select>
@@ -157,7 +165,7 @@ table.app-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
               {% else %}—{% endif %}
             </td>
             <td style="font-size:0.78rem;font-weight:700;">
-              {% if app.selected_deposit_percent %}{{ app.selected_deposit_percent|floatformat:0 }}%{% else %}—{% endif %}
+              {% if app.selected_deposit_percent is not None %}{{ app.selected_deposit_percent|floatformat:0 }}%{% else %}—{% endif %}
             </td>
             <td>
               <span class="s-badge

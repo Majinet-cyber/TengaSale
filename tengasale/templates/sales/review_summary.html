@@ -112,12 +112,16 @@
     <div class="ts-review-row"><span>Smartphone</span><strong>{{ app.deal }}</strong></div>
     <div class="ts-review-row"><span>Cash Price</span><strong class="ts-money ts-money--cash">{{ app.selected_cash_price|mwk }}</strong></div>
     <div class="ts-review-row"><span>Deposit</span><strong class="ts-money ts-money--deposit">{{ app.calculated_deposit_amount|mwk }}</strong></div>
+    {% if not app.quote_snapshot.installment_count %}
     <div class="ts-review-row"><span>Daily Repayment</span><strong class="ts-money ts-money--daily">{{ app.calculated_daily_payment|mwk }}</strong></div>
     <div class="ts-review-row"><span>Monthly (30-day)</span><strong class="ts-money ts-money--monthly">{{ app.calculated_monthly_payment|mwk }}</strong></div>
+    {% endif %}
     <div class="ts-review-row"><span>Total Contract</span><strong class="ts-money ts-money--total">{{ app.calculated_total_loan|mwk }}</strong></div>
     {% with q=app.quote_snapshot %}
     {% if q %}
-    <div class="ts-review-row" data-testid="uw-quote-snapshot"><span>Plan quoted</span><strong>{{ q.installment_count }} × {{ q.installment|mwk }} {{ q.frequency }}{% if q.final_installment and q.final_installment != q.installment %} (last {{ q.final_installment|mwk }}){% endif %}</strong></div>
+    <div class="ts-review-row" data-testid="uw-quote-snapshot"><span>{{ q.term_months }} months · {{ q.installment_count }} payments</span><strong>{{ q.installment|mwk }} {{ q.frequency }}</strong></div>
+    {% if q.final_installment and q.final_installment != q.installment %}<div class="ts-review-row"><span>Final payment</span><strong>{{ q.final_installment|mwk }}</strong></div>{% endif %}
+    {% if q.unlock_days %}<div class="ts-review-row"><span>Initial access</span><strong>{{ q.unlock_days }} day{{ q.unlock_days|pluralize }}</strong></div>{% endif %}
     <div class="ts-review-row"><span>Quoted</span><strong>{{ app.quoted_at|date:"d M Y H:i" }} · price v{{ app.quote_pricing_version }}</strong></div>
     {% if app.quote_is_stale %}<p class="tg-callout tg-callout--warn" role="status">HQ changed this offer's price after the quote. The customer's quote above is what they saw; check before approving.</p>{% endif %}
     {% else %}
@@ -314,7 +318,7 @@
     <div class="ts-review-section">
       <h3>Residence</h3>
       {% include "sales/_field_row.html" with question_number="12" icon="PIN" field_key="precise_location" label="Residential area" value=app.precise_location expected="Expected: precise area, village, or landmark" section="location" app_id=app.id %}
-      {% include "sales/_field_row.html" with question_number="13" icon="YRS" field_key="district" label="Years at current address" value=app.rent_or_own_home expected="Expected: stable, traceable residence details" section="location" app_id=app.id %}
+      {% include "sales/_field_row.html" with question_number="13" icon="YRS" field_key="district" label="District or city" value=app.district expected="Confirm the district or city with the customer." section="location" app_id=app.id %}
     </div>
 
     {% if app.deal %}

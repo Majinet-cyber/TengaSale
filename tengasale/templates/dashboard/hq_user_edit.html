@@ -3,50 +3,45 @@
 {% block page_title %}Edit {{ user_obj.username }}{% endblock %}
 
 {% block content %}
-<div class="hq-page-wrap" style="max-width:700px">
+<div class="hq-page-wrap staff-edit">
 
   <div class="hq-page-hdr">
     <div>
       <a href="{% url 'hq_users' %}" class="hq-back-link">← Users</a>
       <h1 class="hq-page-title">Edit {{ user_obj.username }}</h1>
+      <p class="hq-page-head__sub">Update profile details and account access.</p>
     </div>
   </div>
-
-  {% if messages %}
-  <div style="margin-bottom:16px">
-    {% for msg in messages %}
-    <div class="hq-msg hq-msg--{{ msg.tags }}">{{ msg }}</div>
-    {% endfor %}
-  </div>
-  {% endif %}
 
   <div class="hq-card">
     <form method="post">
       {% csrf_token %}
       {{ form.non_field_errors }}
+      <h2>Profile</h2>
       <div class="hq-form-row">
         <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.username.label }}</label>
+          <label class="hq-form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
           {{ form.username }}{{ form.username.errors }}
         </div>
         <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.full_name.label }}</label>
+          <label class="hq-form-label" for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
           {{ form.full_name }}{{ form.full_name.errors }}
         </div>
       </div>
       <div class="hq-form-row">
         <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.email.label }}</label>
+          <label class="hq-form-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
           {{ form.email }}{{ form.email.errors }}
         </div>
         <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.password.label }} <span class="hq-optional">(leave blank to keep current)</span></label>
+          <label class="hq-form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }} <span class="hq-optional">(leave blank to keep current)</span></label>
           {{ form.password }}{{ form.password.errors }}
         </div>
       </div>
+      <h2>Access</h2>
       <div class="hq-form-row">
         <div class="hq-form-field">
-          <label class="hq-form-label">{{ form.role.label }}</label>
+          <label class="hq-form-label" for="{{ form.role.id_for_label }}">{{ form.role.label }}</label>
           {{ form.role }}{{ form.role.errors }}
         </div>
         <div class="hq-form-field" style="align-self:flex-end;padding-bottom:4px">

@@ -9,7 +9,35 @@
 {% include "applications/partials/stepper.html" with current_step=6 %}
 <p class="tenga-page-header__eyebrow t-type-section-label t-type-section-label--brand">Application {{ app.application_number|default:app.id }}</p>
 <h1 class="greeting">Review &amp; Submit</h1>
-<p class="text-muted small" style="margin-top:-8px;margin-bottom:18px;">Step 6 — Confirm all details before submitting</p>
+
+
+<section class="work-confirm" aria-label="Check application details">
+  {% if not app.signature_image %}
+  <nav class="work-tabs" aria-label="Edit application">
+    <a href="{% url 'edit_customer_details' app.id %}">Customer</a>
+    <a href="{% url 'choose_device' app.id %}">Phone &amp; plan</a>
+    <a href="{% url 'kyc_capture' app.id %}">Photos</a>
+    <a href="{% url 'location_details' app.id %}">Address</a>
+    <a href="{% url 'work_details' app.id %}">Work</a>
+  </nav>
+  {% endif %}
+  <div class="work-evidence">
+    {% include "includes/kyc_image_review_card.html" with label="Customer photo" image_url=app.customer_face_image|media_url card_type="selfie" status="ready" only %}
+    {% include "includes/kyc_image_review_card.html" with label="ID front" image_url=app.id_front_image|media_url card_type="id_front" status="ready" only %}
+    {% include "includes/kyc_image_review_card.html" with label="ID back" image_url=app.id_back_image|media_url card_type="id_back" status="ready" only %}
+  </div>
+  <dl class="work-facts">
+    <div><dt>Address</dt><dd>{{ app.precise_location }} · {{ app.traditional_authority }} · {{ app.district }}</dd></div>
+    <div><dt>Work</dt><dd>{{ app.work_description|default:"Not captured" }}</dd></div>
+    {% with q=app.quote_snapshot %}
+      {% if q.installment_count %}
+      <div><dt>{{ q.term_months }} months · {{ q.installment_count }} payments</dt><dd>{{ q.installment|mwk }} {{ q.frequency }}</dd></div>
+      {% if q.final_installment != q.installment %}<div><dt>Final payment</dt><dd>{{ q.final_installment|mwk }}</dd></div>{% endif %}
+      {% if q.unlock_days %}<div><dt>Initial access</dt><dd>{{ q.unlock_days }} day{{ q.unlock_days|pluralize }}</dd></div>{% endif %}
+      {% endif %}
+    {% endwith %}
+  </dl>
+</section>
 
 {% if not app.signature_image %}
 <div class="card ts-slide-up" id="review-form" style="padding:20px;">
@@ -27,13 +55,14 @@
           <strong style="color:#ff5a00;">{{ app.calculated_total_loan|mwk }}</strong>
           <span>Deposit</span>
           <strong>{{ app.calculated_deposit_amount|mwk }}</strong>
-          <span>Daily payment</span>
-          <strong>{{ app.calculated_daily_payment|mwk }}</strong>
+          {% if not app.quote_snapshot.installment_count %}<span>Daily payment</span>
+          <strong>{{ app.calculated_daily_payment|mwk }}</strong>{% endif %}
       </div>
     </div>
     <div class="form-actions">
         <a href="{% url 'work_details' app.id %}" class="btn btn-outline ts-button-outline">← Back</a>
         <a href="{% url 'signature' app.id %}" class="btn ts-button-primary">Continue to Signature →</a>
+        <a href="{% url 'merchant_dashboard' %}" class="work-save-exit">Exit to Home</a>
     </div>
 </div>
 {% else %}
@@ -77,18 +106,15 @@
           <strong style="color:#ff5a00;">{{ app.calculated_total_loan|mwk }}</strong>
           <span>Deposit</span>
           <strong>{{ app.calculated_deposit_amount|mwk }}</strong>
-          <span>7-day access</span>
-          <strong style="color:#16a34a;">After deposit paid</strong>
+          {% if not app.quote_snapshot.installment_count %}
           <span>Daily rate</span>
           <strong>{{ app.calculated_daily_payment|mwk }}</strong>
           <span>Weekly (7 days)</span>
           <strong>{{ app.calculated_weekly_payment|mwk }}</strong>
           <span>Monthly (30 days)</span>
-          <strong>{{ app.calculated_monthly_payment|mwk }}</strong>
+          <strong>{{ app.calculated_monthly_payment|mwk }}</strong>{% endif %}
       </div>
-      <p style="font-size:12px;color:#667085;margin:8px 0 0;padding:0 4px;line-height:1.5;">
-        Deposit unlocks the device for 7 days. Ongoing payments extend access based on the amount paid.
-      </p>
+
     </div>
 
     {# ── Consent checkbox ──────────────────────────────────────── #}

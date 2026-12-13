@@ -19,7 +19,7 @@
 {% if deals %}
     {{ deal_options|json_script:"deal-options-data" }}
 
-    <form method="post" id="deal-form" class="deal-flow tg-form" data-single-submit data-quote-endpoint="{% url 'choose_device_quote' app.id %}">
+    <form method="post" action="{{ request.path }}" id="deal-form" class="deal-flow tg-form" data-single-submit data-quote-endpoint="{% url 'choose_device_quote' app.id %}">
         {% csrf_token %}
         <input type="hidden" name="deal_id" id="selected-deal-id">
         <input type="hidden" name="selected_cash_price" id="selected-cash-price">
@@ -96,6 +96,7 @@
             </article>
 
             <button class="tg-btn tg-btn--primary deal-continue-btn" type="submit" data-continue disabled>Continue with this phone</button>
+        <button type="submit" class="work-save-exit" formaction="{{ request.path }}?save_exit=1" data-save-quote disabled>Save &amp; exit</button>
         </section>
     </form>
     <div class="tg-callout tg-callout--danger" data-deal-js-error hidden>
@@ -127,7 +128,11 @@
     var modelOptions = $("#model-options"), specOptions = $("#spec-options"), filter = $("[data-model-filter]");
     var slider = $("#cash-price-slider"), hiddenDeal = $("#selected-deal-id"), hiddenPrice = $("#selected-cash-price"), hiddenTerm = $("#selected-term-months"), hiddenVersion = $("#selected-pricing-version");
     var chipBox = $("[data-plan-chips]");
-    var continueBtn = $("[data-continue]");
+    var continueBtn = $("[data-continue]"), saveBtn = $("[data-save-quote]");
+    function enableOffer(enabled) {
+        continueBtn.disabled = !enabled;
+        saveBtn.disabled = !enabled;
+    }
     var brand = "", model = "", deal = null, term = 0, seq = 0, timer = null;
     function money(v) { return "MWK " + fmt.format(Math.round(Number(v))); }
     function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
@@ -141,7 +146,7 @@
         } else { frame.appendChild(el("span", "tg-device-photo__missing", "Photo pending")); }
         return frame;
     }
-    function resetOffer() { deal = null; hiddenDeal.value = ""; hiddenPrice.value = ""; hiddenTerm.value = ""; offerSection.hidden = true; continueBtn.disabled = true; }
+    function resetOffer() { ++seq; clearTimeout(timer); deal = null; hiddenDeal.value = ""; hiddenPrice.value = ""; hiddenTerm.value = ""; offerSection.hidden = true; enableOffer(false); }
     // One button per plan HQ published for this phone: duration, total, genuine saving vs 12 months.
     function renderPlans(plans) {
         chipBox.innerHTML = "";
@@ -229,9 +234,10 @@
         $("[data-q-access]").textContent = (access ? "The deposit unlocks the phone for " + access + (access === 1 ? " day. " : " days. ") : "") + "Tenga owns the phone until it is fully paid; it may be locked if payments are missed.";
     }
     function requestQuote() {
+        clearTimeout(timer);
         if (!deal) return;
-        if (!term) { var x0 = $("[data-q-error]"); x0.textContent = "No plan is published for this phone yet. Ask HQ."; x0.hidden = false; continueBtn.disabled = true; return; }
-        var mine = ++seq; continueBtn.disabled = true; $("[data-q-error]").hidden = true;
+        if (!term) { var x0 = $("[data-q-error]"); x0.textContent = "No plan is published for this phone yet. Ask HQ."; x0.hidden = false; enableOffer(false); return; }
+        var mine = ++seq; enableOffer(false); $("[data-q-error]").hidden = true;
         $("[data-quote]").setAttribute("aria-busy", "true");
         var url = endpoint + "?deal=" + encodeURIComponent(deal.id) + "&price=" + encodeURIComponent(hiddenPrice.value) + "&term=" + term;
         fetch(url, { credentials: "same-origin" }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -240,7 +246,7 @@
                 if (!res.ok || !res.j.ok) throw new Error((res.j && res.j.error) || "Quote unavailable");
                 if (Number(res.j.quote.term_months) !== term || String(res.j.quote.deal_id) !== String(deal.id)) return; // stale tap
                 show(res.j.quote); if (res.j.plans) renderPlans(res.j.plans);
-                continueBtn.disabled = false;
+                enableOffer(true);
             })
             .catch(function (e) { if (mine === seq) { var x = $("[data-q-error]"); x.textContent = e.message + " Try again."; x.hidden = false; } })
             .finally(function () { if (mine === seq) $("[data-quote]").removeAttribute("aria-busy"); });
@@ -250,14 +256,39 @@
             brand = b.dataset.brand; model = ""; filter.value = "";
             document.querySelectorAll("[data-brand]").forEach(function (x) { x.classList.toggle("is-selected", x === b); x.setAttribute("aria-pressed", String(x === b)); });
             specSection.hidden = true; resetOffer(); renderModels();
+            var only = modelOptions.querySelectorAll("button[data-model]");
+            if (only.length === 1) only[0].click();
         });
     });
-    filter.addEventListener("input", renderModels);
+    filter.addEventListener("input", function () {
+        model = ""; specSection.hidden = true; resetOffer(); renderModels();
+    });
     slider.addEventListener("input", function () {
+        ++seq; enableOffer(false);
         hiddenPrice.value = slider.value; $("[data-cash-output]").textContent = fmt.format(slider.value);
         clearTimeout(timer); timer = setTimeout(requestQuote, 250);
     });
     form.addEventListener("submit", function (e) { if (!hiddenDeal.value || continueBtn.disabled) { e.preventDefault(); } });
+    var previous = deals.find(function (d) { return String(d.id) === "{{ app.deal_id|default_if_none:'' }}"; });
+    if (previous) {
+        term = Number("{{ app.term_months|default_if_none:'' }}");
+        var brandBtn = Array.from(document.querySelectorAll("[data-brand]")).find(function (b) { return b.dataset.brand === previous.brand; });
+        if (brandBtn) {
+            brandBtn.click();
+            var previousModel = Array.from(modelOptions.querySelectorAll("button")).find(function (b) { return b.dataset.model === previous.model_name; });
+            if (previousModel && model !== previous.model_name) previousModel.click();
+            var previousSpec = Array.from(specOptions.querySelectorAll("button")).find(function (b) { return b.dataset.dealId === String(previous.id); });
+            if (previousSpec && deal !== previous) previousSpec.click();
+            if (deal === previous && Number("{{ app.quote_pricing_version|default_if_none:'' }}") === Number(previous.pricing_version)) {
+                var prior = Number("{{ app.selected_cash_price|default_if_none:'' }}");
+                if (prior >= Number(slider.min) && prior <= Number(slider.max) && prior !== Number(hiddenPrice.value)) {
+                    slider.value = prior;
+                    slider.dispatchEvent(new Event("input"));
+                }
+            }
+            return;
+        }
+    }
     var first = document.querySelector("[data-brand]:not([disabled])");
     if (first && document.querySelectorAll("[data-brand]:not([disabled])").length === 1) first.click();
 })();

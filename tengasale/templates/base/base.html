@@ -33,6 +33,10 @@
     <link rel="stylesheet" href="{% static 'css/tenga-type-system.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.5.4">
     {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-workspace.css' %}?v=1.2.1" data-testid="hq-workspace-theme">{% endif %}
+    {% if request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/tenga-work.css' %}?v=1.2.0">
+    <script defer src="{% static 'js/tenga-work.js' %}?v=1.2.0"></script>
+    {% endif %}
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
     <style>
     /* ── Global top progress bar ─────────────────────────────────── */

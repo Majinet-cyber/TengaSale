@@ -10,6 +10,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from geography.data import MALAWI_DISTRICTS
+
 from .forms import WebsiteEnquiryForm
 
 
@@ -438,16 +440,6 @@ def merchant_terms(request):
     return render(request, "website/merchant_terms.html", {})
 
 
-MALAWI_DISTRICTS = [
-    "Balaka", "Blantyre", "Chikwawa", "Chiradzulu", "Chitipa",
-    "Dedza", "Dowa", "Karonga", "Kasungu", "Likoma",
-    "Lilongwe", "Machinga", "Mangochi", "Mchinji", "Mulanje",
-    "Mwanza", "Mzimba", "Mzuzu", "Neno", "Nkhata Bay",
-    "Nkhotakota", "Nsanje", "Ntcheu", "Ntchisi", "Phalombe",
-    "Rumphi", "Salima", "Thyolo", "Zomba",
-]
-
-
 def merchant_signup(request):
     from .models import MerchantLead
 
@@ -459,6 +451,8 @@ def merchant_signup(request):
         owner_full_name = data.get("owner_full_name", "").strip()
         phone = data.get("phone", "").strip()
         district = data.get("district", "").strip()
+        if district == "Mzuzu":
+            district = "Mzuzu City"
         business_type = data.get("business_type", "").strip()
 
         if not business_name:
@@ -469,6 +463,8 @@ def merchant_signup(request):
             errors.append("Phone number is required.")
         if not district:
             errors.append("District is required.")
+        elif district not in MALAWI_DISTRICTS:
+            errors.append("Choose a district or city from the list.")
         if not business_type:
             errors.append("Business type is required.")
 
@@ -528,6 +524,8 @@ def careers(request):
         full_name = data.get("full_name", "").strip()
         phone = data.get("phone", "").strip()
         district = data.get("district", "").strip()
+        if district == "Mzuzu":
+            district = "Mzuzu City"
         role_interested = data.get("role_interested", "").strip()
 
         if not full_name:
@@ -536,6 +534,8 @@ def careers(request):
             errors.append("Phone number is required.")
         if not district:
             errors.append("District is required.")
+        elif district not in MALAWI_DISTRICTS:
+            errors.append("Choose a district or city from the list.")
         if not role_interested:
             errors.append("Please select a role you are interested in.")
 

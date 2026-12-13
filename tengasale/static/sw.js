@@ -11,7 +11,7 @@
  *   Admin / API / media: always skipped
  */
 
-const CACHE_VERSION = "v1.2.0"; // bump purges every older cache, including stale login pages
+const CACHE_VERSION = "v1.2.1"; // bump purges every older cache, including stale login pages
 const STATIC_CACHE = `tengasale-static-${CACHE_VERSION}`;
 const HTML_CACHE   = `tengasale-html-${CACHE_VERSION}`;
 const OFFLINE_URL  = "/offline/";

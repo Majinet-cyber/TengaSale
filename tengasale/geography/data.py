@@ -1,42 +1,53 @@
-MALAWI_TAS_BY_REGION = {
-    "Central": {
-        "Lilongwe": ["Chitukula", "Chadza", "Kalolo", "Masula", "Mtema", "Njewa", "Tsabango"],
-        "Dedza": ["Chauma", "Kachere", "Kaphuka", "Kasumbu", "Kamenyagwaza", "Tambala"],
-        "Dowa": ["Chakhaza", "Dzoole", "Mkukula", "Msakambewa", "Mponela", "Nsakambewa"],
-        "Kasungu": ["Chulu", "Kaomba", "Kapelula", "Mwase", "Santhe", "Simlemba"],
-        "Mchinji": ["Dambele", "Mlonyeni", "Mavwere", "Mkanda", "Nyoka", "Zulu"],
-        "Ntcheu": ["Champiti", "Goodson Ganya", "Kwataine", "Makwangwala", "Masasa", "Mpando"],
-        "Nkhotakota": ["Kafuzira", "Mwadzama", "Mphonde", "Mwansambo", "Malengachanzi"],
-        "Ntchisi": ["Chikho", "Kalumo", "Kasakula", "Malenga", "Nthondo"],
-        "Salima": ["Kambwiri", "Kalonga", "Khombedza", "Kuluunda", "Maganga", "Ndindi"],
-    },
-    "Southern": {
-        "Blantyre": ["Kapeni", "Kuntaja", "Lundu", "Machinjiri", "Somba"],
-        "Zomba": ["Chikowi", "Kuntumanji", "Mlumbe", "Mponda", "Mwambo"],
-        "Mangochi": ["Bwananyambi", "Chowe", "Chimwala", "Jalasi", "Katuli", "Makanjira", "Mponda", "Namabvi"],
-        "Mulanje": ["Chikumbu", "Juma", "Laston Njema", "Mabuka", "Mkanda", "Nkanda"],
-        "Thyolo": ["Bvumbwe", "Changata", "Kapichi", "Khwethemule", "Mphuka", "Nanseta"],
-        "Chiradzulu": ["Kadewere", "Likoswe", "Mpama", "Nkalo", "Ntchema"],
-        "Machinga": ["Chikweo", "Chamba", "Kawinga", "Liwonde", "Mposa", "Nkoola"],
-        "Balaka": ["Amidu", "Chanthunya", "Kalembo", "Nkaya", "Nsamala", "Phalula"],
-        "Chikwawa": ["Chapananga", "Katunga", "Lundu", "Makhuwira", "Ngabu"],
-        "Nsanje": ["Chimombo", "Malemia", "Mbenje", "Ndamera", "Tengani"],
-        "Phalombe": ["Chiwalo", "Jenala", "Kaduya", "Nazombe", "Nkhulambe"],
-        "Mwanza": ["Kanduku", "Nthache", "Govati"],
-        "Neno": ["Chekucheku", "Dambe", "Mlauli", "Symon"],
-    },
-    "Northern": {
-        "Mzuzu": ["Mzuzu City"],
-        "Mzimba": ["Chindi", "Jalavikuwa", "Khosolo", "Mabulabo", "M'mbelwa", "Mpherembe"],
-        "Rumphi": ["Chikulamayembe", "Katumbi", "Mwahenga", "Mwankhunikira", "Zolokere"],
-        "Karonga": ["Kilupula", "Kyungu", "Mwakaboko", "Mwirang'ombe", "Wasambo"],
-        "Chitipa": ["Kameme", "Mwaulambia", "Nthalire", "Wenya", "Yamba"],
-        "Nkhata Bay": ["Bogoyo", "Kabunduli", "Mkondowe", "Malanda", "Mankhambira"],
-        "Likoma": ["Likoma", "Chizumulu"],
-    },
-}
+"""Malawi address directory. Stable place codes and sources in MALAWI.md."""
+import json
+import re
+from pathlib import Path
+
+_data = json.loads(Path(__file__).with_name("malawi_v1.json").read_text(encoding="utf-8"))
+REGION_NAMES = _data["regions"]
+DISTRICT_NAMES = _data["districts"]
+LOCATIONS = _data["locations"]
 
 
-DISTRICTS_BY_REGION = {
-    region: list(districts.keys()) for region, districts in MALAWI_TAS_BY_REGION.items()
-}
+def _sort_key(name):
+    # Keep numbered areas in numeric order in the picker.
+    return [int(part) if part.isdigit() else part.casefold() for part in re.split(r"(\d+)", name)]
+
+
+def _names(authorities_only):
+    regions = {name: {} for name in sorted(REGION_NAMES.values())}
+    for code, district in sorted(DISTRICT_NAMES.items(), key=lambda item: item[1]):
+        places = []
+        for key, label in LOCATIONS.items():
+            if key[:3] != code:
+                continue
+            if label.startswith(("TA ", "STA ")):
+                places.append(label.split(" ", 1)[1])
+            elif not authorities_only:
+                places.append(label)
+        regions[REGION_NAMES[code[0]]][district] = sorted(places, key=_sort_key)
+    return regions
+
+
+MALAWI_TAS_BY_REGION = _names(True)  # includes sub-authorities, never city wards
+DIRECTORY = _names(False)
+DISTRICTS_BY_REGION = {region: list(districts) for region, districts in DIRECTORY.items()}
+MALAWI_DISTRICTS = sorted(DISTRICT_NAMES.values())
+
+
+def normalise_address(region, district, area):
+    region = (region or "").removesuffix(" Region")
+    district = {"Mzuzu": "Mzuzu City", "Nkhatabay": "Nkhata Bay"}.get(district, district)
+    area = re.sub(r"^(?:S?T/?A)\s+", "", area or "", flags=re.I)
+    return region, district, area
+
+
+def address_directory(saved=None):
+    # Never mutate the module constant or accept unverified POST values as choices.
+    result = {r: {d: list(names) for d, names in districts.items()} for r, districts in DIRECTORY.items()}
+    if saved:
+        region, district, area = normalise_address(*saved)
+        places = result.get(region, {}).get(district)
+        if places is not None and area and area not in places:
+            places.append(area)  # historical spelling only, scoped to its original record
+    return result

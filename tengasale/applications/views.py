@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import merchant_required
 from core.business_hours import business_hours_context
 from deals.models import DeviceDeal
-from geography.models import Region
+from geography.data import address_directory
 
 from deals.brand_utils import BRAND_STATIC_LOGOS, brand_logo_url, canonical_brand, get_brand_logo, ordered_brand_names
 
@@ -27,6 +27,8 @@ from .forms import (
     WorkProofForm,
 )
 from .flow_helpers import (
+    MERCHANT_DRAFT_STATUSES,
+    saved_drafts,
     KYC_IMAGE_FIELDS,
     application_has_complete_deal,
     kyc_completion_flags,
@@ -164,13 +166,7 @@ def user_can_view_application(user, app):
 
 
 def geography_json_data():
-    data = {}
-    regions = Region.objects.prefetch_related("districts__traditional_authorities").order_by("name")
-    for region in regions:
-        data[region.name] = {}
-        for district in region.districts.all():
-            data[region.name][district.name] = [ta.name for ta in district.traditional_authorities.all()]
-    return data
+    return address_directory()
 
 
 @merchant_required
@@ -240,6 +236,9 @@ def edit_customer_details(request, app_id):
                     logger.exception("Failed to generate OTP for application %s", app.pk)
                     app.phone_verification_status = "failed"
                     app.save(update_fields=["phone_verification_status"])
+            if request.GET.get("save_exit") == "1":
+                messages.success(request, "Draft saved. Resume it from Home.")
+                return redirect("merchant_dashboard")
             messages.success(request, "Customer details saved.")
             return redirect("choose_device", app_id=app.id)
     else:
@@ -427,6 +426,9 @@ def choose_device(request, app_id):
                             "status",
                         ]
                     )
+                    if request.GET.get("save_exit") == "1":
+                        messages.success(request, "Draft saved. Resume it from Home.")
+                        return redirect("merchant_dashboard")
                     messages.success(request, "Phone deal selected.")
                     return redirect(merchant_next_step_after_deal_selection(app))
 
@@ -496,10 +498,12 @@ def kyc_capture(request, app_id):
             app = form.save(commit=False)
             for field_name, processed_file in processed.items():
                 setattr(app, field_name, processed_file)
-            app.status = "kyc"
             app.save()
             app.refresh_from_db()
-            if kyc_images_complete(app):
+            evidence_problems = kyc_evidence_problems(app)
+            if not evidence_problems:
+                app.status = "kyc"
+                app.save(update_fields=["status"])
                 next_url = (
                     merchant_application_continue_url(app)
                     if app.deal_id
@@ -512,13 +516,13 @@ def kyc_capture(request, app_id):
                 )
                 messages.success(request, "KYC saved.")
                 return redirect(next_url)
-            missing = kyc_missing_image_labels(app)
+            missing = evidence_problems
             logger.info(
                 "KYC submit incomplete app_id=%s missing=%s submit_enabled=False",
                 app.id,
                 missing,
             )
-            messages.error(request, f"Missing: {', '.join(missing)}")
+            messages.error(request, "Check the photos. " + ", ".join(evidence_problems) + ".")
         else:
             app.refresh_from_db()
             missing = kyc_missing_image_labels(app)
@@ -635,6 +639,9 @@ def location_details(request, app_id):
             app.location = app.precise_location
             app.status = "location_details"
             app.save()
+            if request.GET.get("save_exit") == "1":
+                messages.success(request, "Draft saved. Resume it from Home.")
+                return redirect("merchant_dashboard")
             messages.success(request, "Location saved.")
             return redirect("work_details", app_id=app.id)
     else:
@@ -646,7 +653,7 @@ def location_details(request, app_id):
         {
             "app": app,
             "form": form,
-            "geography_data": geography_json_data(),
+            "geography_data": form.directory,
         },
     )
 
@@ -664,6 +671,9 @@ def work_details(request, app_id):
             app = form.save(commit=False)
             app.status = "work_details"
             app.save()
+            if request.GET.get("save_exit") == "1":
+                messages.success(request, "Draft saved. Resume it from Home.")
+                return redirect("merchant_dashboard")
             messages.success(request, "Work details saved.")
             return redirect("application_review", app_id=app.id)
     else:
@@ -978,6 +988,11 @@ def application_list(request, title, explanation, statuses):
 
 @merchant_required
 def active_applications(request):
+    if request.GET.get("view") == "drafts":
+        apps, query = filtered_application_queryset(request, MERCHANT_DRAFT_STATUSES)
+        return render(request, "applications/list.html", {
+            "apps": saved_drafts(apps), "title": "Drafts", "drafts_only": True, "query": query,
+        })
     return application_list(
         request,
         "Active",

@@ -229,7 +229,7 @@
           <div class="lead-field lead-field--required">
             <label for="district" class="lead-label">District</label>
             <select id="district" name="district" class="lead-select" required>
-              <option value="">Select district…</option>
+              <option value="">Select district or city…</option>
               {% for d in districts %}
                 <option value="{{ d }}" {% if post.district == d %}selected{% endif %}>{{ d }}</option>
               {% endfor %}

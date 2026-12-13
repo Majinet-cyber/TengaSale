@@ -27,37 +27,71 @@
 .kyc-review-retakes .action-btn-large { flex: 1 1 140px; min-height: 44px; font-size: 14px; }
 @media (min-width: 768px) { .kyc-review-grid { grid-template-columns: 1fr 1fr; } }
 
-body.kyc-camera-open { overflow: hidden; }
-
-/* Camera */
-.kyc-camera, .kyc-check { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: #0b0f1a; color: #fff; padding-bottom: env(safe-area-inset-bottom, 0); }
-.kyc-camera[hidden], .kyc-check[hidden] { display: none; }
-.kyc-camera__bar { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; padding: max(8px, env(safe-area-inset-top)) 8px 8px; text-align: center; }
+/* Fixed camera and confirmation panels live outside the animated content shell. */
+html.kyc-camera-open, body.kyc-camera-open {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+#kyc-camera, #kyc-check {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  z-index: 100300;
+  background: #091220;
+  color: #fff;
+  display: grid;
+  justify-content: center;
+  grid-template-columns: minmax(0, 680px);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+}
+#kyc-camera[hidden], #kyc-check[hidden], #kyc-camera [hidden], #kyc-check [hidden] {display:none !important}
+#kyc-camera button, #kyc-check button {touch-action:manipulation;cursor:pointer;margin:0}
+#kyc-camera button:focus-visible, #kyc-check button:focus-visible {outline:3px solid #ffac70;outline-offset:-3px}
+#kyc-camera .kyc-camera__bar, #kyc-check .kyc-camera__bar {
+  position:static; display:grid; grid-template-columns:48px minmax(0,1fr) 48px;
+  gap:8px; align-items:center; padding:5px 10px; text-align:center; background:none; border:0;
+}
+.kyc-camera__bar strong {font-size:16px; font-weight:650; color:#fff}
 .kyc-camera__icon { width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.08); color: #fff; display: grid; place-items: center; }
 .kyc-camera__icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .kyc-camera__icon[aria-pressed="true"] { background: #ff6a1a; }
-.kyc-camera__stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.kyc-camera__view {min-height:0;display:grid;place-items:center;container-type:size;overflow:hidden}
+#kyc-camera .kyc-camera__stage {position:relative;overflow:hidden;border-radius:16px;width:min(100%,126cqh);aspect-ratio:1.26}
+#kyc-camera[data-kind="portrait"] .kyc-camera__stage {width:min(100%,80cqh);aspect-ratio:.8}
 .kyc-camera__stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
 .kyc-camera.is-mirrored video { transform: scaleX(-1); }
-.kyc-camera__guide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(90%, 140vh); aspect-ratio: 1.586; border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(5, 8, 15, .62); }
-.kyc-camera[data-kind="portrait"] .kyc-camera__guide { width: auto; height: min(78%, 120vw); aspect-ratio: 3 / 4; border-radius: 48% 48% 18px 18px / 38% 38% 18px 18px; }
+.kyc-camera__guide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width:90%; aspect-ratio: 1.586; border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(5, 8, 15, .62); }
+#kyc-camera[data-kind="portrait"] .kyc-camera__guide {width:85%;height:auto;aspect-ratio:1;border:3px solid #fff;border-radius:50%;box-sizing:border-box;box-shadow:0 0 0 100vmax rgb(4 10 18 / 70%)}
+#kyc-camera[data-kind="portrait"] .kyc-camera__guide i {display:none}
 .kyc-camera__guide i { position: absolute; width: 28px; height: 28px; border: 0 solid #ff6a1a; }
 .kyc-camera__guide i:nth-child(1) { left: -2px; top: -2px; border-left-width: 4px; border-top-width: 4px; border-top-left-radius: 14px; }
 .kyc-camera__guide i:nth-child(2) { right: -2px; top: -2px; border-right-width: 4px; border-top-width: 4px; border-top-right-radius: 14px; }
 .kyc-camera__guide i:nth-child(3) { left: -2px; bottom: -2px; border-left-width: 4px; border-bottom-width: 4px; border-bottom-left-radius: 14px; }
 .kyc-camera__guide i:nth-child(4) { right: -2px; bottom: -2px; border-right-width: 4px; border-bottom-width: 4px; border-bottom-right-radius: 14px; }
-.kyc-camera__hint { margin: 10px 16px 0; text-align: center; font-weight: 600; }
-.kyc-camera__msg { min-height: 1.4em; margin: 4px 16px 0; text-align: center; color: #fecdca; font-size: 14px; }
-.kyc-camera__controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 12px 16px 18px; }
-.kyc-camera__side { justify-self: center; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255,255,255,.3); background: transparent; color: #fff; }
-.kyc-camera__shutter { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; background: transparent; padding: 5px; }
+#kyc-camera .kyc-camera__hint, #kyc-camera .kyc-camera__msg {padding:4px 12px;margin:0;text-align:center;font-size:14px;color:#fff;line-height:1.32}
+#kyc-camera .kyc-camera__msg {color:#ffca99}
+#kyc-camera .kyc-camera__msg:empty, #kyc-check .kyc-check__msg:empty {display:none}
+#kyc-camera .kyc-camera__controls {display:grid;align-items:center;grid-template-columns:1fr auto 1fr;gap:6px;padding:8px 10px 14px}
+#kyc-camera [data-switch] {grid-column:1;grid-row:1}
+#kyc-camera [data-retry-camera] {grid-column:3;grid-row:1}
+#kyc-camera [data-shutter] {grid-column:2;grid-row:1;justify-self:center;min-height:0}
+#kyc-camera .kyc-camera__side { justify-self: center; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255,255,255,.3); background: transparent; color: #fff; }
+#kyc-camera .kyc-camera__shutter { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; background: transparent; padding: 5px; }
 .kyc-camera__shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: #ff6a1a; }
 .kyc-camera__shutter:disabled { opacity: .4; }
 
 /* Check the photo */
-.kyc-check__stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 8px 16px; }
-.kyc-check__frame { position: relative; max-width: 100%; max-height: 100%; display: grid; }
-.kyc-check__frame canvas { display: block; max-width: 100%; max-height: 46vh; width: auto; height: auto; border-radius: 10px; background: #1d2433; }
+#kyc-check {grid-template-rows:auto minmax(0,1fr) auto auto}
+#kyc-check .kyc-check__stage {display:grid;place-items:center;container-type:size;min-height:0;min-width:0;margin:6px 14px;overflow:hidden}
+.kyc-check__frame {position:relative;width:fit-content;display:grid;place-items:center}
+#kyc-check canvas {display:block;max-width:100cqw;max-height:100cqh;width:auto;height:auto;border-radius:12px;background:#172235}
+#kyc-check[data-kind="portrait"]:not(.is-cropping) canvas {width:min(96cqw,95cqh,360px);height:min(96cqw,95cqh,360px);object-fit:cover;object-position:center;border-radius:50%}
+#kyc-check .kyc-check__options {overflow-y:auto;max-height:43vh;max-height:43dvh;overscroll-behavior:contain;min-height:0}
 .kyc-check__crop { position: absolute; inset: 0; }
 .kyc-check__box { position: absolute; outline: 2px solid #ff6a1a; box-shadow: 0 0 0 100vmax rgba(5, 8, 15, .55); touch-action: none; }
 .kyc-check__box span { position: absolute; width: 32px; height: 32px; margin: -16px; border-radius: 50%; background: #ff6a1a; border: 3px solid #fff; touch-action: none; }
@@ -73,7 +107,30 @@ body.kyc-camera-open { overflow: hidden; }
 .kyc-check__tools > * { flex: 1; min-height: 44px; font-size: 14px; color: #fff; border-color: rgba(255,255,255,.35); background: transparent; }
 .kyc-check__primary { padding-bottom: 16px; }
 .kyc-check__primary > * { flex: 1; min-height: 52px; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .kyc-check { display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr auto auto auto auto; }
-  .kyc-check__stage { grid-row: 2 / 7; }
+
+#kyc-check .kyc-check__list {margin:0 16px}
+#kyc-check .kyc-check__list label {margin:0;font-size:14px;line-height:1.25;color:#fff}
+#kyc-check .kyc-check__list input {appearance:auto;width:20px;min-width:20px;height:20px;min-height:20px;margin:0;flex:0 0 20px}
+#kyc-check .kyc-check__msg {font-size:13px;margin:2px 16px;color:#ffd1a2}
+#kyc-check :is(.kyc-check__tools, .kyc-check__primary) {padding:6px 12px;gap:6px}
+#kyc-check :is(.kyc-check__tools, .kyc-check__primary) button {
+  display:flex; justify-content:center; align-items:center; text-align:center;
+  color:#fff!important; background:#202f44!important; font-size:14px!important; font-weight:600;
+  min-height:44px; height:auto; white-space:normal; min-width:0; flex:1 1 0; padding:7px 4px;
+  border:1px solid #526074; border-radius:12px; line-height:1.24;
+}
+#kyc-check .kyc-check__primary button[data-use] {background:#ff782d!important;color:#241202!important;border:none}
+#kyc-check button:disabled {opacity:.52}
+@media (orientation:landscape) and (max-height:540px) {
+  #kyc-camera {grid-template-columns:minmax(0,1fr) 100px;grid-template-rows:auto minmax(0,1fr) auto auto}
+  #kyc-camera .kyc-camera__controls {grid-column:2;grid-row:1/5;display:flex;flex-direction:column;justify-content:center;position:relative;padding:0}
+  #kyc-camera [data-switch] {position:absolute;top:9px}
+  #kyc-camera [data-retry-camera] {position:absolute;bottom:9px}
+  #kyc-camera .kyc-camera__bar, #kyc-check .kyc-camera__bar {padding-block:1px}
+  #kyc-camera .kyc-camera__hint {font-size:13px}
+  #kyc-check {grid-template-columns:minmax(0,1fr) minmax(246px,44%);grid-template-rows:auto minmax(0,1fr) auto}
+  #kyc-check .kyc-camera__bar {grid-column:1/-1}
+  #kyc-check .kyc-check__stage {grid-row:2/4}
+  #kyc-check .kyc-check__options {max-height:100%}
+  #kyc-check .kyc-check__list label {min-height:34px}
 }

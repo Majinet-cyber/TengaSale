@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.2.0",
+      "date": "2026-12-13",
+      "notes": [
+        "Search for a district, city, local authority or area anywhere in Malawi.",
+        "Keep the shutter in view and check customer photos in a circle.",
+        "Resume drafts and reviews and filter HQ applications on mobile."
+      ]
+    },
+    {
       "version": "1.1.0",
       "date": "2026-12-12",
       "notes": [

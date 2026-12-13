@@ -8,10 +8,8 @@ from decimal import Decimal
 from django import forms
 from django.core.files.base import ContentFile
 from django.core.exceptions import ValidationError
-from django.db import OperationalError, ProgrammingError
 
-from geography.models import District, Region, TraditionalAuthority
-from geography.data import DISTRICTS_BY_REGION
+from geography.data import address_directory, normalise_address
 
 from .models import FinancingApplication
 from .income_bands import INCOME_BANDS as CANONICAL_INCOME_BANDS, client_income_band_rules, validate_income_band_amount
@@ -375,77 +373,29 @@ class LocationNextOfKinForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        region = self.data.get("region") or self.initial.get("region") or self.instance.region
-        district = self.data.get("district") or self.initial.get("district") or self.instance.district
-        traditional_authority = (
-            self.data.get("traditional_authority")
-            or self.initial.get("traditional_authority")
-            or self.instance.traditional_authority
+        fields = ("region", "district", "traditional_authority")
+        saved = tuple(getattr(self.instance, field, "") for field in fields)
+        self.directory = address_directory(saved if self.instance.pk else None)
+        incoming = self.data if self.is_bound else self.initial
+        keys = [self.add_prefix(field) if self.is_bound else field for field in fields]
+        values = normalise_address(*(incoming.get(key, "") for key in keys))
+        if self.is_bound:
+            self.data = self.data.copy()
+            for key, value in zip(keys, values):
+                self.data[key] = value
+        else:
+            self.initial.update(zip(fields, values))
+        region, district, _ = values
+        districts = self.directory.get(region, {})
+        options = (self.directory, districts, districts.get(district, []))
+        labels = ("Select region", "Select district or city", "Select authority or area")
+        for field, names, prompt in zip(fields, options, labels):
+            self.fields[field].choices = [("", prompt)] + [(name, name) for name in names]
+            self.fields[field].widget.attrs["autocomplete"] = "off"
+        self.fields["district"].error_messages["invalid_choice"] = "Choose a district or city in this region."
+        self.fields["traditional_authority"].error_messages["invalid_choice"] = (
+            "Choose an authority or area in this district or city."
         )
-
-        self.fields["region"].choices = self.region_choices()
-        self.fields["district"].choices = self.district_choices(region, district)
-        self.fields["traditional_authority"].choices = self.ta_choices(district, traditional_authority)
-
-    def region_choices(self):
-        try:
-            names = list(Region.objects.order_by("name").values_list("name", flat=True))
-        except (OperationalError, ProgrammingError):
-            names = []
-        if not names:
-            return REGIONS
-        return [("", "Select region")] + [(name, name) for name in names]
-
-    def district_choices(self, region, current_district=None):
-        names = []
-        if region:
-            try:
-                names = list(
-                    District.objects.filter(region__name=region).order_by("name").values_list("name", flat=True)
-                )
-            except (OperationalError, ProgrammingError):
-                names = []
-        if not names:
-            names = DISTRICTS_BY_REGION.get(region, [])
-        if current_district and current_district not in names:
-            names.append(current_district)
-        return [("", "Select district")] + [(name, name) for name in names]
-
-    def ta_choices(self, district, current_ta=None):
-        names = []
-        if district:
-            try:
-                names = list(
-                    TraditionalAuthority.objects.filter(district__name=district)
-                    .order_by("name")
-                    .values_list("name", flat=True)
-                )
-            except (OperationalError, ProgrammingError):
-                names = []
-        if current_ta and current_ta not in names:
-            names.append(current_ta)
-        return [("", "Select traditional authority")] + [(name, name) for name in names]
-
-    def clean(self):
-        cleaned_data = super().clean()
-        region = cleaned_data.get("region")
-        district = cleaned_data.get("district")
-        traditional_authority = cleaned_data.get("traditional_authority")
-
-        try:
-            district_record = District.objects.filter(region__name=region, name=district).first()
-            if region and district and Region.objects.filter(name=region).exists() and not district_record:
-                self.add_error("district", "Select a district in the selected region.")
-            if district_record and TraditionalAuthority.objects.filter(district=district_record).exists():
-                if not TraditionalAuthority.objects.filter(
-                    district=district_record,
-                    name=traditional_authority,
-                ).exists():
-                    self.add_error("traditional_authority", "Select a traditional authority in the selected district.")
-        except (OperationalError, ProgrammingError):
-            pass
-
-        return cleaned_data
 
     def clean_next_of_kin_1_phone(self):
         value = clean_exact_digits(self.cleaned_data.get("next_of_kin_1_phone"), 9, "Next of kin 1 phone")

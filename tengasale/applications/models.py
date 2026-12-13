@@ -598,6 +598,7 @@ class FinancingApplication(models.Model):
             return reverse("application_corrections", args=[self.id])
 
         if self.status in [
+            "draft",
             "started",
             "customer_details",
             "kyc",

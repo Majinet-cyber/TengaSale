@@ -8,7 +8,9 @@
 <header class="tenga-page-header">
   <p class="tenga-page-header__eyebrow t-type-section-label t-type-section-label--brand">Application {{ app.application_number|default:app.id }}</p>
   <h1 class="tenga-page-header__title greeting">Customer Details</h1>
-  <p class="tenga-page-header__subtitle">Capture identity, contact, demographics, and income information for this application.</p>
+  {% if existing_active_application and existing_active_application.created_by_id == request.user.id %}
+  <a class="work-save-exit" href="{{ existing_active_application.get_continue_url }}">Open existing application</a>
+  {% endif %}
 </header>
 
 <div class="application-workspace">
@@ -173,8 +175,8 @@ body.ts-oha-open {
 </script>
 {% endif %}
 
-<form method="post" class="form-card card application-form-surface questionnaire-grid{% if app.customer_name %} section-locked{% endif %}" data-lockable-section>
-    {% if app.customer_name %}
+<form method="post" action="{{ request.path }}" class="form-card card application-form-surface questionnaire-grid{% if app.customer_name and not form.errors %} section-locked{% endif %}" data-lockable-section>
+    {% if app.customer_name and not form.errors %}
     <div class="section-lock-header">
       <span class="section-lock-label">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -317,6 +319,7 @@ body.ts-oha-open {
     <div class="form-actions">
         <a href="{% url 'merchant_dashboard' %}" class="btn btn-outline ts-button-outline">← Back</a>
         <button type="submit" class="btn ts-button-primary">Continue →</button>
+        <button type="submit" class="work-save-exit" formaction="{{ request.path }}?save_exit=1">Save &amp; exit</button>
     </div>
 </form>
 
