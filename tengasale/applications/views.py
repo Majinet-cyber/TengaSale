@@ -850,6 +850,8 @@ def capture_imei(request, app_id):
                 ctx["recognition"] = rec.to_public_dict()
             else:
                 ctx["recognition"] = {"status": refused.status, "message": refused.message}
+                if refused.status == dr.INVALID:
+                    ctx["imei_suggestion"] = dr.luhn_fix(request.POST.get("imei_number"))
             return render(request, "applications/capture_imei.html", ctx, status=200)
 
         ctx["recognition"] = rec.to_public_dict()

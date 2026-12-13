@@ -264,7 +264,7 @@ class CaptureImeiViewTests(TestCase):
     def test_direct_post_with_bad_checksum_refused(self):
         bad = POP20_A[:-1] + str((int(POP20_A[-1]) + 1) % 10)
         r = self.post(imei_number=bad, confirmed_storage_gb="128")
-        self.assertContains(r, "valid IMEI")
+        self.assertContains(r, "So close!")  # refused, with a one-tap correction offered
         self.app.refresh_from_db()
         self.assertEqual(self.app.status, "approved")
 
@@ -485,3 +485,28 @@ class LocalModeMerchantConfirmTests(TestCase):
         self.post(imei_number=POP20_B, merchant_confirmed="1")
         self.app.refresh_from_db()
         self.assertEqual(self.app.status, "approved")
+
+
+class FriendlyChecksumTests(TestCase):
+    def test_luhn_fix_suggests_the_right_last_digit(self):
+        self.assertEqual(dr.luhn_fix("990008888888889"), "990008888888885")
+        self.assertEqual(dr.luhn_fix("990008888888885"), "")   # already valid
+        self.assertEqual(dr.luhn_fix("12345"), "")             # not 15 digits
+
+    @override_settings(TENGA_OPERATING_MODE="demo", UPYA_ENABLED=False, ENABLE_UPYA=False)
+    def test_screen_offers_one_tap_fix_and_never_auto_applies(self):
+        from accounts.utils import assign_role
+
+        m = get_user_model().objects.create_user("fx_m", password="pw-test-123")
+        assign_role(m, "merchant")
+        deal = DeviceDeal.objects.create(brand=DeviceBrand.objects.create(name="Samsung"), model_name="Galaxy A17",
+                                         specs="4+128", cash_price=Decimal("500000"))
+        app = FinancingApplication.objects.create(created_by=m, status="approved", deal=deal)
+        self.client.force_login(m)
+        with _NoNetwork():
+            r = self.client.post(reverse_lazy_capture(app.id), {"deal_id": deal.id, "imei_number": "990008888888889"})
+        self.assertContains(r, "So close!")
+        self.assertContains(r, 'data-use-imei="990008888888885"')
+        app.refresh_from_db()
+        self.assertEqual(app.status, "approved")
+        self.assertEqual(app.imei_number, "")
