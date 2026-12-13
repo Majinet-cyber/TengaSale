@@ -303,6 +303,10 @@ UPYA_ENABLED = os.environ.get("UPYA_ENABLED", "false").lower() in ("true", "1", 
 TENGA_OPERATING_MODE = os.environ.get("TENGA_OPERATING_MODE", "").strip().lower()
 # Outbound Upya writes start disabled; activation needs separately authorised setup.
 UPYA_WRITES_ENABLED = os.environ.get("UPYA_WRITES_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+# Reviewer assignment: "claim_next" (default, demo path) or "fair_offer".
+REVIEW_ASSIGNMENT_STRATEGY = os.environ.get("REVIEW_ASSIGNMENT_STRATEGY", "claim_next").strip().lower()
+REVIEW_OFFER_SECONDS = int(os.environ.get("REVIEW_OFFER_SECONDS", "90"))
+REVIEW_HEARTBEAT_STALE_SECONDS = int(os.environ.get("REVIEW_HEARTBEAT_STALE_SECONDS", "60"))
 # IMEI provider lookups (paid) stay off until the service contract is validated.
 IMEI_PROVIDER_LOOKUPS_ENABLED = os.environ.get("IMEI_PROVIDER_LOOKUPS_ENABLED", "false").lower() in ("true", "1", "yes", "on")
 UPYA_MANAGE_BASE_URL = os.environ.get("UPYA_MANAGE_BASE_URL", "https://data.upya.io")
