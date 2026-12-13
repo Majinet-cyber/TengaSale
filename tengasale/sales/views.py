@@ -358,6 +358,7 @@ def sales_home(request):
         "in_cooldown": in_cooldown,
         "queue_rule": rule,
         "queue": _queue_state_safe(request.user),
+        "progress": _progress_safe(request.user),
         "wallet": wallet,
     })
 
@@ -384,6 +385,16 @@ def sales_queue_status(request):
     })
     response["Cache-Control"] = "no-store"
     return response
+
+
+def _progress_safe(user):
+    from core.gamify import reviewer_progress
+
+    try:
+        return reviewer_progress(user)
+    except Exception:
+        logger.exception("Reviewer progress unavailable")
+        return None
 
 
 def _queue_state_safe(user):
@@ -1162,10 +1173,19 @@ def sales_confirm_approve(request, app_id):
 
         _audit(request.user, AuditLog.ACTION_APPROVE, "FinancingApplication", app.id,
                {"application_number": app.application_number}, request)
+        from core.gamify import commission_for, reviewer_progress
+
+        progress = reviewer_progress(request.user)
+        stats = [{"value": progress["decisions_today"], "label": "decisions today"},
+                 {"value": progress["approved_today"], "label": "approved today"}]
+        if progress["streak"] >= 2:
+            stats.append({"value": f"{progress['streak']} days", "label": "review streak"})
         return render(request, "sales/approve_success.html", {
             "app": app,
             "portal_contract": None,
             "page_heading": "Approved",
+            "celebrate_stats": stats,
+            "celebrate_reward": commission_for(app, request.user),
         })
     return render(request, "sales/confirm_approve.html", {
         "app": app,

@@ -6,10 +6,8 @@
 {% block content %}
 <div class="sales-main">
   <div class="ts-success-screen">
-    <div class="ts-success-icon">
-      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-    </div>
-    <h2 class="ts-success-heading">Application Approved!</h2>
+    {% include "partials/_celebrate.html" with title="Approved!" sub="Next: the merchant matches the phone and sets up the contract." stats=celebrate_stats reward=celebrate_reward %}
+    <h2 class="ts-success-heading" style="position:absolute;left:-9999px">Application Approved!</h2>
     <p class="ts-success-body">
       <strong>{{ app.customer_name }}</strong>'s application
       <strong>{{ app.application_number }}</strong> has been approved.

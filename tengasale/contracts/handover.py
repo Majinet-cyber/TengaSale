@@ -33,6 +33,14 @@ class Readiness:
         return all(c.done for c in self.checks)
 
     @property
+    def done_count(self) -> int:
+        return sum(1 for c in self.checks if c.done)
+
+    @property
+    def percent(self) -> int:
+        return int(100 * self.done_count / len(self.checks)) if self.checks else 0
+
+    @property
     def next_check(self) -> Optional[Check]:
         return next((c for c in self.checks if not c.done), None)
 

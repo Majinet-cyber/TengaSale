@@ -1,0 +1,53 @@
+{% comment %}
+Celebration moment. Params: title, sub, stats (list of {value,label}), reward (optional dict amount/pending).
+Confetti is decorative only (aria-hidden), short, and skipped for prefers-reduced-motion.
+{% endcomment %}
+{% load ts_filters %}
+<section class="cele" role="status" aria-live="polite" data-testid="celebration">
+  <style>
+    .cele{position:relative;overflow:hidden;background:#142339;color:#fff;border-radius:20px;padding:24px 20px 20px;margin:0 0 16px;text-align:center}
+    .cele__badge{width:72px;height:72px;margin:0 auto 12px;border-radius:50%;background:#ff7028;display:grid;place-items:center;animation:cele-pop .5s cubic-bezier(.2,1.6,.4,1) both}
+    .cele__badge svg{width:36px;height:36px;fill:none;stroke:#142339;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+    .cele h2{font-size:24px;line-height:1.2;margin:0 0 4px;color:#fff}
+    .cele p{margin:0;color:#c9d6e6;font-size:15px}
+    .cele__reward{display:inline-block;margin:14px 0 0;padding:8px 14px;border-radius:999px;background:#ffffff14;font-weight:750;font-size:17px;color:#ffd2b8;white-space:nowrap}
+    .cele__reward small{font-weight:500;color:#c9d6e6;font-size:13px}
+    .cele__stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:16px 0 0}
+    .cele__stat{background:#ffffff10;border-radius:14px;padding:10px 6px}
+    .cele__stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+    .cele__stat span{font-size:13px;color:#c9d6e6}
+    .cele canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    @keyframes cele-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+    @media (prefers-reduced-motion:reduce){.cele__badge{animation:none}}
+  </style>
+  <canvas aria-hidden="true" data-confetti></canvas>
+  <div class="cele__badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h2>{{ title }}</h2>
+  {% if sub %}<p>{{ sub }}</p>{% endif %}
+  {% if reward %}<div class="cele__reward">+ {{ reward.amount|mwk }} <small>{% if reward.pending %}commission pending{% else %}commission earned{% endif %}</small></div>{% endif %}
+  {% if stats %}
+  <div class="cele__stats">
+    {% for s in stats %}<div class="cele__stat"><b>{{ s.value }}</b><span>{{ s.label }}</span></div>{% endfor %}
+  </div>
+  {% endif %}
+</section>
+<script>
+(function () {
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var c = document.querySelector("[data-confetti]"); if (!c || !c.getContext) return;
+  var r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  var x = c.getContext("2d"); x.scale(dpr, dpr);
+  var colors = ["#ff7028", "#ffd2b8", "#ffffff", "#2fbf8f", "#ce1126"], bits = [];
+  for (var i = 0; i < 70; i++) bits.push({ x: r.width / 2, y: r.height * 0.32, vx: (Math.random() - .5) * 7,
+    vy: -Math.random() * 6 - 2, s: 4 + Math.random() * 4, c: colors[i % colors.length], a: Math.random() * 6 });
+  var t0 = performance.now();
+  (function frame(t) {
+    var dt = t - t0; x.clearRect(0, 0, r.width, r.height);
+    bits.forEach(function (b) { b.vy += .18; b.x += b.vx; b.y += b.vy; b.a += .2;
+      x.save(); x.translate(b.x, b.y); x.rotate(b.a); x.fillStyle = b.c; x.globalAlpha = Math.max(0, 1 - dt / 1800);
+      x.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2); x.restore(); });
+    if (dt < 1800) requestAnimationFrame(frame); else x.clearRect(0, 0, r.width, r.height);
+  })(t0);
+})();
+</script>

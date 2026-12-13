@@ -6,6 +6,14 @@
     .ho-check h2{font-size:20px;margin:0 0 4px;line-height:1.25}
     .ho-check--ready h2{color:#066950}
     .ho-check__demo{display:inline-block;font-size:13px;font-weight:700;background:#fff1e8;color:#8a3b0c;border-radius:999px;padding:2px 10px;margin:0 0 8px}
+    .ho-track{display:flex;align-items:center;gap:10px;margin:10px 0 0}
+    .ho-track__bar{flex:1;height:10px;border-radius:999px;background:#e8eef4;overflow:hidden}
+    .ho-track__bar span{display:block;height:100%;border-radius:999px;background:#ff7028;transition:width .6s ease}
+    .ho-check--ready .ho-track__bar span{background:#066950}
+    .ho-track__label{font-size:14px;font-weight:650;color:#465970;white-space:nowrap}
+    .ho-check li.is-done svg{animation:ho-pop .35s ease both}
+    @keyframes ho-pop{from{transform:scale(.3)}to{transform:scale(1)}}
+    @media (prefers-reduced-motion:reduce){.ho-check li.is-done svg{animation:none}.ho-track__bar span{transition:none}}
     .ho-check ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
     .ho-check li{display:flex;gap:10px;align-items:flex-start;min-height:28px}
     .ho-check li svg{flex:0 0 22px;width:22px;height:22px;margin-top:1px}
@@ -16,6 +24,10 @@
   </style>
   {% if handover.demo %}<span class="ho-check__demo">Demo · no real payment or device commands</span>{% endif %}
   <h2 id="ho-title" role="status" aria-live="polite">{{ handover.headline }}</h2>
+  <div class="ho-track" role="progressbar" aria-label="Handover progress" aria-valuemin="0" aria-valuemax="{{ handover.checks|length }}" aria-valuenow="{{ handover.done_count }}">
+    <div class="ho-track__bar"><span style="width:{{ handover.percent }}%"></span></div>
+    <span class="ho-track__label">{{ handover.done_count }} of {{ handover.checks|length }} done{% if handover.ready %} · Ready!{% elif handover.percent >= 70 %} · Almost there{% endif %}</span>
+  </div>
   <ol>
     {% for c in handover.checks %}
     <li class="{% if c.done %}is-done{% else %}is-wait{% endif %}">

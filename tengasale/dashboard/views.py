@@ -335,6 +335,7 @@ def merchant_dashboard_context(user):
 
     return {
         "urgent_case": _merchant_urgent_case(applications, drafts),
+        "progress": _merchant_progress_safe(user),
         "after_hours_notice": _after_hours_notice(),
         "latest_draft": drafts.first(),
         "draft_count": drafts.count(),
@@ -374,6 +375,16 @@ def merchant_dashboard_context(user):
         "device_command_history": command_history,
         **business_hours_context(),
     }
+
+
+def _merchant_progress_safe(user):
+    from core.gamify import merchant_progress
+
+    try:
+        return merchant_progress(user)
+    except Exception:
+        logger.exception("Merchant progress unavailable")
+        return None
 
 
 def _after_hours_notice():

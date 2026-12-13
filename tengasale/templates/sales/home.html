@@ -11,7 +11,7 @@
   <section class="uw-greeting ts-motion-slide" aria-label="Greeting">
     <div class="uw-greeting__copy">
       <h1 class="uw-greeting__hello">Hi, {{ request.user.first_name|default:request.user.username }}</h1>
-      <p class="uw-greeting__sub">Underwriting · {{ approved_today|add:rejected_today }} decisions today</p>
+      <p class="uw-greeting__sub">Underwriting · {{ progress.decisions_today|default:0 }} decision{{ progress.decisions_today|default:0|pluralize }} today{% if progress.streak >= 2 %} · <strong data-testid="review-streak">{{ progress.streak }}-day streak</strong>{% endif %}</p>
     </div>
     <div class="uw-greeting__pills">
 

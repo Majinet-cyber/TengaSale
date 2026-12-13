@@ -478,7 +478,22 @@ def contract_complete(request, contract_id):
     contract = get_object_or_404(Contract.objects.select_related("application"), id=contract_id)
     if not can_access_contract_flow(request.user, contract.application):
         raise PermissionDenied
-    return render(request, "contracts/complete.html", {"contract": contract, "application": contract.application})
+    from core.gamify import commission_for, merchant_progress
+
+    progress = merchant_progress(request.user)
+    stats = [
+        {"value": progress["sales_today"], "label": "today"},
+        {"value": progress["sales_week"], "label": "this week"},
+    ]
+    if progress["streak"] >= 2:
+        stats.append({"value": f"{progress['streak']} days", "label": "selling streak"})
+    return render(request, "contracts/complete.html", {
+        "contract": contract,
+        "application": contract.application,
+        "celebrate": contract.status == Contract.STATUS_COMPLETE,
+        "celebrate_stats": stats,
+        "celebrate_reward": commission_for(contract.application, request.user),
+    })
 
 
 @merchant_required

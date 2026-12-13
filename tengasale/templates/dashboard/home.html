@@ -15,9 +15,9 @@
         <h1 class="merchant-greeting-title">Hi, {{ request.user.first_name|default:request.user.username }}</h1>
         {% with merchant=request.user.merchant_set.first %}
           {% if merchant %}
-            <p class="merchant-greeting-sub">{{ merchant.business_name|default:"Merchant" }}</p>
+            <p class="merchant-greeting-sub">{{ merchant.business_name|default:"Merchant" }}{% if progress.sales_week %} · {{ progress.sales_week }} sale{{ progress.sales_week|pluralize }} this week{% endif %}{% if progress.streak >= 2 %} · <strong data-testid="sales-streak">{{ progress.streak }}-day streak</strong>{% endif %}</p>
           {% else %}
-            <p class="merchant-greeting-sub">Merchant</p>
+            <p class="merchant-greeting-sub">Merchant{% if progress.sales_week %} · {{ progress.sales_week }} sale{{ progress.sales_week|pluralize }} this week{% endif %}{% if progress.streak >= 2 %} · <strong data-testid="sales-streak">{{ progress.streak }}-day streak</strong>{% endif %}</p>
           {% endif %}
         {% endwith %}
       </div>

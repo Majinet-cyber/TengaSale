@@ -4,6 +4,9 @@
 {% block page_title %}Contract Complete{% endblock %}
 
 {% block content %}
+{% if celebrate %}
+{% include "partials/_celebrate.html" with title="Phone handed over!" sub=contract.customer_name stats=celebrate_stats reward=celebrate_reward %}
+{% endif %}
 
 <div class="card complete-card ts-scale-in" style="border-top:4px solid #ff5a00; text-align:center; padding:24px 20px;">
     <div style="width:64px;height:64px;border-radius:50%;background:#dcfce7;display:flex;align-items:center;justify-content:center;margin:0 auto 14px; animation: ts-scale-in 300ms ease;">
