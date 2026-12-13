@@ -357,6 +357,7 @@ def sales_home(request):
         "at_max_capacity": at_max_capacity,
         "in_cooldown": in_cooldown,
         "queue_rule": rule,
+        "queue": _queue_state_safe(request.user),
         "wallet": wallet,
     })
 

@@ -19,6 +19,9 @@
   </section>
 
   <div class="uw-primary-stack dashboard-card-stack" data-testid="claim-next" id="claim-card-region" aria-live="polite" aria-atomic="true">
+    {% if queue.strategy == "fair_offer" %}
+    {% include "sales/_offer_card.html" %}
+    {% else %}
     <form method="post" action="{% url 'sales_claim_next' %}" class="uw-action-form ts-motion-slide" data-claim-next-form>
       {% csrf_token %}
       <button type="submit"
@@ -40,6 +43,7 @@
         <i class="bi bi-chevron-right uw-action-card__arrow" aria-hidden="true"></i>
       </button>
     </form>
+    {% endif %}
 
     <a href="{% url 'sales_applications' %}?tab=active"
        class="uw-action-card dashboard-primary-action uw-action-card--blue uw-active-card ts-motion-slide ts-motion-tap active-reviews-card"

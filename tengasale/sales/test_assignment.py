@@ -162,3 +162,24 @@ class FairOfferTests(AssignmentTestBase):
         self.client.force_login(self.a)
         self.client.post(reverse("sales_claim_next"))
         self.assertFalse(FinancingApplication.objects.filter(claimed_by=self.a).exists())
+
+
+@override_settings(REVIEW_ASSIGNMENT_STRATEGY="fair_offer", REVIEW_OFFER_SECONDS=60)
+class OfferCardTests(AssignmentTestBase):
+    def test_home_shows_one_real_state(self):
+        self.client.force_login(self.a)
+        html = self.client.get(reverse("sales_home")).content.decode()
+        self.assertIn("You're paused", html.replace("&#x27;", "'"))
+        self.assertNotIn('data-claim-next-form', html)
+        self.client.post(reverse("sales_set_availability"), {"available": "1"})
+        self.case()
+        html = self.client.get(reverse("sales_home")).content.decode()
+        self.assertIn('data-testid="start-review-btn"', html)
+        self.assertIn("data-expires=", html)
+
+
+class ClaimModeHomeTests(AssignmentTestBase):
+    def test_claim_mode_keeps_existing_card(self):
+        self.client.force_login(self.a)
+        html = self.client.get(reverse("sales_home")).content.decode()
+        self.assertIn("data-claim-next-form", html)
