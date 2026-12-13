@@ -988,3 +988,37 @@ class DiditWebhookEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_id} ({self.webhook_type or 'webhook'})"
+
+
+class DeviceIdentifierReservation(models.Model):
+    """One open reservation per physical identifier (IMEI 1 or IMEI 2).
+
+    The partial unique constraint is the concurrency guard: two merchants
+    binding the same phone (either slot, either order) at the same moment
+    cannot both succeed. Reservations are released only by approved
+    replacement or closure rules (``released_at`` + reason), never deleted.
+    """
+
+    identifier = models.CharField(max_length=15)
+    application = models.ForeignKey(
+        FinancingApplication,
+        on_delete=models.PROTECT,
+        related_name="device_reservations",
+    )
+    slot = models.PositiveSmallIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    release_reason = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["identifier"],
+                condition=models.Q(released_at__isnull=True),
+                name="uniq_open_device_identifier",
+            )
+        ]
+        indexes = [models.Index(fields=["application", "released_at"])]
+
+    def __str__(self):
+        return f"Reservation ••••{self.identifier[-4:]} → {self.application_id}"

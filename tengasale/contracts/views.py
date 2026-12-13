@@ -268,37 +268,36 @@ def contract_imei(request, contract_id):
 
     if request.method == "POST":
         form = ImeiForm(request.POST, instance=contract)
+        bound = None
         if form.is_valid():
+            # Same rules as the application-level match: one service, re-run on the server.
+            from applications.services import device_recognition as dr
+
+            storage = request.POST.get("confirmed_storage_gb") or None
+            try:
+                storage = int(storage) if storage else None
+            except (TypeError, ValueError):
+                storage = None
+            try:
+                bound = dr.bind_device(
+                    application,
+                    imei1=form.cleaned_data.get("imei_number"),
+                    imei2=request.POST.get("imei_number_2", ""),
+                    confirmed_storage_gb=storage,
+                    allowed_statuses=dr.BINDABLE_STATUSES | {
+                        "contract_terms", "contract_signature", "imei_entry", "contract_creating",
+                    },
+                )
+            except dr.BindingRefused as refused:
+                form.add_error("imei_number", refused.message)
+                if refused.status in (dr.CONFIRM_VARIANT, dr.MISMATCH):
+                    form.variant_choices = dr.variant_choices_for(application.deal)
+        if form.is_valid() and bound is not None:
             contract = form.save(commit=False)
             contract.status = Contract.STATUS_IMEI_ENTERED
             contract.save()
-            imei = contract.imei_number or ""
-            application.imei_number = imei
             application.status = "contract_creating"
-            application.save(update_fields=["imei_number", "status"])
-
-            # Auto-verify IMEI against selected deal if enabled
-            if (
-                getattr(dj_settings, "IMEI_CHECK_ENABLED", True)
-                and getattr(dj_settings, "IMEI_CHECK_AUTO_VERIFY", True)
-                and imei
-                and application.deal_id
-            ):
-                try:
-                    from applications.services.imei_verification import (
-                        save_verification_result,
-                        verify_imei_against_selected_device,
-                    )
-                    result = verify_imei_against_selected_device(
-                        imei=imei,
-                        selected_device=application.deal,
-                        user=request.user,
-                    )
-                    save_verification_result(application, result, user=request.user)
-                except Exception:
-                    logger.exception(
-                        "IMEI auto-verification failed for application %s", application.pk
-                    )
+            application.save(update_fields=["status"])
 
             # Create DeviceLockProfile (and optionally auto-enroll)
             _try_create_lock_profile(contract, triggered_by=request.user)

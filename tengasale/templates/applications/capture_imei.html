@@ -1,327 +1,157 @@
 {% extends "base/base.html" %}
 {% load static %}
 
-{% block page_title %}IMEI Capture{% endblock %}
+{% block page_title %}Match phone · Tenga{% endblock %}
 
 {% block extra_head %}
-<style>
-.imei-page { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
-.imei-card {
-  background: rgba(255,255,255,0.94);
-  backdrop-filter: blur(12px);
-  border: 1.5px solid rgba(255,90,0,0.15);
-  border-radius: 18px;
-  box-shadow: 0 4px 20px rgba(15,23,42,0.08);
-  padding: 20px;
-  margin-bottom: 16px;
-}
-.imei-device { font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 4px; }
-.imei-customer { font-size: 0.85rem; color: #64748b; margin: 0; }
-.imei-label { font-weight: 700; font-size: 0.85rem; display: block; margin-bottom: 8px; color: #0f172a; }
-.imei-input {
-  width: 100%;
-  padding: 14px 16px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 12px;
-  font-size: 1.2rem;
-  font-family: ui-monospace, monospace;
-  letter-spacing: 0.08em;
-  outline: none;
-}
-.imei-input:focus { border-color: #ff5a00; box-shadow: 0 0 0 3px rgba(255,90,0,0.12); }
-.imei-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; flex-wrap: wrap; }
-.imei-counter { font-size: 0.78rem; color: #64748b; font-weight: 700; }
-.imei-status { font-size: 0.78rem; font-weight: 700; min-height: 1.1em; }
-.imei-status[data-state="valid"] { color: #16a34a; }
-.imei-status[data-state="invalid"] { color: #dc2626; }
-.imei-status[data-state="neutral"] { color: #64748b; }
-.imei-helper { font-size: 0.78rem; color: #64748b; margin: 12px 0 0; }
-.imei-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.btn-scan, .btn-paste {
-  flex: 1;
-  min-width: 140px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: none;
-  font-weight: 700;
-  font-size: 0.88rem;
-  cursor: pointer;
-}
-.btn-scan { background: #ff5a00; color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.btn-scan:hover { background: #e05a12; }
-.btn-paste { background: #fff; color: #0f172a; border: 1.5px solid #e2e8f0; }
-.scanner-panel {
-  margin-top: 14px;
-  border: 1.5px dashed rgba(255,90,0,0.25);
-  border-radius: 12px;
-  padding: 12px;
-  background: #fffaf5;
-}
-.scanner-fallback { font-size: 0.82rem; color: #b45309; font-weight: 600; text-align: center; padding: 12px; }
-#imei-scanner-mount { width: 100%; min-height: 180px; border-radius: 10px; overflow: hidden; }
-.btn-submit-imei {
-  width: 100%;
-  margin-top: 16px;
-  padding: 14px;
-  border: none;
-  border-radius: 12px;
-  background: #ff5a00;
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.btn-submit-imei:disabled { background: #94a3b8; cursor: not-allowed; }
-.form-actions { display: flex; gap: 10px; margin-top: 12px; }
-.imei-mismatch {
-  background:#fff;
-  border:2px solid #dc2626;
-  border-radius:18px;
-  padding:18px;
-  margin-bottom:16px;
-  box-shadow:0 8px 22px rgba(220,38,38,.10);
-}
-.imei-mismatch h2 { margin:0 0 8px; color:#991b1b; font-size:1.25rem; line-height:1.2; }
-.imei-mismatch p { margin:0 0 12px; color:#475569; }
-.imei-compare { width:100%; border-collapse:collapse; font-size:.88rem; }
-.imei-compare th, .imei-compare td { padding:10px; border-bottom:1px solid #fee2e2; text-align:left; }
-.imei-compare th { color:#64748b; font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; }
-.imei-compare .is-bad { color:#b42318; font-weight:900; background:#fef2f2; }
-.imei-compare .is-good { color:#166534; font-weight:900; background:#f0fdf4; }
-.contract-progress-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  background: rgba(15,23,42,.52);
-  backdrop-filter: blur(10px);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-}
-.contract-progress-overlay.is-active { display: flex; }
-.contract-progress-card {
-  width: min(520px, 100%);
-  background: rgba(255,255,255,.96);
-  border: 1px solid rgba(255,255,255,.8);
-  border-radius: 22px;
-  box-shadow: 0 28px 80px rgba(15,23,42,.34);
-  padding: 22px;
-}
-.contract-progress-card h2 { margin:0 0 6px; color:#0f172a; font-size:1.2rem; }
-.contract-progress-card p { margin:0 0 16px; color:#64748b; font-size:.86rem; }
-.contract-progress-bar { height:8px; border-radius:999px; background:#e2e8f0; overflow:hidden; margin-bottom:16px; }
-.contract-progress-fill { height:100%; width:12%; background:#ff5a00; border-radius:999px; transition:width .35s ease; }
-.contract-progress-steps { display:grid; gap:8px; }
-.contract-progress-step {
-  display:flex; align-items:center; gap:10px; padding:9px 10px;
-  border:1px solid #e2e8f0; border-radius:12px; color:#64748b; font-size:.82rem; font-weight:800;
-}
-.contract-progress-step::before {
-  content:"";
-  width:12px; height:12px; border-radius:50%; border:2px solid #cbd5e1; flex:0 0 auto;
-}
-.contract-progress-step.is-active { color:#c2410c; background:#fff7ed; border-color:#fed7aa; }
-.contract-progress-step.is-active::before { border-color:#ff5a00; box-shadow:0 0 0 4px rgba(255,90,0,.12); }
-.contract-progress-step.is-done { color:#166534; background:#f0fdf4; border-color:#bbf7d0; }
-.contract-progress-step.is-done::before { border-color:#16a34a; background:#16a34a; }
-</style>
+<link rel="stylesheet" href="{% static 'css/device-match.css' %}?v=1.3.0">
 {% endblock %}
 
 {% block content %}
-<div class="imei-page">
-  <a href="{% url 'application_detail' app.id %}" class="soft-back">
-    <span class="soft-back-icon">&larr;</span>
-    <span>Back</span>
-  </a>
+<div class="dm-page" data-unsaved-guard="true">
+  <p class="dm-progress">Match phone · 1 of 5</p>
+  <h1 class="dm-title">Match the phone</h1>
+  <p class="dm-device">
+    {{ expected.label|default:"Approved phone" }}
+    <small>{{ app.customer_name }} · {{ app.application_number }}</small>
+  </p>
 
-  <h1 class="greeting" style="margin-bottom:16px;">Enter IMEI &amp; Lock Device</h1>
-
-  <div class="imei-card">
-    <p class="imei-device">{{ app.deal.brand.name }} {{ app.deal.model_name }} {{ app.deal.specs }}</p>
-    <p class="imei-customer">Customer: {{ app.customer_name }}</p>
-  </div>
-
-  {% if device_mismatch %}
-  <div class="imei-mismatch">
-    <h2>The IMEI device and deal device do not match.</h2>
-    <p>Please enter a correct IMEI for {{ app.deal.brand.name }} {{ app.deal.model_name }} to complete this sale.</p>
-    <table class="imei-compare">
-      <thead>
-        <tr><th></th><th>Your deal</th><th>Your device</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th>Model</th>
-          <td>{{ device_mismatch.deal_device.brand }} {{ device_mismatch.deal_device.model }}</td>
-          <td class="{% if device_mismatch.model_match %}is-good{% else %}is-bad{% endif %}">{{ device_mismatch.scanned_device.brand }} {{ device_mismatch.scanned_device.model }}</td>
-        </tr>
-        <tr>
-          <th>RAM</th>
-          <td>{{ device_mismatch.deal_device.ram|default:"-" }}</td>
-          <td class="{% if device_mismatch.ram_match %}is-good{% else %}is-bad{% endif %}">{{ device_mismatch.scanned_device.ram|default:"-" }}</td>
-        </tr>
-        <tr>
-          <th>ROM</th>
-          <td>{{ device_mismatch.deal_device.rom|default:"-" }}</td>
-          <td class="{% if device_mismatch.rom_match %}is-good{% else %}is-bad{% endif %}">{{ device_mismatch.scanned_device.rom|default:"-" }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <p style="margin-top:12px;font-weight:800;color:#991b1b;">Please input a new IMEI below. Your current IMEI is {{ current_imei }}.</p>
-  </div>
+  {% if recognition %}
+  <section class="dm-result dm-result--{{ recognition.status }}" role="status" aria-live="polite" id="dm-result">
+    {% if recognition.status == "matched" %}
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Phone matched</h2>
+      <p>{{ recognition.device }}</p>
+    {% elif recognition.status == "confirm_variant" %}
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>Model matched · Confirm storage</h2>
+      <p>{{ recognition.device }}. Check the storage in Settings › About phone, or on the box label, then choose it below.</p>
+    {% elif recognition.status == "mismatch" %}
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>This phone doesn't match the deal</h2>
+      <dl class="dm-compare">
+        <dt>Approved</dt><dd>{{ recognition.expected }}</dd>
+        <dt>Scanned</dt><dd>{{ recognition.device }}</dd>
+      </dl>
+      <p>Don't hand this phone over. Scan the approved phone, or ask for a different deal.</p>
+      <div class="dm-row">
+        <a class="dm-btn" href="#imei_number" data-dm-rescan>Scan again</a>
+        {% if support_url %}<a class="dm-btn" href="{{ support_url }}?category=imei_submission_problem&amp;application={{ app.id }}">Request a different deal</a>{% endif %}
+      </div>
+    {% elif recognition.status == "duplicate" %}
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>Phone already in use</h2>
+      <p>{{ recognition.message }}</p>
+      {% if support_url %}<div class="dm-row"><a class="dm-btn" href="{{ support_url }}">Contact support</a></div>{% endif %}
+    {% elif recognition.status == "unknown" or recognition.status == "unavailable" %}
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>We couldn't confirm this model</h2>
+      <p>{{ recognition.message }} Your approved quote is kept.</p>
+      <div class="dm-row">
+        <button class="dm-btn" type="submit" form="dm-form">Try again</button>
+        {% if support_url %}<a class="dm-btn" href="{{ support_url }}?category=imei_submission_problem&amp;application={{ app.id }}">Ask HQ to review</a>{% endif %}
+      </div>
+    {% else %}
+      <h2>{{ recognition.message|default:"Check the IMEI" }}</h2>
+    {% endif %}
+  </section>
   {% endif %}
 
-  <form method="post" class="imei-card" id="imei-capture-form">
+  <form method="post" id="dm-form" class="dm-card" novalidate>
     {% csrf_token %}
+    <input type="hidden" name="deal_id" value="{{ app.deal_id|default:'' }}">
 
-    <label class="imei-label" for="imei_number">IMEI 1 *</label>
-    <input
-      type="text"
-      name="imei_number"
-      id="imei_number"
-      class="imei-input"
-      value="{{ app.imei_number|default:'' }}"
-      autocomplete="off"
-      inputmode="numeric"
-      maxlength="15"
-      required
-    >
-    <div class="imei-meta">
-      <span class="imei-counter" id="imei-counter">0 / 15 digits</span>
-      <span class="imei-status" id="imei-status" data-state="neutral"></span>
-    </div>
-    <p class="imei-helper">Dial <strong>*#06#</strong> on the approved phone to view the IMEI.</p>
-
-    <label class="imei-label" for="imei_number_2" style="margin-top:14px;">IMEI 2 if available</label>
-    <input
-      type="text"
-      name="imei_number_2"
-      id="imei_number_2"
-      class="imei-input"
-      value="{{ app.imei_number_2|default:'' }}"
-      autocomplete="off"
-      inputmode="numeric"
-      maxlength="15"
-      placeholder="Optional"
-    >
-
-    <label class="imei-label" for="device_serial_number" style="margin-top:14px;">Serial number if available</label>
-    <input
-      type="text"
-      name="device_serial_number"
-      id="device_serial_number"
-      class="imei-input"
-      style="letter-spacing:0;font-family:inherit;font-size:1rem;"
-      value="{{ app.device_serial_number|default:'' }}"
-      autocomplete="off"
-      placeholder="Optional"
-    >
-
-    <label class="imei-label" for="locking_provider" style="margin-top:14px;">Locking provider *</label>
-    <select name="locking_provider" id="locking_provider" class="imei-input" style="letter-spacing:0;font-family:inherit;font-size:1rem;" required>
-      <option value="">Select provider</option>
-      <option value="TengaSale PayGo" {% if app.locking_provider == "TengaSale PayGo" %}selected{% endif %}>TengaSale PayGo</option>
-      <option value="M-KOPA" {% if app.locking_provider == "M-KOPA" %}selected{% endif %}>M-KOPA</option>
-      <option value="Knox Guard" {% if app.locking_provider == "Knox Guard" %}selected{% endif %}>Knox Guard</option>
-      <option value="Manual Lock" {% if app.locking_provider == "Manual Lock" %}selected{% endif %}>Manual Lock</option>
-    </select>
-
-    <label class="imei-label" for="locking_confirmation_status" style="margin-top:14px;">Locking confirmation status *</label>
-    <select name="locking_confirmation_status" id="locking_confirmation_status" class="imei-input" style="letter-spacing:0;font-family:inherit;font-size:1rem;" required>
-      <option value="not_confirmed" {% if app.locking_confirmation_status == "not_confirmed" %}selected{% endif %}>Not confirmed</option>
-      <option value="pending" {% if app.locking_confirmation_status == "pending" %}selected{% endif %}>Pending sync</option>
-      <option value="confirmed" {% if app.locking_confirmation_status == "confirmed" %}selected{% endif %}>Confirmed locked</option>
-    </select>
-
-    <div class="imei-actions">
-      <button type="button" class="btn-scan" id="btn-scan-imei">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    <label class="dm-label" for="imei_number">IMEI 1</label>
+    <input class="dm-input" id="imei_number" name="imei_number" value="{{ entered_imei1|default:'' }}"
+           inputmode="numeric" autocomplete="off" maxlength="15" aria-describedby="imei-help imei-status" required>
+    <p class="dm-help" id="imei-help">Dial <strong>*#06#</strong> on the phone being financed to show its IMEI.</p>
+    <p class="dm-field-error" id="imei-status" aria-live="polite"></p>
+    <div class="dm-row">
+      <button type="button" class="dm-btn" id="btn-scan-imei">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
         Scan IMEI
       </button>
-      <button type="button" class="btn-paste" id="btn-paste-imei">Paste IMEI</button>
+      <button type="button" class="dm-btn" id="btn-manual-imei">Enter manually</button>
+    </div>
+    <div class="dm-scanner" id="scanner-panel" hidden>
+      <div id="imei-scanner-mount" style="min-height:180px"></div>
+      <p class="dm-help" id="scanner-fallback" hidden></p>
     </div>
 
-    <div class="scanner-panel" id="scanner-panel" hidden>
-      <div id="imei-scanner-mount"></div>
-      <p class="scanner-fallback" id="scanner-fallback" hidden></p>
-    </div>
+    <label class="dm-label" for="imei_number_2">IMEI 2 <span style="font-weight:400;color:#465970">(if the phone has two SIM slots)</span></label>
+    <input class="dm-input" id="imei_number_2" name="imei_number_2" value="{{ entered_imei2|default:'' }}"
+           inputmode="numeric" autocomplete="off" maxlength="15">
 
-    <details style="margin-top:12px;">
-      <summary style="font-size:0.72rem;color:#64748b;cursor:pointer;">Technical details</summary>
-      <pre id="scanner-technical" style="font-size:0.65rem;white-space:pre-wrap;margin-top:6px;color:#64748b;"></pre>
-    </details>
+    {% if variant_choices %}
+    <fieldset style="border:0;padding:0;margin:0">
+      <legend class="dm-label">Storage on this phone</legend>
+      <div class="dm-choices">
+        {% for c in variant_choices %}
+        <label class="dm-choice">
+          <input type="radio" name="confirmed_storage_gb" value="{{ c.storage_gb }}" {% if confirmed_storage_gb == c.storage_gb %}checked{% endif %}>
+          <span>{{ c.label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="dm-help">From Settings › About phone, or the box label. Don't guess.</p>
+    </fieldset>
+    {% endif %}
 
-    <button type="submit" class="btn-submit-imei" id="btn-submit-imei" disabled>GENERATE FINAL CONTRACT</button>
+    <label class="dm-label" for="device_serial_number">Serial number <span style="font-weight:400;color:#465970">(optional)</span></label>
+    <input class="dm-input" style="font-family:inherit;letter-spacing:0;font-size:16px" id="device_serial_number" name="device_serial_number" autocomplete="off" maxlength="80">
 
-    <div class="form-actions">
-      <a href="{% url 'application_detail' app.id %}" class="btn btn-outline">Back</a>
+    <label class="dm-label" for="locking_provider">Locking provider</label>
+    <select class="dm-input" id="locking_provider" name="locking_provider">
+      <option value="">Choose</option>
+      <option value="TengaSale PayGo" {% if form_locking_provider == "TengaSale PayGo" or app.locking_provider == "TengaSale PayGo" %}selected{% endif %}>TengaSale PayGo</option>
+      <option value="M-KOPA" {% if form_locking_provider == "M-KOPA" or app.locking_provider == "M-KOPA" %}selected{% endif %}>M-KOPA</option>
+      <option value="Knox Guard" {% if form_locking_provider == "Knox Guard" or app.locking_provider == "Knox Guard" %}selected{% endif %}>Knox Guard</option>
+      <option value="Manual Lock" {% if form_locking_provider == "Manual Lock" or app.locking_provider == "Manual Lock" %}selected{% endif %}>Manual Lock</option>
+    </select>
+
+    <label class="dm-label" for="locking_confirmation_status">Lock status</label>
+    <select class="dm-input" id="locking_confirmation_status" name="locking_confirmation_status">
+      <option value="not_confirmed">Not confirmed</option>
+      <option value="pending" {% if form_lock_status == "pending" %}selected{% endif %}>Pending sync</option>
+      <option value="confirmed" {% if form_lock_status == "confirmed" %}selected{% endif %}>Confirmed locked</option>
+    </select>
+    {% if lock_error %}<p class="dm-field-error" role="alert">{{ lock_error }}</p>{% endif %}
+
+    <div class="dm-actionbar">
+      <button type="submit" class="dm-btn dm-primary" id="btn-submit-imei">Match phone and continue</button>
     </div>
   </form>
-</div>
-
-<div class="contract-progress-overlay" id="contract-progress-overlay" role="status" aria-live="polite" aria-hidden="true">
-  <div class="contract-progress-card">
-    <h2>Generating final contract</h2>
-    <p>Keep this page open while TengaSale validates the device details and prepares the contract records.</p>
-    <div class="contract-progress-bar" aria-hidden="true"><div class="contract-progress-fill" id="contract-progress-fill"></div></div>
-    <div class="contract-progress-steps" id="contract-progress-steps">
-      <div class="contract-progress-step is-active">Validating customer and application details</div>
-      <div class="contract-progress-step">Confirming device, deal, and IMEI match</div>
-      <div class="contract-progress-step">Preparing payment and deposit readiness</div>
-      <div class="contract-progress-step">Preparing device locking profile</div>
-      <div class="contract-progress-step">Saving records and opening contract terms</div>
-    </div>
-  </div>
+  <p class="dm-help" style="text-align:center"><a href="{% url 'application_detail' app.id %}">Back to case</a></p>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'js/imei-scanner.js' %}?v=1.0.0"></script>
+<script src="{% static 'js/imei-scanner.js' %}?v=1.3.0"></script>
 <script>
 (function () {
-  var technical = document.getElementById('scanner-technical');
+  var input = document.getElementById('imei_number');
   if (window.TengaSaleImeiScanner) {
     TengaSaleImeiScanner.init({
-      input: document.getElementById('imei_number'),
-      submitBtn: document.getElementById('btn-submit-imei'),
-      counterEl: document.getElementById('imei-counter'),
+      input: input,
       statusEl: document.getElementById('imei-status'),
-      pasteBtn: document.getElementById('btn-paste-imei'),
       scanBtn: document.getElementById('btn-scan-imei'),
       scannerPanel: document.getElementById('scanner-panel'),
       scannerMount: document.getElementById('imei-scanner-mount'),
-      scannerFallback: document.getElementById('scanner-fallback'),
-      technicalDetails: technical
+      scannerFallback: document.getElementById('scanner-fallback')
     });
   }
-
-  var form = document.getElementById('imei-capture-form');
-  var overlay = document.getElementById('contract-progress-overlay');
-  var fill = document.getElementById('contract-progress-fill');
-  var steps = Array.prototype.slice.call(document.querySelectorAll('.contract-progress-step'));
-  var submitBtn = document.getElementById('btn-submit-imei');
-  if (form && overlay && steps.length) {
-    form.addEventListener('submit', function () {
-      overlay.classList.add('is-active');
-      overlay.setAttribute('aria-hidden', 'false');
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Preparing contract...';
-      }
-      var idx = 0;
-      fill.style.width = '12%';
-      window.setInterval(function () {
-        if (idx < steps.length - 1) {
-          steps[idx].classList.remove('is-active');
-          steps[idx].classList.add('is-done');
-          idx += 1;
-          steps[idx].classList.add('is-active');
-          fill.style.width = Math.min(88, 12 + idx * 18) + '%';
-        }
-      }, 650);
+  var manual = document.getElementById('btn-manual-imei');
+  if (manual) manual.addEventListener('click', function () { input.focus(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-dm-rescan]'), function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      input.value = ''; document.getElementById('imei_number_2').value = '';
+      input.focus();
     });
-  }
+  });
+  var form = document.getElementById('dm-form');
+  var btn = document.getElementById('btn-submit-imei');
+  form.addEventListener('submit', function (e) {
+    if (form.dataset.sent) { e.preventDefault(); return; }
+    form.dataset.sent = '1';
+    btn.disabled = true; btn.textContent = 'Checking…';
+  });
+  window.addEventListener('pageshow', function () { delete form.dataset.sent; btn.disabled = false; btn.textContent = 'Match phone and continue'; });
 })();
 </script>
 {% endblock %}

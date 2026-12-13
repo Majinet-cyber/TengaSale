@@ -2056,7 +2056,7 @@ class ApplicationPageLoadTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
-    def test_capture_imei_shows_real_submission_progress_overlay(self):
+    def test_capture_imei_shows_match_page_without_fake_progress(self):
         brand = DeviceBrand.objects.create(name="TECNO")
         deal = DeviceDeal.objects.create(
             brand=brand,
@@ -2075,10 +2075,12 @@ class ApplicationPageLoadTests(TestCase):
         self._login(self.merchant)
         response = self.client.get(reverse("capture_imei", args=[self.app.id]))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="contract-progress-overlay"')
-        self.assertContains(response, "Generating final contract")
-        self.assertContains(response, "Preparing device locking profile")
-        self.assertContains(response, "Saving records and opening contract terms")
+        self.assertContains(response, "Match the phone")
+        self.assertContains(response, "Scan IMEI")
+        self.assertContains(response, "Enter manually")
+        self.assertContains(response, "*#06#")
+        # The old timed animation claimed steps that had not happened.
+        self.assertNotContains(response, "Preparing device locking profile")
         self.assertNotContains(response, "successfully locked")
 
     def test_underwriter_review_summary_loads(self):

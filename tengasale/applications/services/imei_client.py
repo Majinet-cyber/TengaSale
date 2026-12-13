@@ -74,30 +74,20 @@ class ImeiCheckClient:
                 return json.loads(body)
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
-            logger.warning(
-                "IMEI API HTTP %s for %s (key=%s): %s",
-                exc.code,
-                url.split("?")[0],
-                _mask_key(self.api_key),
-                body[:300],
-            )
+            logger.warning("IMEI API HTTP %s for %s", exc.code, url.split("?")[0])
             try:
                 return json.loads(body)
             except Exception:
-                return {"error": f"HTTP {exc.code}", "_raw": body[:300]}
+                return {"error": f"HTTP {exc.code}"}
         except urllib.error.URLError as exc:
-            logger.error(
-                "IMEI API connection error (key=%s): %s",
-                _mask_key(self.api_key),
-                exc.reason,
-            )
-            return {"error": f"Connection error: {exc.reason}"}
+            logger.error("IMEI API connection error")
+            return {"error": "connection_error"}
         except json.JSONDecodeError as exc:
             logger.warning("IMEI API returned non-JSON response: %s", exc)
             return {"error": "Invalid JSON response from API"}
         except Exception as exc:
-            logger.exception("IMEI API unexpected error (key=%s)", _mask_key(self.api_key))
-            return {"error": str(exc)}
+            logger.error("IMEI API unexpected error: %s", type(exc).__name__)
+            return {"error": "unexpected_error"}
 
     # ── Public API methods ───────────────────────────────────────────────────
 
@@ -127,12 +117,14 @@ class ImeiCheckClient:
         Submit an IMEI for checking.
         Returns the raw API response dict.
         """
+        from core.operating_mode import imei_provider_allowed
+
         sid = service_id or getattr(settings, "IMEI_CHECK_SERVICE_ID", "") or ""
-        if not sid:
-            logger.warning(
-                "IMEI check submitted without a service_id — "
-                "result may be generic. Set IMEI_CHECK_SERVICE_ID in settings."
-            )
+        # Paid orders are refused unless the service contract has been validated
+        # and explicitly enabled (connected mode + key + service id + flag).
+        if not sid or not self.api_key or not imei_provider_allowed():
+            logger.info("IMEI provider order refused: lookups not enabled/configured")
+            return {"error": "not_configured"}
 
         params = {
             "key": self.api_key,

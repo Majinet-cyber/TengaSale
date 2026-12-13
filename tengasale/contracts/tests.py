@@ -165,7 +165,9 @@ class ContractFlowTests(TestCase):
         self.assertEqual(self.app.status, "imei_entry")
 
     def test_imei_must_be_exactly_15_digits(self):
-        self.assertTrue(ImeiForm(data={"imei_number": "123456789012345"}).is_valid())
+        self.assertTrue(ImeiForm(data={"imei_number": "123456789012347"}).is_valid())
+        # Right length, wrong Luhn check digit.
+        self.assertFalse(ImeiForm(data={"imei_number": "123456789012345"}).is_valid())
         self.assertFalse(ImeiForm(data={"imei_number": "1234567890123456"}).is_valid())
         self.assertFalse(ImeiForm(data={"imei_number": "12345abc9012345"}).is_valid())
 
