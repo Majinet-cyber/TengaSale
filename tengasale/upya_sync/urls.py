@@ -7,4 +7,5 @@ urlpatterns = [
     path("hq/integrations/upya/", views.integration_health, name="upya_health"),
     path("hq/integrations/upya/refresh/", views.manual_refresh, name="upya_refresh"),
     path("hq/portfolio/upya/", views.portfolio, name="upya_portfolio"),
+    path("hq/integrations/upya/transfers/", views.outbox_worklist, name="upya_outbox"),
 ]

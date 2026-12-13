@@ -89,6 +89,16 @@ def oldest_age(queryset, field="created_at"):
     return timezone.now() - first if first else None
 
 
+AWAITING_MATCH_STATUSES = ("approved", "approved_pending_device_lock", "imei_required")
+
+
+def awaiting_match_queryset():
+    """Approved cases whose physical phone has not been matched yet."""
+    from applications.models import FinancingApplication
+
+    return FinancingApplication.objects.filter(status__in=AWAITING_MATCH_STATUSES, imei_verified=False)
+
+
 def today_at_a_glance(days: int = 1):
     from communications.hq_views import SMS_FILTERS
     from communications.models import SMSLog
@@ -102,6 +112,13 @@ def today_at_a_glance(days: int = 1):
     products = hq_catalogue(status="attention")
     ussd_review = USSDPaymentIntent.objects.filter(status=USSDPaymentIntent.STATUS_REVIEW)
 
+    from upya_sync.models import UpyaOutboxItem
+    from applications.models import FinancingApplication
+
+    transfers = UpyaOutboxItem.objects.filter(
+        status__in=[UpyaOutboxItem.ST_RECONCILE, UpyaOutboxItem.ST_FAILED, UpyaOutboxItem.ST_HELD])
+    awaiting_match = awaiting_match_queryset()
+
     review_count, reconcile_count = review.count(), reconcile.count()
     attention = [
         {"key": "review", "label": "Review applications", "icon": "clipboard-check", "count": review_count,
@@ -112,6 +129,11 @@ def today_at_a_glance(days: int = 1):
          "age": oldest_age(ussd_review), "url_name": "hq_communications", "query": "tab=payments"},
         {"key": "products", "label": "Check products", "icon": "tag", "count": len(products), "age": None,
          "url_name": "hq_products", "query": "status=attention"},
+        {"key": "transfers", "label": "Fix Upya transfers", "icon": "arrow-left-right", "count": transfers.count(),
+         "age": oldest_age(transfers), "url_name": "upya_outbox", "query": "status=attention"},
+        {"key": "match", "label": "Phones waiting to be matched", "icon": "upc-scan", "count": awaiting_match.count(),
+         "age": oldest_age(awaiting_match, "reviewed_at") if awaiting_match.exclude(reviewed_at=None).exists() else None,
+         "url_name": "hq_applications", "query": "status=awaiting_match"},
         {"key": "sms", "label": "Check failed messages", "icon": "chat-left-text", "count": sms_attention.count(),
          "age": oldest_age(sms_attention), "url_name": "hq_communications", "query": "tab=sms&status=attention"},
     ]
