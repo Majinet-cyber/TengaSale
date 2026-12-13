@@ -8,9 +8,10 @@ request parameter, cookie or browser switch can change it.
 from django.conf import settings
 from django.core.checks import Error, Warning, register
 
-DEMO = "demo"
-CONNECTED = "connected"
-VALID_MODES = (DEMO, CONNECTED)
+DEMO = "demo"            # explicit only: synthetic doubles, labelled as demo
+LOCAL = "local"          # default: today's live local lifecycle, no demo labels
+CONNECTED = "connected"  # explicit only: Upya authoritative, no manual completion
+VALID_MODES = (DEMO, LOCAL, CONNECTED)
 
 
 def _upya_flags():
@@ -24,9 +25,9 @@ def current_mode() -> str:
     explicit = str(getattr(settings, "TENGA_OPERATING_MODE", "") or "").strip().lower()
     if explicit in VALID_MODES:
         return explicit
-    # Conservative derivation: an existing deployment that already turned on
-    # any Upya flag is never silently downgraded to demo because a key is missing.
-    return CONNECTED if any(_upya_flags().values()) else DEMO
+    # Blank keeps the existing live behaviour: never demo (no demo labels or
+    # synthetic data on a real deployment) and never connected by accident.
+    return LOCAL
 
 
 def is_demo() -> bool:
@@ -37,6 +38,15 @@ def is_connected() -> bool:
     return current_mode() == CONNECTED
 
 
+def is_local() -> bool:
+    return current_mode() == LOCAL
+
+
+def manual_completion_allowed() -> bool:
+    """Merchant taps may record lock/deposit only outside connected mode."""
+    return current_mode() != CONNECTED
+
+
 def upya_writes_allowed() -> bool:
     """Outbound Upya writes need connected mode AND the explicit write flag."""
     return is_connected() and bool(getattr(settings, "UPYA_WRITES_ENABLED", False))
@@ -45,7 +55,7 @@ def upya_writes_allowed() -> bool:
 def imei_provider_allowed() -> bool:
     """Paid IMEI lookups need connected mode, explicit enablement and full config."""
     return (
-        is_connected()
+        not is_demo()
         and bool(getattr(settings, "IMEI_PROVIDER_LOOKUPS_ENABLED", False))
         and bool(getattr(settings, "IMEI_CHECK_API_KEY", ""))
         and bool(getattr(settings, "IMEI_CHECK_SERVICE_ID", ""))
@@ -55,7 +65,7 @@ def imei_provider_allowed() -> bool:
 def imei_model_lookup_allowed() -> bool:
     """IMEICheck model lookup: connected mode, explicit flag and its own key."""
     return (
-        is_connected()
+        not is_demo()
         and bool(getattr(settings, "IMEI_MODEL_LOOKUP_ENABLED", False))
         and bool(getattr(settings, "IMEI_MODEL_LOOKUP_KEY", ""))
     )
@@ -68,7 +78,7 @@ def operating_mode_checks(app_configs, **kwargs):
     flags = _upya_flags()
     if explicit and explicit not in VALID_MODES:
         issues.append(Error(
-            "TENGA_OPERATING_MODE must be 'demo' or 'connected'.", id="core.E101",
+            "TENGA_OPERATING_MODE must be 'demo', 'local' or 'connected'.", id="core.E101",
         ))
     if explicit == DEMO and any(flags.values()):
         issues.append(Error(

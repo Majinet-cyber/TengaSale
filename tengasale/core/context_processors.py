@@ -67,3 +67,19 @@ def tengasale_support(request):
         # Small 40×40 compact app icon — used in sales/portal app headers
         "tengasale_app_icon_url": static("images/Tenga.png"),
     }
+
+
+def after_hours_notice(request):
+    """Top-of-page notice for merchants and reviewers, only when actually closed."""
+    user = getattr(request, "user", None)
+    if not (user and user.is_authenticated):
+        return {}
+    try:
+        from accounts.utils import is_merchant, is_underwriter
+        from core.business_hours import after_hours_notice as notice
+
+        if not (is_merchant(user) or is_underwriter(user)):
+            return {}
+        return {"after_hours_top_notice": notice()}
+    except Exception:
+        return {}

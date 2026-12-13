@@ -1,0 +1,137 @@
+/* Tenga look — clear like a field tool, unmistakably Tenga.
+   One self-hosted typeface (Plus Jakarta Sans), big decisive action blocks,
+   calm icon rows, ink + Tenga orange with the Malawi accent. Loaded last. */
+
+@font-face {
+  font-family: "Tenga Sans";
+  src: url("../fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2-variations"),
+       url("../fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Tenga Sans";
+  src: url("../fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root, body {
+  --tenga-font-family: "Tenga Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tl-ink: #142339; --tl-slate: #465970; --tl-orange: #ff7028; --tl-orange-deep: #e85a14;
+  --tl-bg: #f5f7fa; --tl-line: #e3e8ee; --tl-green: #066950; --tl-red: #ce1126;
+}
+
+/* One typeface everywhere (icons keep their own font). */
+body, button, input, select, textarea, .tenga-topbar,
+body :is(h1,h2,h3,h4,p,a,span,strong,small,label,li,dd,dt,td,th):not(.bi):not([class^="bi-"]):not([class*=" bi-"]) {
+  font-family: var(--tenga-font-family);
+}
+body { -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
+.bi::before { font-family: "bootstrap-icons" !important; }
+
+/* Headings: confident, tight. */
+body:is(.role-merchant,.role-underwriter) :is(h1,.greeting,.merchant-greeting-title,.uw-greeting__hello) {
+  font-weight: 750; letter-spacing: -.03em; color: var(--tl-ink);
+}
+body .staff-desk :is(.dashboard-section-title,.uw-section-label) {
+  font-size: 15px !important; font-weight: 700; letter-spacing: .01em; color: var(--tl-slate) !important;
+  margin: 24px 0 8px !important;
+}
+
+/* Big decisive action blocks (Kula-like clarity, Tenga colours). */
+body .staff-desk :is(.primary-contract-btn,.uw-action-card) {
+  min-height: 96px !important; border-radius: 16px !important; padding: 18px 20px !important;
+  box-shadow: none !important; transition: transform .12s ease, filter .12s ease;
+}
+body .staff-desk .primary-contract-btn { justify-content: center !important; text-align: center !important; }
+body .staff-desk .primary-contract-btn .primary-contract-btn__label { flex: 0 1 auto !important; }
+body .staff-desk .primary-contract-btn .primary-contract-btn__arrow { display: none !important; }
+body .staff-desk .primary-contract-btn .primary-contract-btn__icon { background: transparent !important; font-size: 30px !important; }
+body .staff-desk :is(.primary-contract-btn,.uw-action-card):active { transform: scale(.985); }
+body .staff-desk :is(.primary-contract-btn__label,.uw-action-card__title) {
+  font-size: 22px !important; font-weight: 700 !important; letter-spacing: .03em !important; text-transform: uppercase;
+}
+body .staff-desk :is(.primary-contract-btn__icon,.uw-action-card__icon) {
+  flex: 0 0 48px !important; height: 48px !important; font-size: 24px !important; background: rgba(20,35,57,.12) !important;
+}
+body .staff-desk .uw-action-card--blue { background: var(--tl-ink) !important; }
+body .staff-desk .uw-action-card--green { background: var(--tl-green) !important; }
+body .staff-desk .uw-action-card:disabled { box-shadow: none !important; }
+
+/* Calm icon rows: no boxes around boxes, icon tile + label + value + arrow. */
+body .staff-desk .ts-dashboard-menu-list { border: 0 !important; background: transparent !important; }
+body .staff-desk .ts-dashboard-menu-row {
+  display: flex !important; align-items: center; gap: 14px; min-height: 72px; padding: 8px 4px !important;
+  background: transparent !important; border: 0 !important; border-radius: 14px; color: var(--tl-ink) !important;
+}
+body .staff-desk .ts-dashboard-menu-row + .ts-dashboard-menu-row { border-top: 0 !important; }
+body .staff-desk .ts-dashboard-menu-icon {
+  flex: 0 0 48px; width: 48px; height: 48px; display: grid !important; place-items: center;
+  background: transparent !important; box-shadow: none !important; border: 0 !important;
+  color: #2f4a6b !important; font-size: 28px; margin-right: 12px;
+}
+body .staff-desk .ts-dashboard-menu-label { flex: 1; font-size: 19px; font-weight: 500; }
+body .staff-desk .ts-dashboard-menu-supporting { display: block; font-size: 13px; font-weight: 500; color: var(--tl-slate); }
+body .staff-desk .ts-dashboard-menu-value {
+  min-width: 32px; padding: 2px 10px; border-radius: 999px; background: #eef1f5; color: var(--tl-ink);
+  font-weight: 700; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums;
+}
+body .staff-desk .ts-dashboard-menu-chevron { color: #2f4a6b; font-size: 20px; }
+body .staff-desk .ts-dashboard-menu-chevron .bi-chevron-right::before { content: "\f138"; } /* arrow-right */
+
+/* Bottom role navigation: clear active pill. */
+.ts-mobile-role-nav { font-family: var(--tenga-font-family); }
+.ts-mobile-role-nav__item i { font-size: 22px; }
+.ts-mobile-role-nav__item.is-active { color: var(--tl-orange-deep) !important; font-weight: 700; }
+
+/* Notices sit at the very top and stay visible. */
+.tenga-top-notice {
+  position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 10px;
+  margin: 0; padding: 10px 16px; background: var(--tl-ink); color: #fff; font-size: 14px; font-weight: 600;
+}
+.tenga-top-notice .bi { color: #ffb48a; font-size: 18px; }
+.tenga-top-notice a { color: #ffd2b8; text-decoration: underline; margin-left: auto; white-space: nowrap; }
+
+/* Buttons elsewhere follow the same voice. */
+.action-btn-large.primary, .tg-btn--primary, .dm-primary {
+  font-weight: 800 !important; letter-spacing: .01em; border-radius: 16px !important;
+}
+
+/* Range sliders: real touch target, visible fill, no boxed "field" look. */
+input[type="range"].tl-range, .selected-offer-card input[type="range"], #cash-price-slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 44px; min-height: 44px !important;
+  margin: 0; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: transparent !important;
+  touch-action: pan-y; cursor: pointer;
+}
+input[type="range"].tl-range::-webkit-slider-runnable-track, .selected-offer-card input[type="range"]::-webkit-slider-runnable-track, #cash-price-slider::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 999px;
+  background: linear-gradient(to right, var(--tl-orange) 0 var(--fill, 0%), #dfe5ec var(--fill, 0%) 100%);
+}
+input[type="range"].tl-range::-webkit-slider-thumb, .selected-offer-card input[type="range"]::-webkit-slider-thumb, #cash-price-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%;
+  background: #fff; border: 3px solid var(--tl-orange); box-shadow: 0 2px 6px rgba(20,35,57,.25);
+}
+input[type="range"].tl-range::-moz-range-track, #cash-price-slider::-moz-range-track { height: 8px; border-radius: 999px; background: #dfe5ec; }
+input[type="range"].tl-range::-moz-range-progress, #cash-price-slider::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--tl-orange); }
+input[type="range"].tl-range::-moz-range-thumb, #cash-price-slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--tl-orange); }
+input[type="range"]:focus-visible { outline: 3px solid #246bce; outline-offset: 4px; }
+.dd-fixed-price { margin: 4px 0 12px; font-size: 15px; color: var(--tl-slate); }
+.dd-fixed-price strong { color: var(--tl-ink); }
+
+
+/* Forms: big outlined fields, label above, one column, lots of air. */
+body:is(.role-merchant,.role-underwriter) .application-flow-page :is(input[type="text"],input[type="tel"],input[type="number"],input[type="email"],input[type="date"],input:not([type]),select,textarea) {
+  min-height: 60px; padding: 14px 16px; font-size: 18px; border: 1.5px solid #c3ccd6; border-radius: 10px;
+  background: #fff; color: var(--tl-ink); box-shadow: none;
+}
+body:is(.role-merchant,.role-underwriter) .application-flow-page :is(input,select,textarea):focus {
+  border-color: var(--tl-orange); outline: 3px solid rgba(255,112,40,.25); outline-offset: 0;
+}
+body:is(.role-merchant,.role-underwriter) .application-flow-page label { font-size: 16px; font-weight: 600; color: var(--tl-ink); }
+body:is(.role-merchant,.role-underwriter) .application-flow-page :is(.card,.tg-panel) { box-shadow: none; border: 1px solid #edf0f3; }
+body:is(.role-merchant,.role-underwriter) .application-flow-page :is(button[type="submit"].action-btn-large.primary,.tg-btn--primary,.deal-continue-btn) {
+  min-height: 64px; font-size: 18px; text-transform: uppercase; letter-spacing: .03em; box-shadow: none;
+}
+/* Calm page background like a clean sheet. */
+body:is(.role-merchant,.role-underwriter) .app-shell, body:is(.role-merchant,.role-underwriter) main.content { background: #f6f6f6; }

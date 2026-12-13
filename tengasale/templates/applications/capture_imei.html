@@ -40,8 +40,14 @@
     {% elif recognition.status == "unknown" or recognition.status == "unavailable" %}
       <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>We couldn't confirm this model</h2>
       <p>{{ recognition.message }} Your approved quote is kept.</p>
+      <label class="dm-confirm">
+        <input type="checkbox" name="merchant_confirmed" value="1" form="dm-form" required>
+        <span>I checked Settings › About phone. This is a <strong>{{ expected.label }}</strong>.</span>
+      </label>
+      <p class="dm-help">HQ reviews phones confirmed this way.</p>
       <div class="dm-row">
-        <button class="dm-btn" type="submit" form="dm-form">Try again</button>
+        <button class="dm-btn dm-primary" type="submit" form="dm-form" data-testid="merchant-confirm-btn">Confirm and continue</button>
+        <button class="dm-btn" type="submit" form="dm-form" formnovalidate onclick="var c=document.querySelector('[name=merchant_confirmed]');if(c)c.checked=false;">Try again</button>
         {% if support_url %}<a class="dm-btn" href="{{ support_url }}?category=imei_submission_problem&amp;application={{ app.id }}">Ask HQ to review</a>{% endif %}
       </div>
     {% else %}

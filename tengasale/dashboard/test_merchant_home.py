@@ -48,3 +48,28 @@ class MerchantHomeTests(TestCase):
         self.assertEqual(after_hours_notice(sunday), "Reviews resume tomorrow at 09:00. You can still start and submit applications.")
         self.assertEqual(after_hours_notice(monday_noon), "")
         self.assertIn("tomorrow at 09:00", after_hours_notice(friday_night))  # Saturday opens 09:00
+
+
+class TopNoticeTests(TestCase):
+    def setUp(self):
+        self.m = get_user_model().objects.create_user("tn_m", password="pw-test-123")
+        assign_role(self.m, "merchant")
+        self.client.force_login(self.m)
+
+    def test_after_hours_notice_is_pinned_at_top_of_every_page(self):
+        with mock.patch("core.business_hours.after_hours_notice", return_value="Reviews resume tomorrow at 09:00."):
+            html = self.client.get(reverse("merchant_dashboard")).content.decode()
+        self.assertIn('class="tenga-top-notice"', html)
+        self.assertLess(html.index('class="tenga-top-notice"'), html.index("merchant-greeting"))
+
+    def test_no_notice_during_hours(self):
+        with mock.patch("core.business_hours.after_hours_notice", return_value=""):
+            html = self.client.get(reverse("merchant_dashboard")).content.decode()
+        self.assertNotIn('class="tenga-top-notice"', html)
+
+    def test_icons_and_font_are_self_hosted(self):
+        html = self.client.get(reverse("merchant_dashboard")).content.decode()
+        self.assertIn("vendor/bootstrap-icons/bootstrap-icons.min.css", html)
+        self.assertIn("css/tenga-look.css", html)
+        self.assertNotIn("cdn.jsdelivr.net/npm/bootstrap-icons", html)
+        self.assertNotIn("cdn.jsdelivr.net/npm/alpinejs", html)

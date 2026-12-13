@@ -119,7 +119,7 @@
         <dl class="phone-terms" data-testid="phone-pricing">
           <div><dt>Deposit today</dt><dd data-testid="phone-deposit">${money(phone.deposit)}</dd></div>
           <div><dt>Payments</dt><dd>${phone.installment_count} ${escapeHtml(phone.frequency)}</dd></div>
-          <div><dt>Final payment</dt><dd data-testid="phone-final">${money(final)}</dd></div>
+          <div><dt>Each payment</dt><dd data-testid="phone-each">${money(phone.installment)}${final !== phone.installment ? `<small class="phone-terms__last" data-testid="phone-final">last one ${money(final)} (rounding)</small>` : ""}</dd></div>
           <div><dt>Duration</dt><dd>${phone.term_months} months</dd></div>
           <div class="phone-terms__total"><dt>Total payable</dt><dd>${money(phone.total)}</dd></div>
         </dl>` : `<div class="phone-terms phone-terms--none" data-testid="phone-pricing-unavailable">Ask a Tenga merchant for this phone’s plan.</div>`;

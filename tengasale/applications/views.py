@@ -838,6 +838,7 @@ def capture_imei(request, app_id):
                 imei2=request.POST.get("imei_number_2"),
                 seen_deal_id=request.POST.get("deal_id") or None,
                 confirmed_storage_gb=storage,
+                merchant_confirmed=request.POST.get("merchant_confirmed") == "1",
             )
         except dr.BindingRefused as refused:
             if refused.status in (dr.CONFIRM_VARIANT, dr.MISMATCH):

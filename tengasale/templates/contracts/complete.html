@@ -10,7 +10,7 @@
 
 {% if celebrate %}
 <div class="card detail-card" style="text-align:center;padding:14px 16px;">
-    <div style="font-size:13px;color:#465970;">{% if is_demo %}Demo contract (not an Upya number){% else %}Upya contract{% endif %}</div>
+    <div style="font-size:13px;color:#465970;">{% if is_demo %}Demo contract (not an Upya number){% elif is_upya_number %}Upya contract{% else %}Contract{% endif %}</div>
     <div style="font-family:monospace;font-size:20px;font-weight:700;color:#142339;letter-spacing:1px;">{{ contract.display_number|default:"Upya number pending" }}</div>
     {% if contract.payg_number %}<div style="font-family:monospace;font-size:14px;color:#64748b;">PayG: {{ contract.payg_number }}</div>{% endif %}
 </div>

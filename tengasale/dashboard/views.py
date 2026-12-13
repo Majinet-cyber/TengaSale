@@ -1842,6 +1842,9 @@ def hq_applications(request):
         # Same definition as HQ Home's "Awaiting review" count (dashboard.today).
         from .today import AWAITING_REVIEW_STATUSES
         apps_qs = apps_qs.filter(status__in=AWAITING_REVIEW_STATUSES, claimed_by__isnull=True)
+    elif status_filter == "merchant_confirmed":
+        from applications.services.device_recognition import MERCHANT_CONFIRMED_REASON
+        apps_qs = apps_qs.filter(imei_verification_reason=MERCHANT_CONFIRMED_REASON)
     elif status_filter == "awaiting_match":
         from .today import AWAITING_MATCH_STATUSES
         apps_qs = apps_qs.filter(status__in=AWAITING_MATCH_STATUSES, imei_verified=False)

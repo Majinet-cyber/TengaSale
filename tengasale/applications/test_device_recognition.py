@@ -173,12 +173,14 @@ class RecognitionTests(TestCase):
 
 class OperatingModeTests(TestCase):
     @override_settings(TENGA_OPERATING_MODE="", UPYA_ENABLED=False, ENABLE_UPYA=False)
-    def test_default_is_demo_without_upya_flags(self):
-        self.assertEqual(operating_mode.current_mode(), "demo")
+    def test_blank_mode_is_local_never_demo(self):
+        self.assertEqual(operating_mode.current_mode(), "local")
+        self.assertFalse(operating_mode.is_demo())
 
     @override_settings(TENGA_OPERATING_MODE="", UPYA_ENABLED=False, ENABLE_UPYA=True, UPYA_API_KEY="")
-    def test_live_deployment_not_downgraded_when_key_missing(self):
-        self.assertEqual(operating_mode.current_mode(), "connected")
+    def test_live_deployment_keeps_local_flow_until_connected_is_explicit(self):
+        self.assertEqual(operating_mode.current_mode(), "local")
+        self.assertTrue(operating_mode.manual_completion_allowed())
 
     @override_settings(TENGA_OPERATING_MODE="demo", ENABLE_UPYA=True, UPYA_ENABLED=True)
     def test_conflicting_configuration_is_an_error(self):
@@ -427,3 +429,59 @@ class OnlineModelLookupTests(TestCase):
             r = dr.recognise(UNKNOWN_TAC, deal=self.deal)
         g.assert_not_called()
         self.assertIn(r.status, (dr.UNKNOWN, dr.UNAVAILABLE))
+
+
+@override_settings(TENGA_OPERATING_MODE="", UPYA_ENABLED=False, ENABLE_UPYA=False)
+class LocalModeMerchantConfirmTests(TestCase):
+    """Live default: no lookup configured must not block every sale."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from accounts.utils import assign_role
+
+        cls.m = get_user_model().objects.create_user("lm_m", password="pw-test-123")
+        assign_role(cls.m, "merchant")
+        tecno = DeviceBrand.objects.create(name="TECNO")
+        cls.deal = DeviceDeal.objects.create(brand=tecno, model_name="POP 20", specs="4+128", cash_price=Decimal("340000"))
+
+    def setUp(self):
+        self.app = FinancingApplication.objects.create(created_by=self.m, status="approved", deal=self.deal)
+        self.client.force_login(self.m)
+
+    def post(self, **extra):
+        data = {"deal_id": self.deal.id, "imei_number": POP20_A, "confirmed_storage_gb": "128",
+                "locking_provider": "TengaSale PayGo", "locking_confirmation_status": "confirmed"}
+        data.update(extra)
+        with _NoNetwork():
+            return self.client.post(reverse_lazy_capture(self.app.id), data)
+
+    def test_unknown_phone_offers_merchant_confirmation(self):
+        r = self.post()
+        self.assertContains(r, "We couldn&#x27;t confirm this model")
+        self.assertContains(r, 'data-testid="merchant-confirm-btn"')
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.status, "approved")
+
+    def test_merchant_confirmation_binds_and_flags_for_hq(self):
+        r = self.post(merchant_confirmed="1")
+        self.assertEqual(r.status_code, 302)
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.status, "device_locked")
+        self.assertFalse(self.app.imei_verified)
+        self.assertEqual(self.app.imei_verification_reason, dr.MERCHANT_CONFIRMED_REASON)
+        self.assertTrue(self.app.device_reservations.filter(released_at__isnull=True).exists())
+        from dashboard.today import today_at_a_glance
+        rows = {r["key"]: r for r in today_at_a_glance()["attention"]}
+        self.assertEqual(rows["confirmed"]["count"], 1)
+
+    def test_merchant_confirmation_needs_matching_storage(self):
+        self.post(merchant_confirmed="1", confirmed_storage_gb="64")
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.status, "approved")
+
+    def test_identified_wrong_phone_can_never_be_merchant_confirmed(self):
+        Device.objects.create(brand="itel", model="A80 4+128", imei_1=POP20_B,
+                              purchase_cost=Decimal("1"), selling_price=Decimal("1"))
+        self.post(imei_number=POP20_B, merchant_confirmed="1")
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.status, "approved")

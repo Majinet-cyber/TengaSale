@@ -28,8 +28,6 @@
       {% if merchant and not merchant.has_signed_agreement %}
         <p class="dashboard-notice" role="status">Sign your Merchant Agreement to start applications.
           <a href="{% url 'merchant_agreement_sign' %}" class="dashboard-notice__action">Sign now</a></p>
-      {% elif after_hours_notice %}
-        <p class="dashboard-notice" role="status" data-testid="after-hours-notice">{{ after_hours_notice }}</p>
       {% endif %}
     {% endwith %}
 

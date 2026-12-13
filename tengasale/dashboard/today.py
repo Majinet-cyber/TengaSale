@@ -118,6 +118,9 @@ def today_at_a_glance(days: int = 1):
     transfers = UpyaOutboxItem.objects.filter(
         status__in=[UpyaOutboxItem.ST_RECONCILE, UpyaOutboxItem.ST_FAILED, UpyaOutboxItem.ST_HELD])
     awaiting_match = awaiting_match_queryset()
+    from applications.services.device_recognition import MERCHANT_CONFIRMED_REASON
+
+    merchant_confirmed = FinancingApplication.objects.filter(imei_verification_reason=MERCHANT_CONFIRMED_REASON)
 
     review_count, reconcile_count = review.count(), reconcile.count()
     attention = [
@@ -134,6 +137,9 @@ def today_at_a_glance(days: int = 1):
         {"key": "match", "label": "Phones waiting to be matched", "icon": "upc-scan", "count": awaiting_match.count(),
          "age": oldest_age(awaiting_match, "reviewed_at") if awaiting_match.exclude(reviewed_at=None).exists() else None,
          "url_name": "hq_applications", "query": "status=awaiting_match"},
+        {"key": "confirmed", "label": "Check phones confirmed by merchant", "icon": "patch-question",
+         "count": merchant_confirmed.count(), "age": None,
+         "url_name": "hq_applications", "query": "status=merchant_confirmed"},
         {"key": "sms", "label": "Check failed messages", "icon": "chat-left-text", "count": sms_attention.count(),
          "age": oldest_age(sms_attention), "url_name": "hq_communications", "query": "tab=sms&status=attention"},
     ]

@@ -336,9 +336,9 @@ def contract_progress(request, contract_id):
         # the first deliberate action (or straight after IMEI entry).
         _advance_after_imei(contract, application)
         action = request.POST.get("action")
-        from core.operating_mode import is_demo
+        from core.operating_mode import manual_completion_allowed
 
-        if action in ("locked", "deposit") and not is_demo():
+        if action in ("locked", "deposit") and not manual_completion_allowed():
             # Connected mode: lock and deposit come from the provider and the
             # payment ledger. A merchant tap is never evidence of remote state.
             messages.info(request, "This updates automatically once Tenga's systems confirm it. Tap Check status.")
@@ -462,6 +462,7 @@ def contract_progress(request, contract_id):
     from contracts.handover import readiness as _readiness
 
     return render(request, "contracts/progress.html", {
+        "page_heading": "Phone setup",
         "contract": contract,
         "application": application,
         "handover": _readiness(contract),
@@ -492,6 +493,7 @@ def contract_complete(request, contract_id):
         "application": contract.application,
         "page_heading": "Contract complete",
         "is_demo": __import__("core.operating_mode", fromlist=["is_demo"]).is_demo(),
+        "is_upya_number": __import__("core.contract_numbers", fromlist=["x"]).is_upya_contract_number(contract.display_number),
         "celebrate": contract.status == Contract.STATUS_COMPLETE,
         "celebrate_stats": stats,
         "celebrate_reward": commission_for(contract.application, request.user),

@@ -563,8 +563,11 @@ class BindingRefused(Exception):
         self.message = message or MESSAGES.get(status, "")
 
 
+MERCHANT_CONFIRMED_REASON = "Merchant confirmed model and storage (lookup unavailable) · HQ review"
+
+
 def bind_device(app, *, imei1, imei2="", seen_deal_id=None, confirmed_storage_gb=None, providers=None,
-                allowed_statuses=None):
+                allowed_statuses=None, merchant_confirmed=False):
     """Re-validate everything and reserve the identifiers for ``app``.
 
     Ignores whatever the browser believed (AJAX state): recognition, deal
@@ -579,6 +582,19 @@ def bind_device(app, *, imei1, imei2="", seen_deal_id=None, confirmed_storage_gb
     # Network lookup happens OUTSIDE the transaction / row locks.
     rec = recognise(imei1, imei2, deal=app.deal, confirmed_storage_gb=confirmed_storage_gb,
                     exclude_application_id=app.pk, providers=providers)
+    manual = False
+    if rec.status in (UNKNOWN, UNAVAILABLE) and merchant_confirmed:
+        # No source could identify the phone. The merchant checked Settings and
+        # confirms it is the approved model and storage. Allowed, but flagged for
+        # HQ review. A phone positively identified as different is never allowed.
+        expected = expected_from_deal(app.deal)
+        if not confirmed_storage_gb or not expected["storage_gb"] or int(confirmed_storage_gb) != expected["storage_gb"]:
+            raise BindingRefused(CONFIRM_VARIANT, "Choose the storage shown in Settings › About phone.")
+        rec = Recognition(status=MATCHED, imei1=rec.imei1, imei2=rec.imei2, expected=expected,
+                          identity=DeviceIdentity(expected["brand"], expected["model"], expected["ram_gb"],
+                                                  expected["storage_gb"], source="merchant_confirmed"),
+                          message="Confirmed by merchant")
+        manual = True
     if rec.status != MATCHED:
         raise BindingRefused(rec.status, rec.message)
 
@@ -610,11 +626,13 @@ def bind_device(app, *, imei1, imei2="", seen_deal_id=None, confirmed_storage_gb
                     DeviceIdentifierReservation.objects.create(identifier=ident, application=locked, slot=slot)
             locked.imei_number = rec.imei1
             locked.imei_number_2 = rec.imei2 or ""
-            locked.imei_verified = True
-            locked.imei_verification_status = FinancingApplication.IMEI_STATUS_MATCHED
+            locked.imei_verified = not manual
+            locked.imei_verification_status = (
+                FinancingApplication.IMEI_STATUS_POSSIBLE if manual else FinancingApplication.IMEI_STATUS_MATCHED
+            )
             locked.imei_api_brand = rec.identity.brand
             locked.imei_api_model = rec.identity.label
-            locked.imei_verification_reason = f"Matched via {rec.identity.source}"
+            locked.imei_verification_reason = MERCHANT_CONFIRMED_REASON if manual else f"Matched via {rec.identity.source}"
             locked.save(update_fields=[
                 "imei_number", "imei_number_2", "imei_verified", "imei_verification_status",
                 "imei_api_brand", "imei_api_model", "imei_verification_reason",

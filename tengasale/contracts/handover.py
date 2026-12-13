@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from core.operating_mode import is_demo
+from core.operating_mode import is_connected, is_demo
 
 
 @dataclass
@@ -27,6 +27,7 @@ class Check:
 class Readiness:
     checks: list = field(default_factory=list)
     demo: bool = False
+    manual_allowed: bool = False
 
     @property
     def ready(self) -> bool:
@@ -69,12 +70,14 @@ def _device_bound(contract, application) -> bool:
     if application.device_reservations.filter(identifier=imei, released_at__isnull=True).exists():
         return True
     # Records bound before reservations existed: accept only a recorded verified match.
-    return bool(application.imei_verified and application.imei_number == imei)
+    return bool(application.imei_number == imei and (application.imei_verified or application.imei_verification_status))
 
 
-def _lock_confirmed(contract, demo) -> tuple[bool, str]:
+def _lock_confirmed(contract, demo, manual=False) -> tuple[bool, str]:
     if demo:
         return bool(contract.phone_locked), "demo simulation"
+    if manual:
+        return bool(contract.phone_locked), "merchant confirmation"
     try:
         from device_lock.models import DeviceLockProfile
 
@@ -89,9 +92,11 @@ def _lock_confirmed(contract, demo) -> tuple[bool, str]:
     return False, ""
 
 
-def _deposit_confirmed(contract, application, demo) -> tuple[bool, str]:
+def _deposit_confirmed(contract, application, demo, manual=False) -> tuple[bool, str]:
     if demo:
         return bool(contract.deposit_paid), "demo simulation"
+    if manual and contract.deposit_paid:
+        return True, "recorded payment"
     pc = _payment_contract(application)
     if pc is None:
         return False, ""
@@ -121,7 +126,8 @@ def _entitlement_confirmed(contract, application) -> tuple[bool, str]:
 def readiness(contract) -> Readiness:
     application = contract.application
     demo = is_demo()
-    r = Readiness(demo=demo)
+    manual = not is_connected()
+    r = Readiness(demo=demo, manual_allowed=manual)
     r.checks.append(Check("terms", "Final terms accepted",
                           bool(contract.customer_terms_accepted or contract.terms_review_confirmed),
                           "Waiting for the customer to accept the final terms."))
@@ -131,13 +137,13 @@ def readiness(contract) -> Readiness:
                           "Match the approved phone."))
     r.checks.append(Check("warranty", "Warranty checked", bool(contract.warranty_checked),
                           "Check the warranty."))
-    lock_ok, lock_ev = _lock_confirmed(contract, demo)
+    lock_ok, lock_ev = _lock_confirmed(contract, demo, manual)
     r.checks.append(Check("lock", "Device lock confirmed", lock_ok,
                           "Waiting for device lock confirmation.", lock_ev))
-    dep_ok, dep_ev = _deposit_confirmed(contract, application, demo)
+    dep_ok, dep_ev = _deposit_confirmed(contract, application, demo, manual)
     r.checks.append(Check("deposit", "Deposit received", dep_ok,
                           "Waiting for the deposit to be confirmed.", dep_ev))
-    if not demo:
+    if is_connected():
         ent_ok, ent_ev = _entitlement_confirmed(contract, application)
         r.checks.append(Check("entitlement", "Device entitlement on", ent_ok,
                               "Waiting for device confirmation.", ent_ev))
