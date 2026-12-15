@@ -40,11 +40,32 @@ APPLICATION_STEPS = ("Customer details", "Phone deal", "KYC & documents", "Locat
 
 
 @register.simple_tag
-def application_steps(current):
-    """The seven application steps with their state, and how many cloth tiles are woven."""
+def application_steps(current, app=None):
+    """The seven application steps with their state, and how many cloth tiles are woven.
+
+    With `app`, an earlier step counts as done only when its answers are really there.
+    """
     current = int(current)
+    done = set(range(1, current))
+    if getattr(app, "pk", None):
+        from applications import flow_helpers as flow
+
+        checks = {1: flow.customer_details_complete, 2: flow.application_has_complete_deal,
+                  3: flow.kyc_images_complete, 4: flow.location_step_complete, 5: flow.work_step_complete}
+        finished = {number for number, check in checks.items() if check(app)}
+        if len(finished) == len(checks):
+            finished.add(6)
+        done &= finished
     return {
-        "woven": (current - 1) * 2,
-        "steps": [{"label": label, "state": "done" if i < current else "current" if i == current else "todo"}
+        "woven": len(done) * 2,
+        "steps": [{"label": label, "state": "current" if i == current else "done" if i in done else "todo"}
                   for i, label in enumerate(APPLICATION_STEPS, 1)],
     }
+
+
+@register.simple_tag
+def review_steps(review, step, total_steps=6):
+    """Underwriter review steps, ticked only where answers were saved."""
+    from sales.evidence import review_progress
+
+    return review_progress(review or None, int(step), int(total_steps or 6))

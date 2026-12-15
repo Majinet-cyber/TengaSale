@@ -1,22 +1,15 @@
 {% comment %}
-Inclusion tag: {% include "sales/_step_bar.html" with step=2 total_steps=6 %}
+Usage: {% include "sales/_step_bar.html" with step=2 total_steps=6 %}
+`review` must be in context. A tick means answers were saved in that step.
 {% endcomment %}
-{% with step_labels="Summary,Identity,Address,Customer Call,Income,Review" %}
-<p class="work-progress">Step {{ step }} of {{ total_steps|default:"6" }} · {% if step == 1 %}Overview{% elif step == 2 %}Identity{% elif step == 3 %}Address{% elif step == 4 %}Customer call{% elif total_steps == 7 and step == 5 %}Guarantor call{% elif step == 5 %}Income{% else %}Final review{% endif %}</p>
-<div class="step-bar" aria-hidden="true">
-  {% for i in "1234567"|slice:total_steps %}
-    {% with forloop.counter as n %}
-      <div class="step-dot {% if n < step %}step-dot--done{% elif n == step %}step-dot--active{% endif %}">
-        {% if n < step %}
-          <svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        {% else %}
-          {{ n }}
-        {% endif %}
-      </div>
-      {% if not forloop.last %}
-        <div class="step-line {% if n < step %}step-line--done{% endif %}"></div>
-      {% endif %}
-    {% endwith %}
+{% load tenga_flow %}{% review_steps review step total_steps as steps %}
+<p class="work-progress">Step {{ step }} of {{ steps|length }} · {% for item in steps %}{% if item.current %}{{ item.label }}{% endif %}{% endfor %}</p>
+<ol class="step-bar" aria-label="Review progress">
+  {% for item in steps %}
+  <li class="step-dot {% if item.current %}step-dot--active{% elif item.done %}step-dot--done{% endif %}" {% if item.current %}aria-current="step"{% endif %}>
+    {% if item.done %}<svg viewBox="0 0 12 12" aria-hidden="true"><polyline points="2,6 5,9 10,3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>{% else %}<span aria-hidden="true">{{ item.number }}</span>{% endif %}
+    <span class="tf-sr">{{ item.label }}{% if item.done %}, answers saved{% elif item.current %}, current step{% else %}, not answered{% endif %}</span>
+  </li>
+  {% if not forloop.last %}<li class="step-line {% if item.done %}step-line--done{% endif %}" aria-hidden="true"></li>{% endif %}
   {% endfor %}
-</div>
-{% endwith %}
+</ol>

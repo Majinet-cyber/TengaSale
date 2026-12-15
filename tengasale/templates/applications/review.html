@@ -27,7 +27,7 @@
     {% include "includes/kyc_image_review_card.html" with label="ID back" image_url=app.id_back_image|media_url card_type="id_back" status="ready" only %}
   </div>
   <dl class="work-facts">
-    <div><dt>Address</dt><dd>{{ app.precise_location }} · {{ app.traditional_authority }} · {{ app.district }}</dd></div>
+    <div><dt>Address</dt><dd>{{ app.precise_location|default:"Not captured" }}{% if app.traditional_authority %} · {{ app.traditional_authority }}{% endif %}{% if app.district %} · {{ app.district }}{% endif %}</dd></div>
     <div><dt>Work</dt><dd>{{ app.work_description|default:"Not captured" }}</dd></div>
     {% with q=app.quote_snapshot %}
       {% if q.installment_count %}

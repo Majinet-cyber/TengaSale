@@ -37,7 +37,7 @@
     <link rel="stylesheet" href="{% static 'css/tenga-work.css' %}?v=1.2.0">
     <link rel="preload" href="{% static 'fonts/plus-jakarta-sans-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{% static 'css/tenga-look.css' %}?v=1.3.0">
-    <link rel="stylesheet" href="{% static 'css/tenga-flow.css' %}?v=2.1.1">
+    <link rel="stylesheet" href="{% static 'css/tenga-flow.css' %}?v=2.1.4">
     <script defer src="{% static 'js/tenga-work.js' %}?v=1.2.0"></script>
     {% endif %}
     <script defer src="{% static 'vendor/alpinejs/alpine-3.14.1.min.js' %}"></script>
@@ -177,7 +177,7 @@
                         <i class="bi bi-inbox" aria-hidden="true"></i>
                         <span>Queue</span>
                     </a>
-                    <a href="{% url 'sales_applications' %}?tab=active" class="ts-mobile-role-nav__item {% if current_url == 'sales_applications' and current_tab != 'queue' and current_tab != 'completed' and current_tab != 'rejected' and current_tab != 'sent_back' or current_url == 'sales_review_summary' or current_url == 'sales_final_review' %}is-active{% endif %}" {% if current_url == 'sales_applications' and current_tab != 'queue' and current_tab != 'completed' and current_tab != 'rejected' and current_tab != 'sent_back' or current_url == 'sales_review_summary' or current_url == 'sales_final_review' %}aria-current="page"{% endif %} data-testid="nav-my-cases">
+                    <a href="{% url 'sales_applications' %}?tab=active" class="ts-mobile-role-nav__item {% if current_url == 'sales_applications' and current_tab != 'queue' and current_tab != 'completed' and current_tab != 'rejected' and current_tab != 'sent_back' or current_url == 'sales_review_summary' or current_url == 'sales_final_review' or current_url == 'sales_identity_check' or current_url == 'sales_address_check' or current_url == 'sales_customer_call' or current_url == 'sales_guarantor_call' or current_url == 'sales_income_check' %}is-active{% endif %}" {% if current_url == 'sales_applications' and current_tab != 'queue' and current_tab != 'completed' and current_tab != 'rejected' and current_tab != 'sent_back' or current_url == 'sales_review_summary' or current_url == 'sales_final_review' or current_url == 'sales_identity_check' or current_url == 'sales_address_check' or current_url == 'sales_customer_call' or current_url == 'sales_guarantor_call' or current_url == 'sales_income_check' %}aria-current="page"{% endif %} data-testid="nav-my-cases">
                         <i class="bi bi-clipboard-check" aria-hidden="true"></i>
                         <span>My cases</span>
                     </a>

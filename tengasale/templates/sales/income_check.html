@@ -18,19 +18,21 @@
 
   <!-- Affordability Risk Band Card -->
   {% with m=income_multiple %}
-  <div class="ts-review-card ts-mb-16" style="border-top:3px solid {% if m >= 10 %}#16a34a{% elif m >= 8 %}#4ade80{% elif m >= 6 %}#f59e0b{% elif m >= 4 %}#f97316{% else %}#dc2626{% endif %};">
+  <div class="ts-review-card ts-mb-16" style="border-top:3px solid {% if not m %}#b7791f{% elif m >= 10 %}#16a34a{% elif m >= 8 %}#4ade80{% elif m >= 6 %}#f59e0b{% elif m >= 4 %}#f97316{% else %}#dc2626{% endif %};">
     <div class="ts-review-card__title">Affordability Analysis</div>
 
     <!-- Risk band badge -->
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f1f5f9;margin-bottom:10px;">
       <span style="font-size:13px;color:#64748b;">Risk Band</span>
       <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:99px;font-size:13px;font-weight:800;
-        {% if m >= 10 %}background:rgba(22,163,74,0.1);color:#16a34a;
+        {% if not m %}background:#fff1da;color:#7a4300;
+        {% elif m >= 10 %}background:rgba(22,163,74,0.1);color:#16a34a;
         {% elif m >= 8 %}background:rgba(74,222,128,0.15);color:#166534;
         {% elif m >= 6 %}background:rgba(245,158,11,0.1);color:#d97706;
         {% elif m >= 4 %}background:rgba(249,115,22,0.1);color:#ea580c;
         {% else %}background:rgba(220,38,38,0.1);color:#dc2626;{% endif %}">
-        {% if m >= 10 %}✓ Excellent (≥10x)
+        {% if not m %}Cannot be worked out yet
+        {% elif m >= 10 %}✓ Excellent (≥10x)
         {% elif m >= 8 %}Good (≥8x)
         {% elif m >= 6 %}⚠ Borderline (≥6x)
         {% elif m >= 4 %}⚠ Weak (≥4x)
@@ -40,12 +42,12 @@
 
     <div class="ts-review-row"><span>Occupation</span><strong>{{ app.occupation|default:"—" }}</strong></div>
     <div class="ts-review-row"><span>Income Band</span><strong>{{ app.income_band|default:"—" }}</strong></div>
-    <div class="ts-review-row"><span>Monthly Income (Stated)</span><strong>{{ monthly_income|mwk }}</strong></div>
-    <div class="ts-review-row"><span>Monthly Repayment</span><strong>{{ monthly_payment|mwk }}</strong></div>
+    <div class="ts-review-row"><span>Monthly Income (Stated)</span><strong>{% if monthly_income %}{{ monthly_income|mwk }}{% else %}Not captured{% endif %}</strong></div>
+    <div class="ts-review-row"><span>Monthly Repayment</span><strong>{% if monthly_payment %}{{ monthly_payment|mwk }}{% else %}Not set{% endif %}</strong></div>
     <div class="ts-review-row">
       <span>Income Multiple</span>
-      <strong style="font-size:18px;font-weight:900;{% if m >= 10 %}color:#16a34a;{% elif m >= 6 %}color:#f59e0b;{% else %}color:#dc2626;{% endif %}">
-        {{ income_multiple }}x
+      <strong style="font-size:18px;font-weight:900;{% if not m %}color:#7a4300;{% elif m >= 10 %}color:#16a34a;{% elif m >= 6 %}color:#f59e0b;{% else %}color:#dc2626;{% endif %}">
+        {% if m %}{{ income_multiple }}x{% else %}Income or repayment missing{% endif %}
       </strong>
     </div>
     <div class="ts-review-row"><span>Recommended Min Income (10x)</span><strong>{{ recommended_income|mwk }}</strong></div>

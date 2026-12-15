@@ -16,9 +16,13 @@ Status words: `applications/lifecycle.py`. Bump `?v=` in `templates/base/base.ht
 - HQ: period picker, filter row, empty charts, clearer portfolio labels
 - Update notice wording; fast password hasher under pytest (tests only)
 
+**1.5.1**
+- The Weave and the review stepper mark a step only when its answers exist, not because it was passed
+- Missing income or repayment reads "Cannot be worked out yet", never "High Risk"; missing amounts read "Not set"
+- KYC, location, work, review, signature, IMEI and contract detail checked at 390px and corrected
+
 ## Outstanding
-- [ ] Visual check of the KYC, location, work, review, signature and IMEI steps and contract detail
-- [ ] Underwriter review steps 2 to 6 in the new style
+- [ ] Underwriter review steps 2 to 6: deeper restyle (checked and corrected, not rebuilt)
 - [ ] Remaining HQ tool pages (reports, people, devices, system health, audit) reviewed one by one
 - [ ] Login and recovery pages against the new style
 - [ ] Full width sweep (320, 360, 390, 430, 768, 1024, 1440, 1920) with before/after screenshots

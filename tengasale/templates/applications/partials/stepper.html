@@ -1,9 +1,9 @@
 {% comment %}
 Application progress, drawn as this application's own cloth.
 Usage: {% include "applications/partials/stepper.html" with current_step=1 %}
-Two tiles are woven for each step already passed; `app` must be in context.
+Two tiles are woven for each earlier step that is complete; `app` must be in context.
 {% endcomment %}
-{% load tenga_flow %}{% application_steps current_step as progress %}
+{% load tenga_flow %}{% application_steps current_step app as progress %}
 <div class="tf-progress" data-testid="application-stepper">
   <p class="tf-progress__now"><strong>Step {{ current_step }} of {{ progress.steps|length }}</strong><span>{% for step in progress.steps %}{% if step.state == "current" %}{{ step.label }}{% endif %}{% endfor %}</span></p>
   <div class="tf-progress__cloth" role="progressbar" aria-label="Application progress" aria-valuemin="1" aria-valuenow="{{ current_step }}" aria-valuemax="{{ progress.steps|length }}" data-testid="stepper-cloth">

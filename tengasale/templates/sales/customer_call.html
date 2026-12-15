@@ -20,9 +20,9 @@
     <div class="ts-review-row"><span>Name</span><strong>{{ app.customer_name }}</strong></div>
     <div class="ts-review-row"><span>Phone</span><strong>+265 {{ app.customer_phone }}</strong></div>
     {% if app.deal %}
-    <div class="ts-review-row"><span>Deposit</span><strong class="ts-money">{{ app.calculated_deposit_amount|mwk }}</strong></div>
-    <div class="ts-review-row"><span>Monthly</span><strong class="ts-money">{{ app.calculated_monthly_payment|mwk }}</strong></div>
-    <div class="ts-review-row"><span>Total Contract</span><strong class="ts-money">{{ app.calculated_total_loan|mwk }}</strong></div>
+    <div class="ts-review-row"><span>Deposit</span><strong class="ts-money">{% if app.calculated_deposit_amount %}{{ app.calculated_deposit_amount|mwk }}{% else %}Not set{% endif %}</strong></div>
+    <div class="ts-review-row"><span>Monthly</span><strong class="ts-money">{% if app.calculated_monthly_payment %}{{ app.calculated_monthly_payment|mwk }}{% else %}Not set{% endif %}</strong></div>
+    <div class="ts-review-row"><span>Total Contract</span><strong class="ts-money">{% if app.calculated_total_loan %}{{ app.calculated_total_loan|mwk }}{% else %}Not set{% endif %}</strong></div>
     {% endif %}
   </div>
 

@@ -27,3 +27,23 @@ def evidence(app, review) -> list[dict]:
              review.guarantor_confirmed_customer, "Confirmed on the call"),
         _row("Signature", app.signature_image, review.identity_signature_matches, "Matched by the reviewer"),
     ]
+
+
+_STEP_FIELDS = {
+    "Overview": ("summary_clear",),
+    "Identity": ("identity_signature_matches", "identity_info_matches", "identity_selfie_matches", "identity_images_clear"),
+    "Address": ("location_neighbour_spoken", "location_confirmed", "location_traceable", "location_address_clear"),
+    "Customer call": ("customer_spoken", "customer_confirmed_application", "customer_confirmed_device"),
+    "Guarantor call": ("guarantor_spoken", "guarantor_confirmed_customer", "guarantor_confident_repayment"),
+    "Income": ("income_understood", "income_contact_spoken", "income_confirmed"),
+    "Final review": (),
+}
+
+
+def review_progress(review, step, total_steps=6) -> list[dict]:
+    """Review steps. One is ticked only when the reviewer has saved an answer in it, not for being passed."""
+    labels = [label for label in _STEP_FIELDS if total_steps == 7 or label != "Guarantor call"]
+    return [{
+        "number": number, "label": label, "current": number == step,
+        "done": number != step and any(getattr(review, field, None) is not None for field in _STEP_FIELDS[label]),
+    } for number, label in enumerate(labels, 1)]

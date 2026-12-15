@@ -184,18 +184,18 @@
         Risk Insight
       </div>
       <span class="ts-risk-insight-band
-        {% if m >= 10 %}ts-risk-band--low{% elif m >= 8 %}ts-risk-band--good{% elif m >= 6 %}ts-risk-band--watch{% elif m >= 4 %}ts-risk-band--high{% else %}ts-risk-band--reject{% endif %}">
-        {% if m >= 10 %}Low Risk{% elif m >= 8 %}Good{% elif m >= 6 %}Watch{% elif m >= 4 %}High Risk{% else %}Reject Risk{% endif %}
+        {% if not m %}ts-risk-band--watch{% elif m >= 10 %}ts-risk-band--low{% elif m >= 8 %}ts-risk-band--good{% elif m >= 6 %}ts-risk-band--watch{% elif m >= 4 %}ts-risk-band--high{% else %}ts-risk-band--reject{% endif %}">
+        {% if not m %}Not enough information{% elif m >= 10 %}Low Risk{% elif m >= 8 %}Good{% elif m >= 6 %}Watch{% elif m >= 4 %}High Risk{% else %}Reject Risk{% endif %}
       </span>
     </div>
 
     <div class="ts-risk-signals">
       <div class="ts-risk-signal">
         <span class="ts-risk-signal-label">Affordability</span>
-        <span class="ts-risk-signal-val {% if m >= 10 %}ts-signal--green{% elif m >= 6 %}ts-signal--amber{% else %}ts-signal--red{% endif %}">
-          {{ income_multiple|default:"—" }}x
+        <span class="ts-risk-signal-val {% if not m %}ts-signal--amber{% elif m >= 10 %}ts-signal--green{% elif m >= 6 %}ts-signal--amber{% else %}ts-signal--red{% endif %}">
+          {% if m %}{{ income_multiple }}x{% else %}—{% endif %}
         </span>
-        <span class="ts-risk-signal-hint">{% if m >= 10 %}Excellent (≥10x){% elif m >= 8 %}Good (≥8x){% elif m >= 6 %}Borderline (≥6x){% elif m >= 4 %}Weak (≥4x){% else %}High Risk (&lt;4x){% endif %}</span>
+        <span class="ts-risk-signal-hint">{% if not m %}Income or repayment missing{% elif m >= 10 %}Excellent (≥10x){% elif m >= 8 %}Good (≥8x){% elif m >= 6 %}Borderline (≥6x){% elif m >= 4 %}Weak (≥4x){% else %}High Risk (&lt;4x){% endif %}</span>
       </div>
       <div class="ts-risk-signal">
         <span class="ts-risk-signal-label">KYC Images</span>

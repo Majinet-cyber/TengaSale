@@ -11,7 +11,7 @@ from applications.models import FinancingApplication
 from approvals.models import UnderwriterReview
 from core.business_hours import after_hours_notice
 
-from .evidence import evidence
+from .evidence import evidence, review_progress
 
 
 def states(app, review):
@@ -32,6 +32,14 @@ class EvidenceTests(SimpleTestCase):
     def test_an_approved_check_without_the_photos_is_still_missing(self):
         app = FinancingApplication(kyc_status="approved")
         self.assertEqual(states(app, UnderwriterReview())["National ID and photo"], "missing")
+
+
+class ReviewProgressTests(SimpleTestCase):
+    def test_passing_a_step_does_not_tick_it(self):
+        self.assertFalse(any(s["done"] for s in review_progress(UnderwriterReview(), 6)))
+        steps = review_progress(UnderwriterReview(identity_info_matches=False), 6)
+        self.assertEqual([s["label"] for s in steps if s["done"]], ["Identity"])
+        self.assertEqual(len(review_progress(UnderwriterReview(), 5, 7)), 7)
 
 
 class WorkspaceTests(TestCase):
@@ -63,3 +71,10 @@ class WorkspaceTests(TestCase):
         sunday_night = timezone.datetime(2026, 12, 13, 22, 0, tzinfo=timezone.get_default_timezone())
         self.assertIn("submit applications", after_hours_notice(sunday_night))
         self.assertNotIn("submit applications", after_hours_notice(sunday_night, reviewer=True))
+
+    def test_missing_income_is_not_called_high_risk(self):
+        app = self.case("Sample Income", self.me)
+        for name in ("sales_income_check", "sales_review_summary"):
+            response = self.client.get(reverse(name, args=[app.pk]))
+            self.assertContains(response, "missing")
+            self.assertNotContains(response, "Reject Risk")

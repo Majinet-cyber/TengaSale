@@ -1,6 +1,6 @@
 {% with name=request.resolver_match.url_name tab=request.GET.tab %}<nav class="tf-topnav" aria-label="Underwriter navigation">
   <a href="{% url 'sales_home' %}" {% if name == 'sales_home' %}aria-current="page"{% endif %}><i class="bi bi-inbox" aria-hidden="true"></i>Queue</a>
-  <a href="{% url 'sales_applications' %}?tab=active" {% if name == 'sales_applications' and tab != 'completed' and tab != 'rejected' and tab != 'queue' and tab != 'sent_back' %}aria-current="page"{% endif %}><i class="bi bi-clipboard-check" aria-hidden="true"></i>My cases</a>
+  <a href="{% url 'sales_applications' %}?tab=active" {% if name == 'sales_applications' and tab != 'completed' and tab != 'rejected' and tab != 'queue' and tab != 'sent_back' or name == 'sales_review_summary' or name == 'sales_identity_check' or name == 'sales_address_check' or name == 'sales_customer_call' or name == 'sales_guarantor_call' or name == 'sales_income_check' or name == 'sales_final_review' %}aria-current="page"{% endif %}><i class="bi bi-clipboard-check" aria-hidden="true"></i>My cases</a>
   <a href="{% url 'sales_applications' %}?tab=completed" {% if tab == 'completed' or tab == 'rejected' or tab == 'sent_back' %}aria-current="page"{% endif %}><i class="bi bi-clock-history" aria-hidden="true"></i>History</a>
   <a href="{% url 'sales_wallet' %}" {% if name == 'sales_wallet' %}aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i>Earnings</a>
 </nav>{% endwith %}

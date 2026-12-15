@@ -405,3 +405,10 @@ body .ts-review-page .ts-review-card { border:1px solid var(--tf-line); border-r
 @media (min-width:760px) { body .uw-home .uw-primary-stack { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 body .tf .tf-field label:has(> input[type=checkbox]) { display:flex; align-items:center; gap:10px; min-height:44px; }
 body .tf .tf-field input[type=checkbox] { flex:none; width:22px !important; height:22px !important; min-height:0 !important; margin:0; accent-color:var(--tf-navy); }
+body .application-flow-page .check-row { display:flex !important; align-items:flex-start; gap:12px; padding:10px 0; border:0; text-align:left; }
+body .application-flow-page .check-row input[type=checkbox] { flex:none; width:22px !important; height:22px !important; min-height:0 !important; margin:1px 0 0 !important; }
+body .kyc-flow .kyc-step-dot.done .kyc-step-circle { background:var(--tf-success) !important; border-color:var(--tf-success) !important; color:#fff !important; }
+body .kyc-flow .kyc-step-dot.current .kyc-step-circle { background:var(--tf-orange) !important; color:var(--tf-on-orange) !important; }
+body ol.step-bar { list-style:none; margin:0; }
+body .step-dot--done { background:var(--tf-success); border-color:var(--tf-success); }
+body .step-dot--active { color:var(--tf-on-orange); }

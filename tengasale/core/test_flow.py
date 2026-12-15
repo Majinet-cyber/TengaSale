@@ -76,3 +76,11 @@ class PreferredPhoneTests(TestCase):
         app = FinancingApplication.objects.get(created_by=user)
         self.assertIsNone(app.deal_id)
         self.assertEqual(self.client.session["preferred_deal"]["app"], app.pk)
+
+    def test_unfinished_steps_are_never_woven(self):
+        user = get_user_model().objects.create_user("st_m", password="pw-test-123")
+        app = FinancingApplication.objects.create(
+            created_by=user, customer_name="Sample A", national_id="DEMO1", customer_phone="0990000000")
+        progress = application_steps(7, app)
+        self.assertEqual(progress["woven"], 2)
+        self.assertEqual([s["state"] for s in progress["steps"]], ["done"] + ["todo"] * 5 + ["current"])

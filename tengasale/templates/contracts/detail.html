@@ -53,7 +53,7 @@
         </div>
         <div class="product-card__price-item">
             <span class="product-card__price-label">Monthly</span>
-            <span class="product-card__price-value">{{ contract.monthly_payment|mwk }}</span>
+            <span class="product-card__price-value">{% if contract.monthly_payment %}{{ contract.monthly_payment|mwk }}{% else %}Not set{% endif %}</span>
         </div>
         <div class="product-card__price-item">
             <span class="product-card__price-label">Total price</span>
@@ -137,7 +137,7 @@
         <div class="contract-field-row"><span class="contract-field-label">Finance Charges</span><span class="contract-field-value">{{ contract.finance_charges|mwk }}</span></div>
         <div class="contract-field-row"><span class="contract-field-label">Total Contract</span><span class="contract-field-value">{{ contract.total_loan|mwk }}</span></div>
         <div class="contract-field-row"><span class="contract-field-label">Contract Term</span><span class="contract-field-value">{{ contract.contract_term_months }} months</span></div>
-        <div class="contract-field-row"><span class="contract-field-label">Monthly Payment</span><span class="contract-field-value">{{ contract.monthly_payment|mwk }}</span></div>
+        <div class="contract-field-row"><span class="contract-field-label">Monthly Payment</span><span class="contract-field-value">{% if contract.monthly_payment %}{{ contract.monthly_payment|mwk }}{% else %}Not set{% endif %}</span></div>
         <div class="contract-field-row"><span class="contract-field-label">Daily Payment</span><span class="contract-field-value">{{ contract.daily_payment|mwk }}</span></div>
     </div>
 </div>
