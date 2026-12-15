@@ -27,7 +27,12 @@
 
   <div class="ts-app-num">{{ app.application_number }} &nbsp;·&nbsp; {{ app.submitted_at|date:"d M Y"|default:"Not submitted" }}</div>
 
-  <div class="ts-review-card" style="border-top:3px solid #ff5a00;margin-top:8px;">
+  <section class="ts-review-card tf-evidence" aria-labelledby="evidence-title" data-testid="evidence-summary">
+    <h2 class="ts-review-card__title" id="evidence-title">Evidence</h2>
+    <ul>{% for row in evidence %}<li><span><strong>{{ row.label }}</strong><small>{{ row.text }}</small></span><span class="tf-chip tf-chip--{% if row.state == 'verified' %}success{% elif row.state == 'missing' %}danger{% else %}action{% endif %}">{% if row.state == 'verified' %}Verified{% elif row.state == 'missing' %}Missing{% else %}Not verified{% endif %}</span></li>{% endfor %}</ul>
+  </section>
+
+  <div class="ts-review-card">
     <div class="ts-review-card__title">Customer</div>
     <div class="ts-review-row"><span>Full Name</span><strong>{{ app.customer_name|default:"Not captured" }}</strong></div>
     <div class="ts-review-row"><span>Application #</span><strong>{{ app.application_number|default:"Not captured" }}</strong></div>

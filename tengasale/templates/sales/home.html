@@ -61,8 +61,8 @@
 
   {% if urgent_count %}
     <div class="uw-urgent-banner ts-motion-slide" role="status">
-      <strong>{{ urgent_count }} application{{ urgent_count|pluralize }} need attention</strong>
-      <p>Pending over 30 minutes. Claiming still follows queue rules.</p>
+      <strong>{{ urgent_count }} waiting over 30 minutes</strong>
+      <p>{% if oldest_waiting %}The longest has waited {{ oldest_waiting|timesince }}. {% endif %}Cases are assigned in order.</p>
     </div>
   {% endif %}
 

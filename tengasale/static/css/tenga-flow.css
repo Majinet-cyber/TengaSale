@@ -376,3 +376,32 @@ body .tf a.soft-back { display:inline-flex; align-items:center; gap:8px; min-hei
 body .tf a.soft-back:hover { color:var(--tf-text); }
 body .tf .soft-back-icon { background:none; border:0; width:auto; height:auto; box-shadow:none; }
 body .tg-choose :is(.model-card,.spec-card,.tg-plan-chip):is(.is-selected,[aria-pressed=true]) { border-color:var(--tf-orange); box-shadow:inset 0 0 0 1px var(--tf-orange); background:#fff6f0; color:var(--tf-text); }
+
+/* Underwriter workspace -------------------------------------------------- */
+body .app-shell :is(.ts-motion-slide,.ts-motion-page,.ts-stagger-item) { animation:none !important; opacity:1 !important; transform:none !important; }
+body .app-shell:has(:is(.uw-home,.ts-review-page)) { max-width:none !important; width:100%; background:var(--tf-bg); }
+body main.content:has(:is(.uw-home,.ts-review-page)) { background:var(--tf-bg); }
+body .uw-home { box-sizing:border-box; width:100%; max-width:1000px; margin:0 auto; padding:20px 16px 24px; }
+body .uw-home > * { box-sizing:border-box; max-width:100%; margin-inline:0 !important; padding-inline:0; }
+body .uw-home .uw-greeting__hello { font-size:clamp(23px,5vw,28px); font-weight:700; letter-spacing:-.02em; color:var(--tf-text); }
+body .uw-home .uw-primary-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; width:100%; }
+body .uw-home .uw-action-card { width:100%; margin:0; border-radius:var(--tf-r-l); box-shadow:none; }
+body .uw-home .uw-action-card--green { background:var(--tf-orange); border-color:var(--tf-orange); color:var(--tf-on-orange); }
+body .uw-home .uw-action-card--green * { color:var(--tf-on-orange) !important; }
+body .uw-home .uw-action-card--blue { background:#fff; border:1px solid var(--tf-line); color:var(--tf-text); }
+body .uw-home .uw-action-card--blue * { color:var(--tf-text) !important; }
+body .uw-home .uw-action-card__title { font-size:18px; font-weight:700; letter-spacing:0; }
+body .uw-home .uw-urgent-banner { margin-top:12px; padding:12px 14px; border:0; border-radius:var(--tf-r-m); background:var(--tf-warn-bg); color:var(--tf-warn); box-shadow:none; }
+body .uw-home .uw-urgent-banner p { margin:2px 0 0; color:inherit; }
+body .uw-home .uw-section-label { margin:22px 0 10px; font-size:17px; font-weight:680; color:var(--tf-text); }
+body .uw-home .work-next__item { border:1px solid var(--tf-line); border-radius:var(--tf-r-l); box-shadow:none; margin:0; }
+body .ts-review-page .ts-review-card { border:1px solid var(--tf-line); border-radius:var(--tf-r-l); box-shadow:none; }
+.tf-evidence ul { list-style:none; margin:0; padding:0; }
+.tf-evidence li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--tf-line); }
+.tf-evidence li:first-child { border-top:0; }
+.tf-evidence li > span:first-child { display:grid; gap:1px; }
+.tf-evidence strong { font-size:15px; font-weight:640; }
+.tf-evidence small { font-size:14px; color:var(--tf-muted); }
+@media (min-width:760px) { body .uw-home .uw-primary-stack { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+body .tf .tf-field label:has(> input[type=checkbox]) { display:flex; align-items:center; gap:10px; min-height:44px; }
+body .tf .tf-field input[type=checkbox] { flex:none; width:22px !important; height:22px !important; min-height:0 !important; margin:0; accent-color:var(--tf-navy); }

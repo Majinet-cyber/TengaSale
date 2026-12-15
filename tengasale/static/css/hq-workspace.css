@@ -349,3 +349,15 @@ body.hq-ws .hq-rail__help { margin-top: auto; }
 body.hq-ws .hq-more-sheet__version { display: inline-flex; align-items: center; min-height: 44px; margin: 8px 10px 0; color: var(--hq-muted); font-size: .8125rem; text-decoration: none; }
 body.hq-ws .hq-account__update { color: #b4380f !important; font-weight: 650 !important; }
 body.hq-ws .hq-account__update[hidden] { display: none !important; }
+
+/* Tenga Flow alignment fixes */
+body.hq-ws .hq-period > .bi { top:50%; transform:translateY(-50%); z-index:1; }
+body.hq-ws .hq-content .hq-period select { padding:0 36px 0 40px !important; line-height:normal; }
+@media (max-width:767px) { body.hq-ws .hq-content .hq-period select { padding:0 30px 0 12px !important; } }
+/* Empty charts keep only their message, not an empty 200px frame. */
+body.hq-ws [data-testid="pay-charts-row"] { align-items:start; }
+body.hq-ws [data-testid="pay-charts-row"] .glass-card > p:nth-child(2) ~ div { display:none !important; }
+body.hq-ws [data-testid="pay-charts-row"] .glass-card > div:has(> canvas + p) { height:auto !important; }
+body.hq-ws .app-filter-btn { align-self:flex-end; min-height:44px; margin:0; }
+body.hq-ws .app-filter > div > :is(input,select) { margin-bottom:0 !important; }
+body.hq-ws .app-filter .app-filter-reset { align-self:end; }

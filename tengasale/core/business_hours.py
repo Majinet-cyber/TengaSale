@@ -48,7 +48,7 @@ def next_opening(now=None):
     return None
 
 
-def after_hours_notice(now=None):
+def after_hours_notice(now=None, *, reviewer=False):
     """Short merchant notice, only when it is actually after hours."""
     now = now or current_cat_time()
     if is_business_hours(now):
@@ -58,4 +58,5 @@ def after_hours_notice(now=None):
         return ""
     local_now = now.astimezone(CAT_ZONE)
     when = "today" if nxt.date() == local_now.date() else ("tomorrow" if (nxt.date() - local_now.date()).days == 1 else nxt.strftime("%A"))
-    return f"Reviews resume {when} at {nxt.strftime('%H:%M')}. You can still start and submit applications."
+    resume = f"Reviews resume {when} at {nxt.strftime('%H:%M')}."
+    return resume if reviewer else f"{resume} You can still start and submit applications."

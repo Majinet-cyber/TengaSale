@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "1.5.0",
+      "date": "2026-12-15",
+      "notes": [
+        "Underwriters see the longest wait, search their cases and check evidence at a glance.",
+        "HQ pages line up better, and portfolio totals say exactly what they count."
+      ]
+    },
+    {
       "version": "1.4.0",
       "date": "2026-12-15",
       "notes": [

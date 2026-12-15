@@ -103,7 +103,7 @@
     <section class="hq-card hqh-panel" aria-labelledby="portfolio-title" data-testid="hq-portfolio-summary">
       <header class="hq-card__head"><h2 id="portfolio-title">Portfolio</h2><a href="{% url 'hq_portfolio' %}">View portfolio <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
       <dl class="hq-facts">
-        <div><dt>Total financed</dt><dd>MWK {{ total_portfolio_value|floatformat:0|intcomma }}</dd></div>
+        <div><dt>Financed on open contracts</dt><dd>MWK {{ total_portfolio_value|floatformat:0|intcomma }}</dd></div>
         <div><dt>Active contracts</dt><dd>{{ active_contracts_count }}</dd></div>
         <div><dt>Overdue contracts</dt><dd class="{% if overdue_contracts_count %}is-warn{% endif %}">{{ overdue_contracts_count }}</dd></div>
         <div><dt>Locked devices</dt><dd>{{ lock_locked_count|default:'0' }}</dd></div>

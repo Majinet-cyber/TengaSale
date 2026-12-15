@@ -11,6 +11,10 @@ from decimal import Decimal
 
 import logging
 
+from urllib.parse import urlencode
+
+from django.core.paginator import Paginator
+from django.db.models import Min
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -52,6 +56,7 @@ from core.view_safety import safe_page
 from earnings.models import ManagerPayout, MerchantPayout, Wallet, WalletTransaction
 from earnings.security import earnings_lock_required
 from rewards.models import SpinReward, SpinWallet
+from .evidence import evidence
 from .review_progress import next_review_stage
 
 
@@ -347,6 +352,7 @@ def sales_home(request):
         "approved_today": approved_today,
         "rejected_today": rejected_today,
         "urgent_count": urgent_count,
+        "oldest_waiting": pending_qs.aggregate(t=Min("submitted_at"))["t"],
         "average_review_time_label": average_review_time_label,
         "completed_count": completed_count,
         "reviewed_count": reviewed_count,
@@ -492,7 +498,7 @@ def sales_claim_next(request):
 def _application_tabs():
     return [
         {"key": key, "label": label, "href": f"?tab={key}"}
-        for key, label in (("active", "Active"), ("completed", "Completed"), ("rejected", "Rejected"), ("queue", "Queue"))
+        for key, label in (("active", "Active"), ("sent_back", "Sent back"), ("completed", "Completed"), ("rejected", "Rejected"), ("queue", "Queue"))
     ]
 
 
@@ -521,18 +527,30 @@ def sales_applications(request):
         ).order_by("-claimed_at")
         tab = "active"
 
+    query = (request.GET.get("q") or "").strip()[:80]
+    if query:
+        apps = apps.filter(
+            Q(customer_name__icontains=query) | Q(customer_phone__icontains=query) | Q(national_id__icontains=query)
+            | Q(application_number__icontains=query) | Q(imei_number__icontains=query)
+            | Q(contract__contract_number__icontains=query)
+        )
+    page = Paginator(apps.select_related("deal", "deal__brand", "created_by", "contract"), 20).get_page(request.GET.get("page"))
+
     rule = _queue_rule()
     active_count = FinancingApplication.objects.filter(
         claimed_by=request.user, status="under_review"
     ).count()
-    pending_count = FinancingApplication.objects.filter(
-        status="pending_review", claimed_by__isnull=True
-    ).count()
+    waiting = FinancingApplication.objects.filter(status="pending_review", claimed_by__isnull=True)
+    pending_count = waiting.count()
     cooldown_remaining, can_claim, cooldown_expires_at = _cooldown_state(request.user)
 
     return render(request, "sales/applications_list.html", {
         "page_heading": "Applications",
-        "apps": apps.select_related("deal", "deal__brand", "created_by", "contract")[:50],
+        "apps": page.object_list,
+        "page": page,
+        "query": query,
+        "pager_query": urlencode({"tab": tab, **({"q": query} if query else {})}),
+        "oldest_waiting": waiting.aggregate(t=Min("submitted_at"))["t"],
         "tab": tab,
         "application_tabs": _application_tabs(),
         "pending_count": pending_count,
@@ -613,6 +631,7 @@ def sales_review_summary(request, app_id):
     return render(request, "sales/review_summary.html", {
         "page_heading": "Review Application",
         "app": app, "review": review, "step": 1, "total_steps": 6,
+        "evidence": evidence(app, review),
         "dup_result": dup_result,
         "income_multiple": income_multiple,
         "secondary_phone": secondary_phone,

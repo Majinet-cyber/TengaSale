@@ -60,7 +60,7 @@
 
   <section class="portfolio-kpis" id="overview">
     <div class="portfolio-kpi"><span>Active Contracts</span><strong>{{ kpis.active_contracts|tsnum }}</strong></div>
-    <div class="portfolio-kpi"><span>Portfolio Value</span><strong>{{ kpis.portfolio_value|mwk_short }}</strong></div>
+    <div class="portfolio-kpi"><span title="Every contract, including finished and cancelled">All contracts financed</span><strong>{{ kpis.portfolio_value|mwk_short }}</strong></div>
     <div class="portfolio-kpi"><span>Total Deposits</span><strong>{{ kpis.total_deposits|mwk_short }}</strong></div>
     <div class="portfolio-kpi"><span>Outstanding Balance</span><strong>{{ kpis.outstanding_balance|mwk_short }}</strong></div>
     <div class="portfolio-kpi"><span>Total Paid</span><strong>{{ kpis.total_paid|mwk_short }}</strong></div>

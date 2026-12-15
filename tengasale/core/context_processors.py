@@ -110,6 +110,6 @@ def after_hours_notice(request):
 
         if not (is_merchant(user) or is_underwriter(user)):
             return {}
-        return {"after_hours_top_notice": notice()}
+        return {"after_hours_top_notice": notice() if is_merchant(user) else notice(reviewer=True)}
     except Exception:
         return {}

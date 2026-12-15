@@ -1,108 +1,39 @@
 {% extends "sales/base.html" %}
-{% load static ts_filters %}
+{% load ts_filters tenga_flow %}
 
 {% block page_title %}Applications — TengaSale{% endblock %}
 
 {% block content %}
-<div class="sales-main">
-<div class="ts-back-row">
-  <a href="{% url 'sales_home' %}" class="ts-back-btn">
-    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
-    Back
-  </a>
-</div>
+<div class="tf">
+<header class="tf-head"><div class="tf-head__text"><h1>{% if tab == "queue" %}Queue{% elif tab == "active" %}My cases{% else %}History{% endif %}</h1></div></header>
+<nav class="tf-tabs" aria-label="Application lists">{% for item in application_tabs %}<a href="{{ item.href }}" {% if item.key == tab %}aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
 
-{% include "partials/tenga/tabs.html" with tabs=application_tabs active_tab=tab aria_label="Application lists" only %}
-
-{% if tab == 'queue' %}
-  <section class="queue-privacy-card">
-    <div class="queue-privacy-card__icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-5"/></svg>
-    </div>
-    <div class="queue-privacy-card__body">
-      <p class="queue-privacy-card__kicker">Pending Queue</p>
-      <h2>{% if pending_count %}{{ pending_count }} applications waiting{% else %}Queue is empty{% endif %}</h2>
-      <p>Next application will be assigned automatically. Customer, merchant, device, income, and location details are hidden until claim.</p>
-      <p class="queue-privacy-card__limit">Active reviews: {{ active_count }} / {{ max_active }}</p>
-    </div>
-    {% if can_claim %}
-      <form method="post" action="{% url 'sales_claim_next' %}" class="queue-privacy-card__form">
-        {% csrf_token %}
-        <button type="submit" class="queue-privacy-card__button">Claim Next Application</button>
-      </form>
-    {% else %}
-      <button type="button" class="queue-privacy-card__button queue-privacy-card__button--disabled" disabled>
-        {% if pending_count %}Claim unavailable{% else %}Queue is empty{% endif %}
-      </button>
-    {% endif %}
-  </section>
-{% elif apps %}
-  <div class="app-card-list" style="margin-top:10px;">
-  {% for app in apps %}
-    <a href="{% if tab == 'completed' or tab == 'rejected' %}{% url 'sales_application_detail' app.id %}{% else %}{% url 'sales_review_summary' app.id %}{% endif %}" class="app-card-v2">
-
-      {% if app.customer_face_image %}
-        <img
-          src="{{ app.customer_face_image|media_url }}"
-          alt="{{ app.customer_name }}"
-          class="app-card-v2__photo"
-          data-skip-img-fallback="1"
-          onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
-        >
-        <div class="app-card-v2__photo-placeholder" style="display:none;">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-        </div>
-      {% else %}
-        <div class="app-card-v2__photo-placeholder">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-        </div>
-      {% endif %}
-
-      <div class="app-card-v2__body">
-        <div class="app-card-v2__name">{{ app.customer_name|default:"—" }}</div>
-        <div class="app-card-v2__id">
-          {% with contract=app.contract %}
-            {% if contract and contract.contract_number %}
-              <span style="font-family:monospace;font-weight:700;color:#ff5a00;font-size:12px;">{{ contract.display_number|default:"Upya number pending" }}</span>
-              {% if contract.payg_number %} · <span style="font-family:monospace;font-size:11px;color:#64748b;">PayG {{ contract.payg_number }}</span>{% endif %}
-            {% else %}
-              {{ app.application_number }}
-            {% endif %}
-          {% endwith %}
-          {% if app.deal %} · {{ app.deal.brand.name }} {{ app.deal.model_name }}{% endif %}
-        </div>
-        <div class="app-card-v2__meta">
-          <span class="app-card-v2__date">{{ app.submitted_at|date:"d M Y, H:i"|default:"Not submitted" }}</span>
-          {% if app.imei_number %}
-            <span style="font-family:monospace;font-size:10px;color:#64748b;">{{ app.imei_number }}</span>
-          {% endif %}
-        </div>
-      </div>
-
-      <div class="app-card-v2__right">
-        <span class="ts-status-chip
-          {% if app.status == 'approved' %}ts-status-chip--approved
-          {% elif app.status == 'rejected' %}ts-status-chip--rejected
-          {% elif app.status == 'under_review' %}ts-status-chip--review
-          {% elif app.status == 'completed' or app.status == 'contract_complete' %}ts-status-chip--completed
-          {% elif app.status == 'sent_back' or app.status == 'correction_requested' %}ts-status-chip--sent_back
-          {% else %}ts-status-chip--pending{% endif %}
-        ">{{ app.get_status_display }}</span>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
-      </div>
-    </a>
-  {% endfor %}
-  </div>
+{% if tab == "queue" %}
+<section class="tf-card">
+  <h2>{% if pending_count %}{{ pending_count }} application{{ pending_count|pluralize }} waiting{% else %}Queue is empty{% endif %}</h2>
+  <p class="tf-sub">The next application is assigned automatically. Customer, merchant, phone, income and location stay hidden until you claim it.</p>
+  <dl class="tf-facts">
+    {% if oldest_waiting %}<div><dt>Longest wait</dt><dd>{{ oldest_waiting|timesince }}</dd></div>{% endif %}
+    <div><dt>Your active reviews</dt><dd>{{ active_count }} / {{ max_active }}</dd></div>
+  </dl>
+  {% if can_claim %}<form method="post" action="{% url 'sales_claim_next' %}" data-single-submit>{% csrf_token %}<button type="submit" class="tf-btn tf-btn--block">Claim Next Application</button></form>
+  {% else %}<button type="button" class="tf-btn tf-btn--block" disabled>{% if pending_count %}Claim unavailable{% else %}Queue is empty{% endif %}</button>{% endif %}
+</section>
 {% else %}
-  <div class="ts-empty-state">
-    <div class="ts-empty-state__icon">
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-    </div>
-    <p>No applications here yet.</p>
-    {% if tab == 'queue' %}
-      <p style="font-size:12px;color:#94a3b8;margin:0;">The queue is clear — check back soon.</p>
-    {% endif %}
-  </div>
+<form class="tf-search" method="get" role="search"><input type="hidden" name="tab" value="{{ tab }}"><label for="uw-q">Search cases</label><input id="uw-q" type="search" name="q" value="{{ query }}" placeholder="Name, phone, reference or IMEI" autocomplete="off"><button type="submit" class="tf-btn tf-btn--navy">Search</button></form>
+{% if query %}<p class="tf-sub" role="status">{{ page.paginator.count }} result{{ page.paginator.count|pluralize }} for “{{ query }}”. <a class="tf-link" href="?tab={{ tab }}">Clear</a></p>{% endif %}
+<section class="tf-card tf-card--flush tf-rows" aria-label="Cases">
+  {% for app in apps %}
+  <a class="tf-row tf-row--record" data-testid="case-row" href="{% if tab == 'active' %}{% url 'sales_review_summary' app.id %}{% else %}{% url 'sales_application_detail' app.id %}{% endif %}">
+    <span class="tf-avatar" aria-hidden="true">{{ app.customer_name|default:"?"|slice:":1"|upper }}{% if app.customer_face_image %}<img src="{{ app.customer_face_image|media_url }}" alt="" loading="lazy" data-skip-img-fallback="1" onerror="this.remove()">{% endif %}</span>
+    <span class="tf-row__body"><strong>{{ app.customer_name|default:"Unnamed customer" }}</strong>
+      <small>{% if app.contract.contract_number %}<span class="tf-mono">{{ app.contract.display_number|default:"Upya number pending" }}</span>{% else %}{{ app.application_number }}{% endif %}</small>
+      {% if app.deal %}<small>{{ app.deal.brand.name }} {{ app.deal.model_name }}{% if app.imei_number %} · IMEI {{ app.imei_number|mask_id:4 }}{% endif %}</small>{% endif %}</span>
+    <span class="tf-row__end">{% status_chip app %}<small>{% if tab == "active" and app.submitted_at %}Submitted {{ app.submitted_at|timesince }} ago{% else %}{{ app.reviewed_at|default:app.submitted_at|date:"j M Y" }}{% endif %}</small></span>
+  </a>
+  {% empty %}{% if query %}{% include "flow/_empty.html" with title="No match" message="Try a shorter name or the full reference." %}{% else %}{% include "flow/_empty.html" with title="Nothing here yet" message="Cases appear here as you work on them." %}{% endif %}{% endfor %}
+</section>
+{% include "flow/_pager.html" %}
 {% endif %}
 </div>
 {% endblock %}

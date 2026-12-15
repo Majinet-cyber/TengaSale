@@ -69,7 +69,7 @@ class ApprovalQueueTests(TestCase):
         response = self.client.get(reverse("sales_applications") + "?tab=queue")
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "1 applications waiting")
+        self.assertContains(response, "1 application waiting")
         self.assertContains(response, "Claim Next Application")
         self.assertNotContains(response, "Holland Marie")
         self.assertNotContains(response, "SECRET123")
@@ -82,7 +82,7 @@ class ApprovalQueueTests(TestCase):
         response = self.client.get(reverse("underwriter_queue"), follow=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "1 applications waiting")
+        self.assertContains(response, "1 application waiting")
         self.assertContains(response, "Claim Next Application")
         self.assertNotContains(response, "Holland Marie")
         self.assertNotContains(response, "SECRET123")

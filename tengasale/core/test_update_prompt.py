@@ -93,7 +93,7 @@ class UpdatePromptTests(SimpleTestCase):
         # Returning to the app used to delay the second check for five minutes.
         self.page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         self.notice.wait_for()
-        self.assertEqual(self.notice.locator("strong").inner_text(), "New version available")
+        self.assertEqual(self.notice.locator("strong").inner_text(), "A new version of Tenga is available.")
         self.assertIn("Tenga v1.2.1", self.notice.inner_text())
         self.assertEqual(self.notice.locator("[data-update-refresh]").inner_text(), "Refresh")
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))

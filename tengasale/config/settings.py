@@ -661,5 +661,5 @@ CONTRACT_PDF_PUBLIC_URL_MODE = os.environ.get("CONTRACT_PDF_PUBLIC_URL_MODE", "F
 # Base URL used to build public PDF links (e.g. https://tengasale.onrender.com)
 CONTRACT_PDF_BASE_URL = os.environ.get("CONTRACT_PDF_BASE_URL", "")
 
-if "test" in sys.argv:
+if "test" in sys.argv or "pytest" in sys.modules:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

@@ -157,7 +157,7 @@
   }
   // A rollback is offered as a neutral update, never as an older number "ready".
   function label(t) {
-    return newer(t.version, current.version) ? "New version available" : "Update available";
+    return newer(t.version, current.version) ? "A new version of Tenga is available." : "Update available";
   }
   function render(message) {
     var t = state.target; if (!t) return;
