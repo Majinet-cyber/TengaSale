@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     "recommerce.apps.RecommerceConfig",
     "protect.apps.ProtectConfig",
     "upya_sync.apps.UpyaSyncConfig",
+    "momentum.apps.MomentumConfig",
 ]
 
 MIDDLEWARE = [

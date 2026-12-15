@@ -1,434 +1,85 @@
 {% extends "base/base.html" %}
 {% load static %}
 
-{% block page_title %}Choose Your Phone — TengaSale{% endblock %}
+{% block page_title %}Deals — TengaSale{% endblock %}
 
 {% block topbar %}
-<header class="topbar app-topbar">
-    <div class="brand-left">
-        <a href="{% url 'merchant_dashboard' %}" class="icon-button" aria-label="Back" style="margin-right:6px;">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </a>
-        <span style="font-size:17px;font-weight:800;color:#101828;">Choose Phone</span>
-    </div>
-    {% if request.user.is_authenticated %}
-    <div class="top-actions">
-        {% if tengasale_whatsapp_link %}
-        <a href="{{ tengasale_whatsapp_link }}" class="icon-button whatsapp-button" aria-label="WhatsApp support" style="color:#16a34a;">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.33 4.96L2.05 22l5.25-1.38a9.93 9.93 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.86 9.86 0 0 0 19.05 4.9 9.85 9.85 0 0 0 12.04 2Z"/></svg>
-        </a>
-        {% endif %}
-        <a href="{% url 'notifications_list' %}" class="icon-button notification-button" aria-label="Notifications">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-            {% if unread_notification_count %}<span class="notification-count notification-count--live">{{ unread_notification_count }}</span>{% endif %}
-        </a>
-        <form method="post" action="{% url 'logout' %}" class="logout-form" style="display:inline;">
-            {% csrf_token %}
-            <button class="icon-button logout-button" type="submit" aria-label="Log out">
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-            </button>
-        </form>
-    </div>
-    {% endif %}
-</header>
+{% include "partials/tenga_topbar.html" with home_url="merchant_dashboard" title="Deals" title_class="topbar-page-title" %}
 {% endblock %}
 
 {% block content %}
-
 {{ deal_options|json_script:"all-deals-data" }}
+<div class="tf tf--deals" data-deals data-quote-url="{% url 'deal_plans' 0 %}" data-start-url="{% url 'new_application' %}">
+  <header class="tf-head"><div class="tf-head__text">
+    <h1>Choose your new smartphone</h1>
+    <p class="tf-sub">Compare cash price, deposit, repayments, and early settlement options. HQ sets every price.</p>
+  </div></header>
 
-<div class="ts-page-header">
-    <h1 class="ts-page-header__title">Choose your new smartphone</h1>
-    <p class="ts-page-header__sub">Compare cash price, deposit, repayments, and early settlement options</p>
-</div>
+  {% if deals %}
+  <div class="tf-brands" role="group" aria-label="Filter by brand">
+    <button type="button" class="tf-brand" data-brand="" aria-pressed="true">All <b>{{ model_count }}</b></button>
+    {% for brand in brand_cards %}
+    <button type="button" class="tf-brand" data-brand="{{ brand.name }}" aria-pressed="false" aria-label="View {{ brand.count }} {{ brand.name }} phone model{{ brand.count|pluralize }}">
+      {% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="" height="18" data-skip-img-fallback="1">{% else %}{{ brand.name }}{% endif %} <b>{{ brand.count }}</b>
+    </button>
+    {% endfor %}
+  </div>
+  <div class="tf-search" role="search">
+    <label for="deal-q">Search phones</label>
+    <input id="deal-q" type="search" placeholder="Search model or storage" autocomplete="off" data-deal-search>
+    <label for="deal-sort">Sort phones</label>
+    <select id="deal-sort" class="tf-input tf-sort" data-deal-sort>
+      <option value="name">Model name</option><option value="day">Lowest per day</option><option value="deposit">Lowest deposit</option>
+    </select>
+  </div>
+  <p class="tf-sub" role="status" aria-live="polite" data-deal-count></p>
+  <ul class="tf-phones" data-deal-grid aria-label="Phone models"></ul>
+  <noscript><p class="tf-note tf-note--warn">Turn on JavaScript to compare plans. You can still choose a phone inside an application.</p></noscript>
 
-<nav class="deal-config-progress" aria-label="Phone configuration progress">
-    <span class="is-active" data-config-stage="brand"><b>1</b> Brand</span>
-    <span data-config-stage="model"><b>2</b> Model</span>
-    <span data-config-stage="plan"><b>3</b> Plan</span>
-    <span data-config-stage="review"><b>4</b> Review</span>
-</nav>
+  <div class="tf-compare" data-compare-bar hidden>
+    <span data-compare-text></span>
+    <button type="button" class="tf-btn tf-btn--navy" data-compare-open>Compare</button>
+    <button type="button" class="tf-iconbtn" data-compare-clear aria-label="Clear comparison"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
 
-{% if deals %}
-
-
-<div id="brand-section">
-    <div class="ts-section-label">Choose brand</div>
-    <div class="brand-card-grid-v2" role="list">
-        {% for brand_name in brand_names %}
-        {% with binfo=brand_info|default_if_none:brand_name %}
-        <button
-            class="brand-card-v2"
-            type="button"
-            data-brand="{{ brand_name }}"
-            data-brand-component="official-deal-brand"
-            role="listitem"
-            aria-pressed="false"
-            {% if brand_info %}{% for bn, bi in brand_info.items %}{% if bn == brand_name %}aria-label="View {{ bi.deal_count }} {{ brand_name }} phone model{% if bi.deal_count != 1 %}s{% endif %}"{% endif %}{% endfor %}{% endif %}
-            style="--brand-color:{% if brand_info %}{% for bn, bi in brand_info.items %}{% if bn == brand_name %}{{ bi.color }}{% endif %}{% endfor %}{% else %}#ff5a00{% endif %};--brand-bg:{% if brand_info %}{% for bn, bi in brand_info.items %}{% if bn == brand_name %}{{ bi.bg }}{% endif %}{% endfor %}{% else %}rgba(255,90,0,0.08){% endif %};"
-        >
-            <span class="brand-card-v2__logo-stage" aria-hidden="true">
-            {% if brand_info %}
-                {% for bn, bi in brand_info.items %}
-                    {% if bn == brand_name %}
-                        {% if bi.logo_url %}
-                            <img src="{{ bi.logo_url }}" alt=""
-                                 class="brand-card-v2__logo-img"
-                                 loading="lazy"
-                                 data-skip-img-fallback="1"
-                                 onerror="this.style.display='none';var t=this.parentElement.querySelector('.brand-card-v2__logo-text');if(t)t.style.display='flex';">
-                        {% endif %}
-                    {% endif %}
-                {% endfor %}
-            {% endif %}
-            <div class="brand-card-v2__logo-text" data-brand-logo-container="{{ brand_name }}"
-                 style="{% if brand_info %}{% for bn, bi in brand_info.items %}{% if bn == brand_name and bi.logo_url %}display:none;{% endif %}{% endfor %}{% endif %}">
-                {{ brand_name|slice:":1"|upper }}
-            </div>
-            </span>
-            <div class="brand-card-v2__footer">
-              <span class="brand-card-v2__sub">
-                {% if brand_info %}
-                    {% for bn, binfo in brand_info.items %}
-                        {% if bn == brand_name %}{{ binfo.deal_count }} model{% if binfo.deal_count != 1 %}s{% endif %}{% endif %}
-                    {% endfor %}
-                {% endif %}
-              </span>
-              <svg class="brand-card-v2__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </div>
-        </button>
-        {% endwith %}
-        {% endfor %}
-    </div>
-</div>
-
-
-<div id="model-section" hidden>
-    <div class="ts-section-label" id="model-section-label">Choose a model</div>
-    <div class="product-card-list" id="model-card-list">
-    </div>
-</div>
-
-
-<div id="deal-detail-section" hidden>
-    <div class="ts-section-label">Choose specs</div>
-    <div style="padding:0 14px 14px;">
-        <div class="product-card deal-summary-card" style="cursor:default;">
-            <div class="product-card__header">
-                <div>
-                    <div class="product-card__name" id="dd-model"></div>
-                    <div class="product-card__specs" id="dd-specs"></div>
-                </div>
-                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
-                    <img id="dd-brand-logo" class="deal-detail-brand-logo" src="" alt="" hidden>
-                    <span class="ts-status-chip ts-status-chip--active" id="dd-condition">New</span>
-                    <span class="ts-status-chip ts-status-chip--pending" id="dd-stock">In Stock</span>
-                </div>
-            </div>
-
-
-            <div class="ts-section-label" style="padding:0 0 2px;font-size:10px;">Choose term</div>
-            <p style="font-size:11px;color:#667085;margin:0 0 6px;">Plans HQ offers for this phone. Final amounts are confirmed when you choose it in an application.</p>
-            <div class="term-selector" id="term-selector">
-                {% for option in term_options %}<button class="term-chip{% if option.months == 12 %} active{% endif %}" type="button" data-term="{{ option.months }}">{{ option.months }} months<span class="term-chip__discount" data-term-note></span></button>{% endfor %}
-            </div>
-
-            <div class="deal-savings-summary" id="dd-savings-summary" aria-live="polite">
-                <span>Saving compared with 12 months</span>
-                <strong id="dd-savings">MWK 0</strong>
-                <small>Based on TengaSale’s approved term policy.</small>
-            </div>
-
-            <div class="product-card__price-grid">
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Cash price</span>
-                    <span class="product-card__price-value">MWK <span id="dd-cash"></span></span>
-                </div>
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Deposit (<span id="dd-dep-pct"></span>%)</span>
-                    <span class="product-card__price-value">MWK <span id="dd-deposit"></span></span>
-                </div>
-                <div class="product-card__price-item" style="grid-column:1/-1;background:#fff8f3;border-radius:6px;padding:6px 8px;">
-                    <span class="product-card__price-label" style="color:#ff5a00;font-weight:700;">&#128275; Deposit unlocks device for 7 days</span>
-                </div>
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Total contract</span>
-                    <span class="product-card__price-value">MWK <span id="dd-total"></span></span>
-                </div>
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Term</span>
-                    <span class="product-card__price-value"><span id="dd-term-label">12</span> months</span>
-                </div>
-            </div>
-            <div style="margin:10px 0 6px;font-size:11px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:0.04em;">Repayment Options</div>
-            <div class="product-card__price-grid" style="grid-template-columns:1fr 1fr;">
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Per day</span>
-                    <span class="product-card__price-value" style="font-size:13px;">MWK <span id="dd-daily"></span></span>
-                </div>
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Per week (7 days)</span>
-                    <span class="product-card__price-value" style="font-size:13px;">MWK <span id="dd-weekly"></span></span>
-                </div>
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Per 2 weeks</span>
-                    <span class="product-card__price-value" style="font-size:13px;">MWK <span id="dd-biweekly"></span></span>
-                </div>
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Per 30 days</span>
-                    <span class="product-card__price-value" style="font-size:13px;">MWK <span id="dd-monthly"></span></span>
-                </div>
-                <div class="product-card__price-item">
-                    <span class="product-card__price-label">Per 2 months</span>
-                    <span class="product-card__price-value" style="font-size:13px;">MWK <span id="dd-bimonthly"></span></span>
-                </div>
-            </div>
-
-
-            <p id="dd-fixed-price" class="dd-fixed-price" hidden>Cash price set by HQ: <strong>MWK <span id="dd-fixed-price-val"></span></strong></p>
-            <div id="dd-range-wrap" style="margin-bottom:10px;">
-                <div style="display:flex;justify-content:space-between;font-size:11px;color:#667085;margin-bottom:4px;">
-                    <span>Cash price range</span>
-                    <span>MWK <span id="dd-cash-slider-val"></span></span>
-                </div>
-                <input type="range" id="dd-cash-slider" class="tl-range"
-                    step="1000" min="0" max="0" value="0" aria-label="Cash price">
-                <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">
-                    <span>MWK <span id="dd-min-cash"></span></span>
-                    <span>MWK <span id="dd-max-cash"></span></span>
-                </div>
-            </div>
+  {# One phone: storage, plan, full price breakdown. #}
+  <dialog class="tf-sheet" data-deal-sheet aria-labelledby="sheet-title">
+    <div class="tf-sheet__head"><h2 id="sheet-title" tabindex="-1" data-s="name"></h2><button type="button" class="tf-iconbtn" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+    <div class="tf-sheet__grid">
+      <div class="tf-photo tf-photo--large" data-s="photo"></div>
+      <div class="tf-sheet__body">
+        <p class="tf-sub"><img data-s="logo" alt="" height="18" hidden> <span data-s="condition"></span> · <span data-s="stock"></span></p>
+        <fieldset class="tf-choice"><legend>RAM and storage</legend><div class="tf-options" data-s="variants"></div></fieldset>
+        <div class="tf-field" data-s="range" hidden><label for="deal-price">Cash price <span data-s="range-value"></span></label><input id="deal-price" type="range" step="1000"><small data-s="range-text"></small></div>
+        <fieldset class="tf-choice"><legend>Plan</legend><div class="tf-plans" data-s="plans"></div></fieldset>
+        <div aria-live="polite" data-s="quote">
+          <p class="tf-money"><span data-s="installment"></span> <small>a <span data-s="per"></span></small></p>
+          <dl class="tf-facts">
+            <div><dt>Deposit today</dt><dd data-s="deposit"></dd></div>
+            <div><dt data-s="count"></dt><dd data-s="installment2"></dd></div>
+            <div data-s="final-row"><dt>Last payment</dt><dd data-s="final"></dd></div>
+            <div><dt>About every 7 days</dt><dd data-s="week"></dd></div>
+            <div><dt>About every 30 days</dt><dd data-s="month"></dd></div>
+            <div><dt>Total to pay</dt><dd data-s="total"></dd></div>
+            <div><dt>Cash price</dt><dd data-s="cash"></dd></div>
+          </dl>
+          <p class="tf-sub" data-s="saving"></p>
+          <p class="tf-note tf-note--danger" role="alert" data-s="error" hidden></p>
         </div>
-
-        <a href="{% url 'new_application' %}" id="dd-apply-btn" data-default-label="Continue with this phone"
-            class="btn" style="width:100%;margin-top:10px;text-align:center;display:block;">
-            Continue with this phone
-        </a>
+        <p class="tf-sub">Tenga owns the phone until it is fully paid. Early settlement is worked out from the signed contract.</p>
+        <p class="tf-actions"><a class="tf-btn" data-s="start" href="{% url 'new_application' %}">Start with this phone</a></p>
+      </div>
     </div>
+  </dialog>
+
+  <dialog class="tf-sheet" data-compare-sheet aria-labelledby="compare-title">
+    <div class="tf-sheet__head"><h2 id="compare-title">Compare phones</h2><button type="button" class="tf-iconbtn" data-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+    <div class="tf-table-wrap" tabindex="0" role="region" aria-label="Phone comparison"><table class="tf-table" data-compare-table></table></div>
+  </dialog>
+  {% else %}
+  <section class="tf-card">{% include "flow/_empty.html" with title="No phones are on offer right now" message="HQ has not published any priced phones yet. Please check again later." %}</section>
+  {% endif %}
 </div>
-
-{% else %}
-<div class="ts-empty-state">
-    <div class="ts-empty-state__icon">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-    </div>
-    <p>No deals available. Ask HQ to add device deals.</p>
-</div>
-{% endif %}
-
-<script>
-(function () {
-    const deals = JSON.parse(document.getElementById("all-deals-data").textContent || "[]");
-    const fmt = new Intl.NumberFormat("en-MW", { maximumFractionDigits: 0 });
-
-    function money(v) { return fmt.format(Math.round(Number(v))); }
-    function unique(arr) { return [...new Set(arr)]; }
-
-    let selectedBrand = null;
-    let selectedDeal = null;
-    let selectedTerm = 12;
-
-    const brandSection = document.getElementById("brand-section");
-    const modelSection = document.getElementById("model-section");
-    const detailSection = document.getElementById("deal-detail-section");
-    const modelCardList = document.getElementById("model-card-list");
-    const modelLabel = document.getElementById("model-section-label");
-    const brandBtns = document.querySelectorAll("[data-brand]");
-    const configStages = document.querySelectorAll("[data-config-stage]");
-    const applyButton = document.getElementById("dd-apply-btn");
-
-    function setStage(stage) {
-        const order = ["brand", "model", "plan", "review"];
-        const activeIndex = order.indexOf(stage);
-        configStages.forEach(function(item) {
-            const index = order.indexOf(item.dataset.configStage);
-            item.classList.toggle("is-active", index === activeIndex);
-            item.classList.toggle("is-complete", index < activeIndex);
-        });
-    }
-
-    // Term selector
-    document.getElementById("term-selector").addEventListener("click", function(e) {
-        const btn = e.target.closest("[data-term]");
-        if (!btn) return;
-        selectedTerm = parseInt(btn.dataset.term, 10);
-        document.querySelectorAll(".term-chip").forEach(c => c.classList.toggle("active", c === btn));
-        updatePricing();
-    });
-
-    // Brand selection
-    brandBtns.forEach(function(btn) {
-        btn.addEventListener("click", function() {
-            selectedBrand = btn.dataset.brand;
-            brandBtns.forEach(b => { b.classList.toggle("active", b === btn); b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
-            renderModels();
-            setStage("model");
-        });
-    });
-
-    function renderModels() {
-        const brandDeals = deals.filter(d => d.brand === selectedBrand);
-        const models = unique(brandDeals.map(d => d.model_name));
-        modelCardList.innerHTML = "";
-        models.forEach(function(modelName) {
-            const modelDeals = brandDeals.filter(d => d.model_name === modelName);
-            const firstDeal = modelDeals[0];
-            const card = document.createElement("button");
-            card.type = "button";
-            card.className = "product-card";
-            card.style.textAlign = "left";
-            card.style.width = "100%";
-            card.style.cursor = "pointer";
-            card.dataset.modelName = modelName;
-            card.setAttribute("aria-label", `View ${selectedBrand} ${modelName} pricing options`);
-
-            // Build specs list
-            const specsList = unique(modelDeals.map(d => d.specs)).join(", ");
-            const cashFrom = money(Math.min(...modelDeals.map(d => Number(d.min_cash_price || d.default_cash_price))));
-            const cashTo   = money(Math.max(...modelDeals.map(d => Number(d.max_cash_price || d.default_cash_price))));
-
-            card.innerHTML = `
-                <div class="product-card__header">
-                    <div style="flex:1;min-width:0;">
-                        <div class="product-card__name">${modelName}</div>
-                        <div class="product-card__specs">${specsList}</div>
-                    </div>
-                    <span class="product-card__brand-action">
-                        ${firstDeal.brand_logo_url ? `<img class="product-card__brand-logo" src="${firstDeal.brand_logo_url}" alt="" aria-hidden="true">` : ''}
-                        <span class="product-card__availability">${firstDeal.stock_status || 'Available'}</span>
-                        <svg class="product-card__arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-                    </span>
-                </div>
-                <div class="product-card__price-grid" style="grid-template-columns:1fr 1fr 1fr;">
-                    <div class="product-card__price-item">
-                        <span class="product-card__price-label">Cash</span>
-                        <span class="product-card__price-value" style="font-size:12px;">MWK ${cashFrom}${cashFrom !== cashTo ? ' – ' + cashTo : ''}</span>
-                    </div>
-                    <div class="product-card__price-item">
-                        <span class="product-card__price-label">Deposit</span>
-                        <span class="product-card__price-value" style="font-size:12px;">${firstDeal.deposit_percent}%</span>
-                    </div>
-                    <div class="product-card__price-item">
-                        <span class="product-card__price-label">Term</span>
-                        <span class="product-card__price-value" style="font-size:12px;">${firstDeal.term_months}mo</span>
-                    </div>
-                </div>
-            `;
-
-            card.addEventListener("click", function() {
-                if (modelDeals.length === 1) {
-                    selectDeal(modelDeals[0]);
-                } else {
-                    // Show first deal spec options — for simplicity, select first
-                    selectDeal(modelDeals[0]);
-                }
-            });
-            modelCardList.appendChild(card);
-        });
-        modelLabel.textContent = selectedBrand + " models";
-        modelSection.hidden = false;
-        detailSection.hidden = true;
-        selectedDeal = null;
-
-        // Scroll to model section
-        setTimeout(() => modelSection.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    }
-
-    function selectDeal(deal) {
-        selectedDeal = deal;
-        const slider = document.getElementById("dd-cash-slider");
-        const lo = Math.round(Number(deal.min_cash_price) || Number(deal.default_cash_price) || 0);
-        const hi = Math.round(Number(deal.max_cash_price) || lo);
-        const def = Math.min(hi, Math.max(lo, Math.round(Number(deal.default_cash_price) || lo)));
-        // Order matters: widen max before setting min/value, or the browser clamps.
-        slider.max = Math.max(hi, lo); slider.min = lo; slider.step = 1000; slider.value = def;
-        // A fixed HQ price has nothing to slide: show it plainly instead of a stuck control.
-        const fixed = hi <= lo;
-        document.getElementById("dd-range-wrap").hidden = fixed;
-        document.getElementById("dd-fixed-price").hidden = !fixed;
-        document.getElementById("dd-fixed-price-val").textContent = money(def);
-
-        document.getElementById("dd-model").textContent = deal.model_name;
-        document.getElementById("dd-specs").textContent = deal.specs;
-        document.getElementById("dd-condition").textContent = deal.condition || "New";
-        document.getElementById("dd-stock").textContent = deal.stock_status || "In Stock";
-        const detailLogo = document.getElementById("dd-brand-logo");
-        detailLogo.src = deal.brand_logo_url || "";
-        detailLogo.alt = deal.brand_logo_url ? deal.brand + " logo" : "";
-        detailLogo.hidden = !deal.brand_logo_url;
-        document.getElementById("dd-min-cash").textContent = money(deal.min_cash_price);
-        document.getElementById("dd-max-cash").textContent = money(deal.max_cash_price);
-
-        // Reset term chips to deal default
-        const offered = deal.offered_terms || [deal.term_months || 12];
-        const defaultTerm = offered[offered.length - 1];
-        selectedTerm = defaultTerm;
-        document.querySelectorAll(".term-chip").forEach(c => {
-            const t = parseInt(c.dataset.term, 10);
-            const on = offered.indexOf(t) !== -1;
-            c.hidden = !on; // a plan HQ has not priced is never offered
-            c.classList.toggle("active", t === defaultTerm);
-            const pct = Number((deal.term_discounts || {})[String(t)] || 0);
-            const note = c.querySelector("[data-term-note]");
-            if (note) note.textContent = pct > 0 ? pct + "% less than 12 months" : (t === 12 ? "Standard plan" : "");
-        });
-        document.getElementById("dd-term-label").textContent = selectedTerm;
-
-        detailSection.hidden = false;
-        updatePricing();
-        setStage("plan");
-
-        setTimeout(() => detailSection.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    }
-
-    function updatePricing() {
-        if (!selectedDeal) return;
-        const sliderEl = document.getElementById("dd-cash-slider");
-        const cash = Number(sliderEl.value) || Number(selectedDeal.default_cash_price);
-        // Fill the track up to the thumb so movement is visible.
-        const span = Number(sliderEl.max) - Number(sliderEl.min);
-        sliderEl.style.setProperty("--fill", (span > 0 ? (cash - Number(sliderEl.min)) * 100 / span : 0) + "%");
-        const totalLoan = cash * Number(selectedDeal.loan_multiplier);
-        const discountPercent = Number((selectedDeal.term_discounts || {})[String(selectedTerm)] || 0);
-        const contractTotal = totalLoan * (1 - discountPercent / 100);
-        const savings = totalLoan - contractTotal;
-        // Deposit is a share of the chosen plan's total (the same rule as deals.quote).
-        const deposit = contractTotal * Number(selectedDeal.deposit_percent) / 100;
-
-        const monthly = (contractTotal - deposit) / selectedTerm;
-        const daily   = (contractTotal - deposit) / (selectedTerm * 30);
-
-        var weekly    = daily * 7;
-        var biweekly  = daily * 14;
-        var bimonthly = monthly * 2;
-
-        document.getElementById("dd-cash").textContent = money(cash);
-        document.getElementById("dd-deposit").textContent = money(deposit);
-        document.getElementById("dd-total").textContent = money(contractTotal);
-        document.getElementById("dd-monthly").textContent = money(monthly);
-        document.getElementById("dd-daily").textContent = money(daily);
-        document.getElementById("dd-weekly").textContent = money(weekly);
-        document.getElementById("dd-biweekly").textContent = money(biweekly);
-        document.getElementById("dd-bimonthly").textContent = money(bimonthly);
-        document.getElementById("dd-cash-slider-val").textContent = money(cash);
-        document.getElementById("dd-term-label").textContent = selectedTerm;
-        document.getElementById("dd-savings").textContent = "MWK " + money(savings);
-        document.getElementById("dd-savings-summary").classList.toggle("has-savings", savings > 0);
-        if (applyButton) applyButton.textContent = "Continue — MWK " + money(daily) + "/day";
-        var depPct = document.getElementById("dd-dep-pct");
-        if (depPct) depPct.textContent = Math.round(Number(selectedDeal.deposit_percent));
-    }
-
-    ["input", "change"].forEach(function (evt) {
-        document.getElementById("dd-cash-slider").addEventListener(evt, updatePricing);
-    });
-    if (applyButton) applyButton.addEventListener("click", function() {
-        if (applyButton.getAttribute("aria-disabled") === "true") return;
-        applyButton.setAttribute("aria-disabled", "true");
-        applyButton.textContent = "Opening application…";
-        setStage("review");
-    });
-})();
-</script>
-
 {% endblock %}
+
+{% block extra_scripts %}<script src="{% static 'js/tenga-deals.js' %}?v=2.0.0" defer></script>{% endblock %}

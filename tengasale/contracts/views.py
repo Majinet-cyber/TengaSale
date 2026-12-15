@@ -40,6 +40,10 @@ def can_access_contract_flow(user, application):
 
 @merchant_required
 def merchant_portfolio(request):
+    from urllib.parse import urlencode
+
+    from django.core.paginator import Paginator
+
     portfolio_filter = request.GET.get("portfolio", "financed").strip().lower()
     if portfolio_filter not in PORTFOLIO_FILTERS:
         portfolio_filter = "financed"
@@ -55,12 +59,18 @@ def merchant_portfolio(request):
             | Q(imei_number__icontains=query)
             | Q(application__payment_contract__payg_number__icontains=query)
         )
+    page = Paginator(contracts, 20).get_page(request.GET.get("page"))
     return render(request, "contracts/portfolio_list.html", {
-        "contracts": contracts,
+        "page_heading": "Customers",
+        "contracts": page.object_list,
+        "page": page,
+        "pager_query": urlencode({k: v for k, v in (("portfolio", portfolio_filter), ("q", query)) if v}),
+        "filters": [{"key": key, "label": label, "count": PORTFOLIO_FILTERS[key](request.user).count()} for key, label in (
+            ("financed", "All"), ("active", "Up to date"), ("overdue", "Behind"), ("locked", "Locked"))],
         "portfolio_filter": portfolio_filter,
         "portfolio_title": portfolio_filter.title(),
         "query": query,
-        "result_count": contracts.count(),
+        "result_count": page.paginator.count,
     })
 
 
@@ -459,6 +469,7 @@ def contract_progress(request, contract_id):
     except Exception:
         pass
 
+    from applications.lifecycle import device_control
     from contracts.handover import readiness as _readiness
 
     return render(request, "contracts/progress.html", {
@@ -466,6 +477,7 @@ def contract_progress(request, contract_id):
         "contract": contract,
         "application": application,
         "handover": _readiness(contract),
+        "device_control": device_control(lock_profile),
         "lock_profile": lock_profile,
         "lock_readiness": lock_readiness,
         "deposit_due": deposit_due,
@@ -479,6 +491,7 @@ def contract_complete(request, contract_id):
     contract = get_object_or_404(Contract.objects.select_related("application"), id=contract_id)
     if not can_access_contract_flow(request.user, contract.application):
         raise PermissionDenied
+    from applications.lifecycle import device_control
     from core.gamify import commission_for, merchant_progress
 
     progress = merchant_progress(request.user)
@@ -492,6 +505,8 @@ def contract_complete(request, contract_id):
         "contract": contract,
         "application": contract.application,
         "page_heading": "Contract complete",
+        "device_control": device_control(getattr(contract, "device_lock_profile", None)),
+        "payment_contract": getattr(contract.application, "payment_contract", None),
         "is_demo": __import__("core.operating_mode", fromlist=["is_demo"]).is_demo(),
         "is_upya_number": __import__("core.contract_numbers", fromlist=["x"]).is_upya_contract_number(contract.display_number),
         "celebrate": contract.status == Contract.STATUS_COMPLETE,

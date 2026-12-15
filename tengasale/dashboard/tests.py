@@ -403,7 +403,7 @@ class HomePageTests(TestCase):
 
         response = self.client.get(reverse("merchant_dashboard"))
 
-        content = response.content.decode()
+        content = response.content.decode().split("<main", 1)[1]  # page content, not the navigation
         self.assertIn("NEW APPLICATION", content)
         self.assertIn("Applications", content)
         self.assertLess(
@@ -1885,7 +1885,7 @@ class LayoutRegressionTests(TestCase):
         """New contract CTA appears above Applications nav."""
         self.client.login(username="reg_merchant", password="pass123")
         response = self.client.get(reverse("merchant_dashboard"))
-        content = response.content.decode()
+        content = response.content.decode().split("<main", 1)[1]  # page content, not the navigation
         cta_pos = content.index("NEW APPLICATION")
         apps_pos = content.index("Applications")
         earnings_pos = content.index("Earnings")

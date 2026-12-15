@@ -1,59 +1,23 @@
-{# One answer to "can the phone leave the shop?" — from verified state only. #}
-<section class="ho-check {% if handover.ready %}ho-check--ready{% endif %}" aria-labelledby="ho-title" data-testid="handover-checklist">
-  <style>
-    .ho-check{background:#fff;border:1px solid #e0e6ec;border-radius:16px;padding:16px;margin:0 0 16px;color:#142339;font-size:16px}
-    .ho-check--ready{border-color:#9ed3c3;background:#f1faf6}
-    .ho-check h2{font-size:20px;margin:0 0 4px;line-height:1.25}
-    .ho-check--ready h2{color:#066950}
-    .ho-check__demo{display:inline-block;font-size:13px;font-weight:700;background:#fff1e8;color:#8a3b0c;border-radius:999px;padding:2px 10px;margin:0 0 8px}
-    .ho-track{display:flex;align-items:center;gap:10px;margin:10px 0 0}
-    .ho-track__bar{flex:1;height:10px;border-radius:999px;background:#e8eef4;overflow:hidden}
-    .ho-track__bar span{display:block;height:100%;border-radius:999px;background:#ff7028;transition:width .6s ease}
-    .ho-check--ready .ho-track__bar span{background:#066950}
-    .ho-track__label{font-size:14px;font-weight:650;color:#465970;white-space:nowrap}
-    .ho-check li.is-done svg{animation:ho-pop .35s ease both}
-    @keyframes ho-pop{from{transform:scale(.3)}to{transform:scale(1)}}
-    @media (prefers-reduced-motion:reduce){.ho-check li.is-done svg{animation:none}.ho-track__bar span{transition:none}}
-    .ho-steps{list-style:none;margin:8px 0 4px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:16px 8px;justify-items:center}
-    .ho-step{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;max-width:120px}
-    .ho-step__dot{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;border:3px solid #c3ccd6;color:#465970;background:#fff}
-    .ho-step__dot svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-    .ho-step.is-done .ho-step__dot{background:#2fae7f;border-color:#2fae7f;animation:ho-pop .35s ease both}
-    .ho-step.is-current .ho-step__dot{background:#ff7028;border-color:#ff7028;color:#142339;box-shadow:0 0 0 6px rgba(255,112,40,.18)}
-    .ho-step__label{font-size:14px;font-weight:650;line-height:1.25;color:#142339}
-    .ho-step.is-todo .ho-step__label{color:#6a7c90}
-    .ho-step small{font-size:12px;color:#465970}
-    .ho-headline{text-align:center;font-size:24px !important;line-height:1.2;margin:16px 0 4px !important;color:#c2410c}
-    .ho-check--ready .ho-headline{color:#066950}
-    .ho-sub{text-align:center;margin:0;color:#465970;font-size:15px}
-    .ho-check__actions{justify-content:center}
-    @media (prefers-reduced-motion:reduce){.ho-step.is-done .ho-step__dot{animation:none}}
-    .ho-check ol.unused{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-    .ho-check li{display:flex;gap:10px;align-items:flex-start;min-height:28px}
-    .ho-check li svg{flex:0 0 22px;width:22px;height:22px;margin-top:1px}
-    .ho-check li.is-done{color:#066950}.ho-check li.is-wait{color:#465970}
-    .ho-check li small{display:block;color:#465970;font-size:13px}
-    .ho-check__actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-    .ho-check__actions a{display:inline-flex;align-items:center;min-height:48px;padding:0 16px;border:1.5px solid #c9d3de;border-radius:12px;color:#142339;font-weight:650;text-decoration:none}
-  </style>
-  {% if handover.demo %}<span class="ho-check__demo">Demo · no real payment or device commands</span>{% endif %}
-  <ol class="ho-steps" aria-label="Handover steps">
-    {% for c in handover.checks %}
-    <li class="ho-step {% if c.done %}is-done{% elif c == handover.next_check %}is-current{% else %}is-todo{% endif %}"
-        {% if c == handover.next_check %}aria-current="step"{% endif %}>
-      <span class="ho-step__dot">{% if c.done %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% else %}{{ forloop.counter }}{% endif %}</span>
-      <span class="ho-step__label">{{ c.label }}</span>
-      {% if c.done and c.evidence %}<small>{{ c.evidence }}</small>{% endif %}
-    </li>
-    {% endfor %}
-  </ol>
-  <h2 id="ho-title" class="ho-headline" role="status" aria-live="polite">{{ handover.headline }}</h2>
-  <p class="ho-sub ho-own">Ownership is retained by Tenga until full repayment.</p>
-  <p class="ho-sub">{{ handover.done_count }} of {{ handover.checks|length }} done{% if handover.ready %} · hand the phone over{% endif %}</p>
-  {% if not handover.ready %}
-  <div class="ho-check__actions">
-    <a href="{{ request.path }}">Check status</a>
-    <a href="{% url 'ticket_create' %}">Support · ref {{ application.application_number }}</a>
+{% load tenga_flow %}{# One answer to "can the phone leave the shop?" — from verified state only. #}
+<section class="tf-card tf-card--flush" aria-labelledby="ho-title" data-testid="handover-checklist">
+  <div class="tf-done__cloth">{% weave application.application_number handover.done_count handover.checks|length "Setup progress" %}</div>
+  <div class="tf-setup">
+    <h2 id="ho-title" role="status" aria-live="polite">{{ handover.headline }}</h2>
+    <p class="tf-sub">{{ handover.done_count }} of {{ handover.checks|length }} done{% if handover.ready %} · hand the phone over{% endif %}. Ownership is retained by Tenga until full repayment.</p>
+    <ol class="tf-steps" aria-label="Setup steps">
+      {% for c in handover.checks %}
+      <li class="tf-step {% if c.done %}is-done{% elif c == handover.next_check %}{% if c.key in 'lock,entitlement' and not handover.manual_allowed %}is-waiting{% else %}is-current{% endif %}{% else %}is-todo{% endif %}" {% if c == handover.next_check %}aria-current="step"{% endif %}>
+        <span class="tf-step__mark" aria-hidden="true">{% if c.done %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+        <span class="tf-step__body"><strong>{{ c.label }}</strong>
+          {% if c.done and c.evidence %}<small>Confirmed by {{ c.evidence }}</small>{% elif c == handover.next_check %}<small>{{ c.waiting_text }}</small>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if not handover.ready %}
+    <p class="tf-actions">
+      <a class="tf-btn tf-btn--quiet" href="{{ request.path }}"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Check status</a>
+      <a class="tf-btn tf-btn--quiet" href="{% url 'ticket_create' %}">Support · ref {{ application.application_number }}</a>
+    </p>
+    {% endif %}
   </div>
-  {% endif %}
 </section>

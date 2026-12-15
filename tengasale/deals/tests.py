@@ -78,19 +78,16 @@ class AllDealsPageTests(TestCase):
         for brand_name in ["Tecno", "Itel", "Redmi/Xiaomi"]:
             self.assertContains(response, f'data-brand="{brand_name}"')
         self.assertContains(response, 'aria-label="View ')
-        self.assertNotContains(response, 'class="brand-card-v2__name"')
-        self.assertContains(response, 'class="brand-card-v2__logo-stage"')
-        self.assertContains(response, 'class="brand-card-v2__arrow"')
-        self.assertContains(response, "models")
-        self.assertContains(response, "Choose a model")
-        self.assertContains(response, "Choose specs")
+        self.assertContains(response, 'aria-label="Phone models"')
+        self.assertContains(response, "RAM and storage")
+        self.assertContains(response, "Start with this phone")
+        self.assertContains(response, "Compare phones")
+        for amount in ("deposit", "installment", "final", "week", "month", "total", "cash", "saving"):
+            self.assertContains(response, f'data-s="{amount}"')
         # Plan lengths are HQ-published per deal (term_discounts); seeded offers are 12-month only.
-        self.assertContains(response, "data-term-note")
-        self.assertContains(response, "deal-summary-card")
-        self.assertContains(response, "deal-config-progress")
-        self.assertContains(response, "product-card__brand-logo")
-        self.assertContains(response, "deal-detail-brand-logo")
-        self.assertContains(response, "Continue — MWK")
+        for option in response.context["deal_options"]:
+            self.assertEqual([plan["term"] for plan in option["plans"]], [12])
+            self.assertTrue(option["brand_logo_url"])
         self.assertEqual(settings.TENGA_WHATSAPP_NUMBER, "")
         self.assertNotContains(response, 'class="icon-button whatsapp-button"')
         self.assertContains(response, "notification-button")
@@ -106,14 +103,39 @@ class AllDealsPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "all-deals-data")
-        self.assertContains(response, "loan_multiplier")
         self.assertContains(response, "deposit_percent")
         self.assertContains(response, "default_cash_price")
         self.assertContains(response, "brand_logo_url")
-        self.assertContains(response, "term_discounts")
-        self.assertContains(response, '"3": "25"')
-        self.assertContains(response, '"6": "15"')
-        self.assertContains(response, '"12": "0"')
+        # Every plan on the page is the quote engine's own answer.
+        from deals.quote import plan_options
+
+        option = response.context["deal_options"][0]
+        quotes = plan_options(DeviceDeal.objects.get(pk=option["id"]))
+        self.assertEqual([p["term"] for p in option["plans"]], [3, 6, 12])
+        self.assertEqual([(p["total"], p["deposit"], p["installment"], p["saving"]) for p in option["plans"]],
+                         [(str(q.total_payable), str(q.deposit), str(q.installment), str(q.term_saving)) for q in quotes])
+
+    def test_every_storage_variant_is_offered(self):
+        # Defect: a model with several variants always opened the first one.
+        deal = DeviceDeal.objects.filter(brand__is_active=True).first()
+        other = DeviceDeal.objects.get(pk=deal.pk)
+        other.pk, other.specs = None, "12GB RAM / 512GB storage"
+        other.save()
+        DeviceDeal.objects.update(publication_status=DeviceDeal.STATUS_PUBLISHED, is_active=True)
+        options = self.client.get(reverse("all_deals")).context["deal_options"]
+        self.assertEqual(len([o for o in options if o["model_name"] == deal.model_name and o["brand"] == options[0]["brand"] or o["id"] in (deal.pk, other.pk)]) >= 2, True)
+        script = (settings.BASE_DIR / "static/js/tenga-deals.js").read_text(encoding="utf-8")
+        self.assertIn("state.model.offers.map", script)
+        self.assertNotIn("loan_multiplier", script)
+
+    def test_range_price_is_quoted_and_bounded_by_the_server(self):
+        deal = DeviceDeal.objects.filter(brand__is_active=True).first()
+        DeviceDeal.objects.filter(pk=deal.pk).update(min_cash_price=Decimal("300000"), max_cash_price=Decimal("400000"),
+                                                     default_cash_price=Decimal("350000"), cash_price=Decimal("350000"))
+        url = reverse("deal_plans", args=[deal.pk])
+        self.assertEqual(self.client.get(url, {"price": "320000"}).json()["plans"][0]["cash"], "320000.00")
+        self.assertEqual(self.client.get(url, {"price": "1"}).status_code, 400)
+        self.assertEqual(self.client.get(reverse("deal_plans", args=[999999])).status_code, 404)
 
     def test_infinix_is_not_visible_in_guided_brand_cards(self):
         infinix = DeviceBrand.objects.create(name="Infinix")

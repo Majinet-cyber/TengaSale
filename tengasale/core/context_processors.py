@@ -27,6 +27,33 @@ def hq_section_for(url_name):
     return "more"
 
 
+# Merchant navigation: child pages keep their section selected.
+MERCHANT_SECTIONS = {
+    "home": {"merchant_dashboard"},
+    "deals": {"all_deals"},
+    "customers": {"merchant_portfolio", "contract_detail"},
+    "earnings": {"earnings_home", "merchant_leaderboard", "spin_rewards", "payments_home", "earnings_unlock"},
+    "momentum": {"momentum"},
+    "applications": {"all_applications", "active_applications", "pending_applications", "needs_edit_applications",
+                     "approved_applications", "completed_applications", "rejected_applications", "application_detail",
+                     "new_application", "edit_customer_details", "choose_device", "kyc_capture", "didit_verification",
+                     "location_details", "work_details", "signature", "application_review", "capture_imei",
+                     "application_submitted", "application_corrections", "contract_progress", "contract_complete"},
+}
+# Top bar title when a view does not set page_heading itself.
+PAGE_HEADINGS = {
+    **dict.fromkeys(("edit_customer_details", "choose_device", "kyc_capture", "didit_verification", "location_details",
+                     "work_details", "signature", "application_review"), "New application"),
+    "application_detail": "Application", "application_submitted": "Application", "application_corrections": "Follow-up",
+    "capture_imei": "Match the phone", "contract_detail": "Contract", "spin_rewards": "Rewards",
+    "merchant_leaderboard": "Leaderboard", "all_applications": "Applications",
+}
+
+
+def merchant_section_for(url_name):
+    return next((section for section, names in MERCHANT_SECTIONS.items() if url_name in names), "")
+
+
 def _release():
     from core.release import current
     return current()
@@ -41,7 +68,9 @@ def tengasale_support(request):
         except Exception:
             pass
 
+    url_name = getattr(getattr(request, "resolver_match", None), "url_name", "")
     return {
+        "page_heading": PAGE_HEADINGS.get(url_name, ""),
         "tenga_motto": settings.TENGA_MOTTO,
         "tengasale_whatsapp_link": settings.TENGASALE_WHATSAPP_LINK,
         "tengasale_whatsapp_number": settings.TENGASALE_WHATSAPP_NUMBER,
@@ -51,6 +80,7 @@ def tengasale_support(request):
         "current_user_can_use_django_admin": request.user.is_authenticated
         and (request.user.is_staff or request.user.is_superuser),
         "unread_notification_count": unread_notification_count,
+        "merchant_section": merchant_section_for(getattr(getattr(request, "resolver_match", None), "url_name", "")),
         "hq_section": hq_section_for(getattr(getattr(request, "resolver_match", None), "url_name", "")),
         # Serving release (repository VERSION + deployed commit), never a database row.
         "app_version": _release()["version"],

@@ -1,28 +1,36 @@
-{% extends "base/base.html" %}{% load humanize %}
-{% block page_title %}{{ portfolio_title }} Portfolio — TengaSale{% endblock %}
+{% extends "base/base.html" %}
+{% load tenga_flow %}
+{% block page_title %}Customers — TengaSale{% endblock %}
 {% block content %}
-<div class="ops-shell"><main class="ops-main earnings-ops">
-  {% url 'merchant_dashboard' as dashboard_url %}{% include "partials/tenga/page_header.html" with title=portfolio_title|add:" Portfolio" subtitle="Issued financed devices and their current operational state." back_url=dashboard_url only %}
-  <nav class="tenga-tabs" aria-label="Portfolio filters" data-tenga-component="TengaTabs">
-    <a class="tenga-tabs__item {% if portfolio_filter == 'financed' %}is-active{% endif %}" href="?portfolio=financed">Financed</a>
-    <a class="tenga-tabs__item {% if portfolio_filter == 'active' %}is-active{% endif %}" href="?portfolio=active">Active</a>
-    <a class="tenga-tabs__item {% if portfolio_filter == 'locked' %}is-active{% endif %}" href="?portfolio=locked">Locked</a>
-    <a class="tenga-tabs__item {% if portfolio_filter == 'overdue' %}is-active{% endif %}" href="?portfolio=overdue">Overdue</a>
+<div class="tf">
+  <header class="tf-head"><div class="tf-head__text"><h1>Customers</h1><p class="tf-sub">Phones you have handed over.</p></div></header>
+  <nav class="tf-tabs" aria-label="Customer filters">
+    {% for f in filters %}<a href="?portfolio={{ f.key }}" {% if f.key == portfolio_filter %}aria-current="page"{% endif %}>{{ f.label }} <b>{{ f.count }}</b></a>{% endfor %}
   </nav>
-  <form class="portfolio-search" method="get">
+  <form class="tf-search" method="get" role="search">
     <input type="hidden" name="portfolio" value="{{ portfolio_filter }}">
-    <input type="search" name="q" value="{{ query }}" placeholder="Customer, phone, contract, PayG or IMEI" aria-label="Search portfolio">
-    <button class="btn" type="submit">Search</button>
+    <label for="customer-q">Search customers</label>
+    <input id="customer-q" type="search" name="q" value="{{ query }}" placeholder="Name, phone, contract, PayG or IMEI" autocomplete="off">
+    <button class="tf-btn tf-btn--navy" type="submit">Search</button>
   </form>
-  <p class="text-muted">{{ result_count }} record{{ result_count|pluralize }}</p>
-  <section class="ops-list" aria-label="{{ portfolio_title }} portfolio records">
+  {% if query %}<p class="tf-sub" role="status">{{ result_count }} result{{ result_count|pluralize }} for “{{ query }}”. <a class="tf-link" href="?portfolio={{ portfolio_filter }}">Clear</a></p>{% endif %}
+  <section class="tf-card tf-card--flush tf-rows" aria-label="Customers">
   {% for contract in contracts %}
-    <a class="portfolio-record ops-row" href="{% url 'contract_detail' contract.id %}" data-tenga-component="TengaRecordRow">
-      <span class="portfolio-record__main"><strong>{{ contract.customer_name }}</strong><small>{{ contract.display_number|default:"Upya number pending" }} · {{ contract.deal_name|default:"Device" }}</small><small>IMEI {{ contract.imei_number|default:"Not captured" }}</small></span>
-      <span class="portfolio-record__state"><strong>{% if contract.device_lock_profile %}{{ contract.device_lock_profile.get_lock_status_display }}{% elif contract.application.payment_contract %}{{ contract.application.payment_contract.device_lock_status|title }}{% else %}Unknown{% endif %}</strong><small>{% if contract.application.payment_contract %}{{ contract.application.payment_contract.get_status_display }} · Paid MWK {{ contract.application.payment_contract.amount_paid|floatformat:0|intcomma }}{% else %}Payment state unavailable{% endif %}</small></span>
-      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    {% with pc=contract.application.payment_contract device=contract.device_lock_profile|device_state %}
+    <a class="tf-row tf-row--record" href="{% url 'contract_detail' contract.id %}" data-testid="customer-row">
+      <span class="tf-avatar" aria-hidden="true">{{ contract.customer_name|default:"?"|slice:":1"|upper }}</span>
+      <span class="tf-row__body"><strong>{{ contract.customer_name }}</strong><small><span class="tf-mono">{{ contract.display_number|default:"Upya number pending" }}</span></small><small>{{ contract.deal_name|default:"Phone" }}{% if contract.imei_number %} · IMEI {{ contract.imei_number|mask_id:4 }}{% endif %}</small></span>
+      <span class="tf-row__end">
+        {% if pc %}<span class="tf-chip tf-chip--{% if pc.status == 'active' or pc.status == 'completed' %}success{% elif pc.status == 'overdue' %}action{% elif pc.status == 'locked' %}danger{% endif %}">{% if pc.status == 'active' %}Up to date{% elif pc.status == 'overdue' %}Behind{% else %}{{ pc.get_status_display }}{% endif %}</span>{% endif %}
+        <small>Phone: {{ device.title|lower }}</small>
+      </span>
     </a>
-  {% empty %}{% include "partials/tenga/empty_state.html" with title="No portfolio records" message="No issued financed devices match this filter." only %}{% endfor %}
+    {% endwith %}
+  {% empty %}
+    {% if query %}{% include "flow/_empty.html" with title="No match" message="Try the customer's name, phone number, contract number or IMEI." %}
+    {% else %}{% include "flow/_empty.html" with title="No customers here" message="Customers appear after the phone is handed over and the deposit is confirmed." %}{% endif %}
+  {% endfor %}
   </section>
-</main></div>
+  {% include "flow/_pager.html" %}
+</div>
 {% endblock %}

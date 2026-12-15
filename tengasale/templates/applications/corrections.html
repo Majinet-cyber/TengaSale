@@ -1,54 +1,35 @@
 {% extends "base/base.html" %}
-{% load static %}
 
 {% block page_title %}Sent Back{% endblock %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/tengasale.css' %}">
+<div class="tf tf--narrow">
+  <a href="{% url 'needs_edit_applications' %}" class="soft-back"><span class="soft-back-icon" aria-hidden="true">&larr;</span><span>Follow-ups</span></a>
+  <header class="tf-head"><div class="tf-head__text">
+    <h1>Application sent back</h1>
+    <p class="tf-sub">{{ app.customer_name|default:"Customer" }} · {{ app.application_number|default:app.id }}</p>
+  </div></header>
 
-<a href="{% url 'active_applications' %}" class="soft-back">
-    <span class="soft-back-icon">&larr;</span>
-    <span>Back</span>
-</a>
+  {% if app.correction_notes %}<p class="tf-note tf-note--warn"><span><strong>Reviewer’s note:</strong> {{ app.correction_notes }}</span></p>{% endif %}
 
-<h1 class="greeting">Application sent back</h1>
+  <h2>Review these fields</h2>
+  <p class="tf-sub">Fix only what is listed, then send the application back. Everything else is saved.</p>
+  {% if corrections %}
+  <section class="tf-card tf-card--flush tf-rows" aria-label="Fields to fix">
+    {% for correction in corrections %}
+    <a class="tf-row" href="{{ correction.url }}"><i class="bi bi-pencil-square tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>{{ correction.label }}</strong>{% if correction.note %}<small>{{ correction.note }}</small>{% endif %}</span><span class="tf-fix">Edit</span></a>
+    {% endfor %}
+  </section>
+  {% elif correction_labels %}
+  <section class="tf-card tf-card--flush tf-rows" aria-label="Fields to fix">
+    {% for label in correction_labels %}
+    <a class="tf-row" href="{{ edit_url }}"><i class="bi bi-pencil-square tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>{{ label }}</strong></span><span class="tf-fix">Edit</span></a>
+    {% endfor %}
+  </section>
+  {% else %}
+  <section class="tf-card"><p>No specific fields were selected. Check the application details before sending it back.</p></section>
+  {% endif %}
 
-<div class="card">
-    <h2>Review these fields</h2>
-    <p class="text-muted">Fix only the fields listed below, then resubmit the application.</p>
-    {% if corrections %}
-        <div class="merchant-correction-list">
-            {% for correction in corrections %}
-                <div class="merchant-correction-item">
-                    <div>
-                        <strong>{{ correction.label }}</strong>
-                        {% if correction.note %}<span>{{ correction.note }}</span>{% endif %}
-                    </div>
-                    <a href="{{ correction.url }}" class="merchant-correction-edit">Edit</a>
-                </div>
-            {% endfor %}
-        </div>
-    {% elif correction_labels %}
-        <div class="merchant-correction-list">
-            {% for label in correction_labels %}
-                <div class="merchant-correction-item">
-                    <strong>{{ label }}</strong>
-                    <a href="{{ edit_url }}" class="merchant-correction-edit">Edit</a>
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p>No specific fields were selected. Review the application details before resubmitting.</p>
-    {% endif %}
+  <p class="tf-actions"><a href="{{ edit_url }}" class="tf-btn">Continue editing</a></p>
 </div>
-
-{% if app.correction_notes %}
-    <div class="card">
-        <h2>Underwriter notes</h2>
-        <p>{{ app.correction_notes }}</p>
-    </div>
-{% endif %}
-
-<a href="{{ edit_url }}" class="new-application-button">Continue editing</a>
-
 {% endblock %}

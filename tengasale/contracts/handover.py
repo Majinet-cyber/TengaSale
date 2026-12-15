@@ -138,8 +138,8 @@ def readiness(contract) -> Readiness:
     r.checks.append(Check("warranty", "Warranty checked", bool(contract.warranty_checked),
                           "Check the warranty."))
     lock_ok, lock_ev = _lock_confirmed(contract, demo, manual)
-    r.checks.append(Check("lock", "Device lock confirmed", lock_ok,
-                          "Waiting for device lock confirmation.", lock_ev))
+    r.checks.append(Check("lock", "Device control confirmed", lock_ok,
+                          "Waiting for the device provider to confirm.", lock_ev))
     dep_ok, dep_ev = _deposit_confirmed(contract, application, demo, manual)
     r.checks.append(Check("deposit", "Deposit received", dep_ok,
                           "Waiting for the deposit to be confirmed.", dep_ev))

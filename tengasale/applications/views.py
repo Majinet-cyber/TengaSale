@@ -18,6 +18,7 @@ from geography.data import address_directory
 
 from deals.brand_utils import BRAND_STATIC_LOGOS, brand_logo_url, canonical_brand, get_brand_logo, ordered_brand_names
 
+from .lifecycle import journey
 from .forms import (
     CustomerDetailsForm,
     KYCForm,
@@ -178,6 +179,10 @@ def new_application(request):
         return render(request, "merchants/agreement_required.html", {"merchant": merchant})
 
     app = _get_or_create_blank_draft(request.user)
+    # A phone picked on Deals is only a suggestion: the device step checks and prices it again.
+    deal, term = request.GET.get("deal", ""), request.GET.get("term", "")
+    if deal.isdigit():
+        request.session["preferred_deal"] = {"app": app.id, "deal": int(deal), "term": int(term) if term.isdigit() else None}
     return redirect("edit_customer_details", app_id=app.id)
 
 
@@ -466,10 +471,15 @@ def choose_device(request, app_id):
 
         messages.error(request, form_error)
 
+    preferred = request.session.get("preferred_deal") or {}
+    if app.deal_id or preferred.get("app") != app.id:
+        preferred = {}
     return render(
         request,
         "applications/choose_device.html",
         {
+            "preselect_deal": app.deal_id or preferred.get("deal") or "",
+            "preselect_term": (app.term_months if app.deal_id else preferred.get("term")) or "",
             "app": app,
             "deals": deals,
             "deal_options": deal_options,
@@ -1010,6 +1020,7 @@ def application_detail(request, app_id):
             "is_post_approval": is_post_approval,
             "is_read_only_completed": app.is_read_only_record,
             "next_step_label": next_step_label,
+            "journey": journey(app),
         },
     )
 
@@ -1033,27 +1044,80 @@ def filtered_application_queryset(request, statuses):
     return apps.order_by("-created_at"), query
 
 
+REVIEW_STATUSES = ["submitted", "pending_review", "resubmitted", "under_review"]
+CORRECTION_STATUSES = ["correction_requested", "sent_back"]
+APPROVED_STATUSES = [
+    "approved", "approved_pending_device_lock", "imei_required", "device_locked", "contract_terms",
+    "contract_signature", "imei_entry", "contract_creating", "warranty_check", "locking", "deposit_pending",
+]
+COMPLETED_STATUSES = ["contract_complete", "completed", "active_contract"]
+CLOSED_STATUSES = ["rejected", "cancelled"]
+LIST_PAGE_SIZE = 20
+
+
+def _application_tabs(request, drafts_only):
+    from django.db.models import Count
+
+    mine = FinancingApplication.objects.filter(created_by=request.user)
+    by_status = dict(mine.order_by().values_list("status").annotate(n=Count("pk")))
+    drafts = saved_drafts(mine).count()
+    submitted = sum(n for s, n in by_status.items() if s not in MERCHANT_DRAFT_STATUSES)
+    route = request.resolver_match.url_name
+
+    def tab(label, name, count, *, suffix="", current=None):
+        return {"label": label, "url": reverse(name) + suffix, "count": count,
+                "current": route == name if current is None else current}
+
+    def total(statuses):
+        return sum(by_status.get(s, 0) for s in statuses)
+
+    return [
+        tab("All", "all_applications", drafts + submitted),
+        tab("Drafts", "active_applications", drafts, suffix="?view=drafts", current=drafts_only),
+        tab("Active", "active_applications", total(ACTIVE_STATUSES), current=route == "active_applications" and not drafts_only),
+        tab("Follow-ups", "needs_edit_applications", total(CORRECTION_STATUSES)),
+        tab("In review", "pending_applications", total(REVIEW_STATUSES)),
+        tab("Approved", "approved_applications", total(APPROVED_STATUSES)),
+        tab("Completed", "completed_applications", total(COMPLETED_STATUSES)),
+        tab("Declined", "rejected_applications", total(CLOSED_STATUSES)),
+    ]
+
+
 @merchant_required
-def application_list(request, title, explanation, statuses):
+def application_list(request, title, explanation, statuses, *, drafts_only=False):
+    from urllib.parse import urlencode
+
+    from django.core.paginator import Paginator
+
     apps, query = filtered_application_queryset(request, statuses)
+    if drafts_only:
+        apps = saved_drafts(apps)
+    page = Paginator(apps, LIST_PAGE_SIZE).get_page(request.GET.get("page"))
+    keep = {k: v for k, v in (("view", "drafts" if drafts_only else ""), ("q", query)) if v}
     return render(
         request,
         "applications/list.html",
-        {"apps": apps, "title": title, "explanation": explanation, "query": query},
+        {"apps": page.object_list, "page": page, "pager_query": urlencode(keep), "title": title,
+         "explanation": explanation, "query": query, "drafts_only": drafts_only,
+         "app_tabs": _application_tabs(request, drafts_only)},
     )
+
+
+@merchant_required
+def all_applications(request):
+    """One search across every stage: name, phone, national ID, application, contract or IMEI."""
+    statuses = {value for value, _label in FinancingApplication._meta.get_field("status").choices}
+    return application_list(request, "Applications", "", statuses - {"draft", "started"})
 
 
 @merchant_required
 def active_applications(request):
     if request.GET.get("view") == "drafts":
-        apps, query = filtered_application_queryset(request, MERCHANT_DRAFT_STATUSES)
-        return render(request, "applications/list.html", {
-            "apps": saved_drafts(apps), "title": "Drafts", "drafts_only": True, "query": query,
-        })
+        return application_list(request, "Drafts", "", MERCHANT_DRAFT_STATUSES, drafts_only=True)
     return application_list(
         request,
         "Active",
-        "Applications that can still move through the merchant workflow.",
+        "Applications that are still moving.",
         ACTIVE_STATUSES,
     )
 
@@ -1084,18 +1148,7 @@ def approved_applications(request):
         request,
         "Approved",
         "Approved applications ready for contract completion.",
-        [
-            "approved",
-            "approved_pending_device_lock",
-            "device_locked",
-            "contract_terms",
-            "contract_signature",
-            "imei_entry",
-            "contract_creating",
-            "warranty_check",
-            "locking",
-            "deposit_pending",
-        ],
+        APPROVED_STATUSES,
     )
 
 

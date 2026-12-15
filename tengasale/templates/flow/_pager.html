@@ -1,0 +1,5 @@
+{% if page.paginator.num_pages > 1 %}<nav class="tf-pager" aria-label="Pages">
+  {% if page.has_previous %}<a class="tf-btn tf-btn--quiet" href="?{% if pager_query %}{{ pager_query }}&amp;{% endif %}page={{ page.previous_page_number }}">Previous</a>{% else %}<span></span>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="tf-btn tf-btn--quiet" href="?{% if pager_query %}{{ pager_query }}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% else %}<span></span>{% endif %}
+</nav>{% endif %}

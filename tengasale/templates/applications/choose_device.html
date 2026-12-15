@@ -275,9 +275,9 @@
         clearTimeout(timer); timer = setTimeout(requestQuote, 250);
     });
     form.addEventListener("submit", function (e) { if (!hiddenDeal.value || continueBtn.disabled) { e.preventDefault(); } });
-    var previous = deals.find(function (d) { return String(d.id) === "{{ app.deal_id|default_if_none:'' }}"; });
+    var previous = deals.find(function (d) { return String(d.id) === "{{ preselect_deal }}"; });
     if (previous) {
-        term = Number("{{ app.term_months|default_if_none:'' }}");
+        term = Number("{{ preselect_term }}");
         var brandBtn = Array.from(document.querySelectorAll("[data-brand]")).find(function (b) { return b.dataset.brand === previous.brand; });
         if (brandBtn) {
             brandBtn.click();

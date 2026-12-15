@@ -4,52 +4,47 @@
 {% block page_title %}Notifications — TengaSale{% endblock %}
 
 {% block content %}
-<div class="ts-page-header">
-    <h1 class="ts-page-header__title">Notifications</h1>
-    <span class="ts-badge ts-badge--orange">{{ unread_count }} unread</span>
-</div>
-
-{% if unread_count %}
-<form method="post" action="{% url 'notifications_mark_all_read' %}">
-    {% csrf_token %}
+<div class="tf tf--narrow">
+<header class="tf-head">
+  <div class="tf-head__text"><h1>Notifications</h1><p class="tf-sub" role="status">{% if unread_count %}{{ unread_count }} unread{% else %}You are up to date{% endif %}</p></div>
+  {% if unread_count %}
+  <form method="post" action="{% url 'notifications_mark_all_read' %}">{% csrf_token %}
     <input type="hidden" name="next" value="{% url 'notifications_list' %}">
-    <button type="submit" class="btn btn-outline notif-mark-all">
-        Mark all as read
-    </button>
-</form>
-{% endif %}
+    <button type="submit" class="tf-btn tf-btn--quiet">Mark all as read</button>
+  </form>
+  {% endif %}
+</header>
 
-<div class="notif-list">
-{% for notif in notifications %}
-    <div class="notif-card {% if not notif.is_read %}notif-card--unread{% endif %}">
-        <div class="notif-card__dot notif-dot--{{ notif.level }}"></div>
-        <div class="notif-card__body">
-            <div class="notif-card__title">{{ notif.title }}</div>
-            {% if notif.body %}
-                <div class="notif-card__sub">{{ notif.body }}</div>
-            {% endif %}
-            <div class="notif-card__meta">{{ notif.created_at|timesince }} ago</div>
-        </div>
-        <div class="notif-card__actions">
-            {% if notif.link %}
-                <a href="{{ notif.link }}" class="btn btn-outline btn-sm">View</a>
-            {% endif %}
-            {% if not notif.is_read %}
-                <form method="post" action="{% url 'notification_mark_read' notif.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{% url 'notifications_list' %}">
-                    <button type="submit" class="btn btn-ghost btn-sm">Dismiss</button>
-                </form>
-            {% endif %}
-        </div>
-    </div>
+<nav class="tf-tabs" aria-label="Notification filters">
+  {% for key, label in filters %}<a href="{% if key %}?group={{ key }}{% else %}{% url 'notifications_list' %}{% endif %}" {% if key == group %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+
+{% regroup notifications by day as days %}
+{% for day in days %}
+<h2>{{ day.grouper }}</h2>
+<section class="tf-card tf-card--flush tf-rows" aria-label="{{ day.grouper }}">
+  {% for notif in day.list %}
+  <article class="tf-note-item {% if notif.unread %}is-unread{% endif %}">
+    {% if notif.link %}
+    <form method="post" action="{% url 'notification_open' notif.pk %}" class="tf-note-item__open">{% csrf_token %}
+      <button type="submit" class="tf-row tf-row--button">
+    {% else %}<div class="tf-row">{% endif %}
+        <i class="bi {{ notif.icon }} tf-row__icon" aria-hidden="true"></i>
+        <span class="tf-row__body"><strong>{% if notif.unread %}<span class="tf-sr">Unread: </span>{% endif %}{{ notif.title }}</strong>{% if notif.body %}<small>{{ notif.body }}</small>{% endif %}<small>{{ notif.created_at|date:"H:i" }}</small></span>
+        {% if notif.link %}<i class="bi bi-chevron-right" aria-hidden="true"></i>{% endif %}
+    {% if notif.link %}</button></form>{% else %}</div>{% endif %}
+    {% if notif.unread %}
+    <form method="post" action="{% url 'notification_mark_read' notif.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="tf-iconbtn" aria-label="Mark “{{ notif.title }}” as read" title="Mark as read"><i class="bi bi-check2" aria-hidden="true"></i></button>
+    </form>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
 {% empty %}
-    <div class="ts-empty-state">
-        <div class="ts-empty-state__icon">
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-        </div>
-        <p>No notifications yet.</p>
-    </div>
+<section class="tf-card">{% if group %}{% include "flow/_empty.html" with title="Nothing in this view" message="Choose All to see every notification." %}{% else %}{% include "flow/_empty.html" with title="No notifications yet" message="Reviews, deposits and phone updates will appear here." %}{% endif %}</section>
 {% endfor %}
+{% include "flow/_pager.html" %}
 </div>
 {% endblock %}

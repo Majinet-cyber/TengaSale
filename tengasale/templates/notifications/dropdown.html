@@ -8,7 +8,7 @@
     </div>
     <div class="notif-dropdown__list">
     {% for notif in notifications %}
-        <div class="notif-drop-item {% if not notif.is_read %}notif-drop-item--unread{% endif %}">
+        <div class="notif-drop-item {% if notif.unread %}notif-drop-item--unread{% endif %}">
             <div class="notif-drop-item__dot notif-dot--{{ notif.level }}"></div>
             <div class="notif-drop-item__body">
                 <div class="notif-drop-item__title">{{ notif.title }}</div>

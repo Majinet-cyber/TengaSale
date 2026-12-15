@@ -1,115 +1,57 @@
 {% extends "base/base.html" %}
-{% load ts_filters %}
+{% load ts_filters tenga_flow %}
 
-{% block page_title %}Contract Progress{% endblock %}
+{% block page_title %}Phone setup{% endblock %}
 
 {% block content %}
-
-<h1 class="greeting">Contract Progress</h1>
-
-{% include "contracts/_handover_checklist.html" %}
-
-{% comment %}Replaced by the handover step circles above.{% endcomment %}
-<div class="card ts-slide-up" style="border-left: 4px solid #ff5a00; margin-bottom: 16px;">
-    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-        <div>
-            <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:.5px;">Contract Number</div>
-            {% if contract.contract_number %}
-                <div style="font-size:22px; font-weight:700; color:#ff5a00; letter-spacing:1px; font-family:monospace;">{{ contract.display_number|default:"Upya number pending" }}</div>
-            {% else %}
-                <div style="font-size:14px; color:#aaa;">Generating...</div>
-            {% endif %}
-        </div>
-        {% if contract.payg_number %}
-        <div style="border-left:1px solid #eee; padding-left:12px;">
-            <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:.5px;">PayG Number</div>
-            <div style="font-size:18px; font-weight:700; color:#ff5a00; font-family:monospace;">{{ contract.payg_number }}</div>
-        </div>
-        {% elif contract.phone_locked or contract.status == 'locked' or contract.status == 'deposit_pending' %}
-        <div style="border-left:1px solid #eee; padding-left:12px;">
-            <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:.5px;">PayG Number</div>
-            <div style="font-size:14px; font-weight:600; color:#d97706;">PAYG pending device lock</div>
-        </div>
-        {% endif %}
-        {% if contract.imei_number %}
-        <div style="border-left:1px solid #eee; padding-left:12px;">
-            <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:.5px;">IMEI</div>
-            <div style="font-size:14px; font-weight:600; font-family:monospace;">{{ contract.imei_number }}</div>
-        </div>
-        {% endif %}
-        {% if contract.customer_name %}
-        <div style="border-left:1px solid #eee; padding-left:12px;">
-            <div style="font-size:11px; color:#888; text-transform:uppercase; letter-spacing:.5px;">Customer</div>
-            <div style="font-size:14px; font-weight:600;">{{ contract.customer_name }}</div>
-        </div>
-        {% endif %}
+<div class="tf tf--narrow" data-testid="activation-workspace">
+  <header class="tf-head">
+    <div class="tf-head__text">
+      <h1>{{ contract.customer_name|default:"Phone setup" }}</h1>
+      <p class="tf-sub">{{ contract.deal_name|default:"Phone" }} · <span class="tf-mono">{{ contract.display_number|default:"Upya number pending" }}</span></p>
     </div>
-    {% if contract.payg_number %}
-    <div style="margin-top:10px; padding-top:10px; border-top:1px solid #f5f5f5;">
-        <span style="font-size:12px; color:#555;">Customer payment: </span>
-        <a href="{{ contract.payment_url }}" style="font-size:12px; color:#ff5a00; font-weight:600;" target="_blank" rel="noopener">
-            {{ contract.payment_url }}
-        </a>
-    </div>
-    {% endif %}
-</div>
+    {% if handover.demo %}<span class="tf-demo">Demo · no real payment or device commands</span>{% endif %}
+  </header>
 
+  {% include "contracts/_handover_checklist.html" %}
 
-<form method="post" class="ts-stagger" style="display:flex; flex-direction:column; gap:12px;">
+  {# The one thing the merchant can do now. #}
+  <form method="post" class="tf-actions" data-single-submit>
     {% csrf_token %}
     {% if not contract.warranty_checked %}
-        <button class="action-btn-large secondary" name="action" value="warranty">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <span class="btn-label">Mark Warranty Checked</span>
-        </button>
+      <button class="tf-btn" type="submit" name="action" value="warranty">Mark warranty checked</button>
     {% elif not contract.phone_locked and handover.manual_allowed %}
-        <button class="action-btn-large secondary" name="action" value="locked">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span class="btn-label">{% if handover.demo %}Simulate device lock (demo){% else %}Mark device locked{% endif %}</span>
-        </button>
+      <button class="tf-btn" type="submit" name="action" value="locked">{% if handover.demo %}Simulate device lock (demo){% else %}Mark device locked{% endif %}</button>
     {% elif not contract.deposit_paid %}
-        <div class="card" style="background:#fff8f5; border:1.5px solid var(--ts-orange-border); margin:0;">
-            <p style="margin:0 0 8px; font-size:14px; color:#374151; font-weight:600;">Device locked. Deposit payment required.</p>
-            <p style="margin:0 0 12px; font-size:22px; font-weight:900; color:#ff5a00;">{% if pricing_complete %}{{ deposit_due|mwk_if }}{% else %}Pending pricing{% endif %}</p>
-            {% if contract.deposit_payment_status and contract.deposit_payment_status != 'not_started' %}
-            <p style="font-size:12px; color:#d97706; margin:0 0 8px;">
-                Payment status: <strong>{{ contract.get_deposit_payment_status_display }}</strong>
-            </p>
-            {% endif %}
-        </div>
-        <a href="/pay/?contract={{ contract.display_number|urlencode }}&payg={{ contract.payg_number|default:''|urlencode }}&payment_type=deposit" class="action-btn-large primary activation-pay-cta">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-            <span class="btn-label">PAY DEPOSIT</span>
-        </a>
-        {% if contract.payg_number %}
-        <a href="{{ contract.payment_url }}" class="action-btn-large secondary" target="_blank">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-            <span class="btn-label">Customer Payment Link</span>
-        </a>
-        {% endif %}
-        {% if handover.manual_allowed %}
-        <button class="action-btn-large outline" name="action" value="deposit" style="font-size:12px; min-height:40px; opacity:.7;">
-            <span class="btn-label">{% if handover.demo %}Simulate deposit (demo){% else %}Mark paid manually{% endif %}</span>
-        </button>
-        {% endif %}
-    {% else %}
-        <a href="{% url 'contract_complete' contract.id %}" class="action-btn-large primary">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-            <span class="btn-label">Contract Complete</span>
-        </a>
+      <a href="/pay/?contract={{ contract.display_number|urlencode }}&amp;payg={{ contract.payg_number|default:''|urlencode }}&amp;payment_type=deposit" class="tf-btn activation-pay-cta">Pay deposit{% if pricing_complete %} · {{ deposit_due|mwk_if }}{% endif %}</a>
+      {% if handover.manual_allowed %}<button class="tf-btn tf-btn--quiet" type="submit" name="action" value="deposit">{% if handover.demo %}Simulate deposit (demo){% else %}Mark paid manually{% endif %}</button>{% endif %}
+    {% elif contract.status == "complete" %}
+      <a href="{% url 'contract_complete' contract.id %}" class="tf-btn">See the completed contract</a>
     {% endif %}
-</form>
+  </form>
+  {% if contract.warranty_checked and not contract.deposit_paid %}
+    {% if not pricing_complete %}<p class="tf-note tf-note--warn">Pending pricing. HQ needs to complete this plan before the deposit can be paid.</p>
+    {% elif contract.deposit_payment_status and contract.deposit_payment_status != 'not_started' %}
+    <p class="tf-note {% if contract.deposit_payment_status in 'failed,expired,amount_mismatch' %}tf-note--danger{% endif %}"><span>Deposit: <strong>{{ contract.get_deposit_payment_status_display }}</strong>{% if contract.deposit_payment_status in 'failed,expired' %}. Nothing was taken. You can try again.{% endif %}</span></p>
+    {% endif %}
+  {% endif %}
 
-{% if show_lock_diagnostics %}
-{% include "device_lock/lock_card_partial.html" with lock_profile=lock_profile lock_readiness=lock_readiness can_control_lock=False show_internal_details=True %}
-{% elif lock_profile %}
-<div class="card" style="margin-bottom:16px;">
-  <p style="margin:0; font-size:14px; color:#64748b;">Device protection: {% if lock_profile.lock_status == 'locked' %}Active{% elif lock_profile.lock_status in 'enrolled,active,unlocked' %}Enrolled{% else %}Device setup pending{% endif %}</p>
-</div>
-{% else %}
-<div class="card" style="margin-bottom:16px;">
-  <p style="margin:0; font-size:14px; color:#64748b;">Device protection not yet synced.</p>
-</div>
-{% endif %}
+  <section class="tf-card" aria-labelledby="device-title" data-testid="device-control">
+    <div class="tf-section"><h2 id="device-title">Device control</h2><span class="tf-chip tf-chip--{{ device_control.tone }}">{{ device_control.title }}</span></div>
+    <p class="tf-sub">{{ device_control.text }}</p>
+    {% if device_control.synced_at %}<p class="tf-sub">Last confirmed {{ device_control.synced_at|date:"j M Y, H:i" }}.</p>{% endif %}
+    {% if device_control.simulated %}<span class="tf-demo">Simulated provider</span>{% endif %}
+  </section>
+  {% if show_lock_diagnostics %}
+  {% include "device_lock/lock_card_partial.html" with lock_profile=lock_profile lock_readiness=lock_readiness can_control_lock=False show_internal_details=True %}
+  {% endif %}
 
+  <dl class="tf-card tf-facts">
+    {% if contract.payg_number %}<div><dt>PayG number</dt><dd class="tf-mono">{{ contract.payg_number }}</dd></div>
+    {% elif contract.phone_locked or contract.status == 'locked' or contract.status == 'deposit_pending' %}<div><dt>PayG number</dt><dd>Pending device confirmation</dd></div>{% endif %}
+    {% if contract.imei_number %}<div><dt>IMEI</dt><dd class="tf-mono">{{ contract.imei_number }}</dd></div>{% endif %}
+    <div><dt>Deposit</dt><dd>{% if pricing_complete %}{{ contract.deposit_amount|mwk_if }}{% else %}Pending pricing{% endif %}</dd></div>
+    {% if contract.payg_number %}<div><dt>Customer payment link</dt><dd><a class="tf-link" href="{{ contract.payment_url }}" target="_blank" rel="noopener">Open link</a></dd></div>{% endif %}
+  </dl>
+</div>
 {% endblock %}

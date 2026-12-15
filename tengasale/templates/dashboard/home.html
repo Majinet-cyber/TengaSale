@@ -1,5 +1,5 @@
 {% extends "base/base.html" %}
-{% load static ts_filters %}
+{% load static ts_filters tenga_flow %}
 
 {% block page_title %}Home{% endblock %}
 
@@ -8,84 +8,87 @@
 {% endblock %}
 
 {% block content %}
-<div class="merchant-dashboard-shell ops-shell staff-desk" data-tenga-component="TengaAppShell">
-  <div class="merchant-shell ops-main">
-    <section class="merchant-greeting" aria-label="Greeting">
-      <div>
+<div class="tf tf-home" data-tenga-component="TengaAppShell">
+
+  <section class="tf-hero" aria-label="Greeting" data-testid="merchant-greeting">
+    <div class="tf-hero__top">
+      <div class="tf-hero__who">
         <h1 class="merchant-greeting-title">Hi, {{ request.user.first_name|default:request.user.username }}</h1>
-        {% with merchant=request.user.merchant_set.first %}
-          {% if merchant %}
-            <p class="merchant-greeting-sub">{{ merchant.business_name|default:"Merchant" }}{% if progress.sales_week %} · {{ progress.sales_week }} sale{{ progress.sales_week|pluralize }} this week{% endif %}{% if progress.streak >= 2 %} · <strong data-testid="sales-streak">{{ progress.streak }}-day streak</strong>{% endif %}</p>
-          {% else %}
-            <p class="merchant-greeting-sub">Merchant{% if progress.sales_week %} · {{ progress.sales_week }} sale{{ progress.sales_week|pluralize }} this week{% endif %}{% if progress.streak >= 2 %} · <strong data-testid="sales-streak">{{ progress.streak }}-day streak</strong>{% endif %}</p>
-          {% endif %}
-        {% endwith %}
+        <p class="tf-hero__sub">{{ merchant_profile.business_name|default:"Merchant" }}{% if merchant_profile.location %} · {{ merchant_profile.location }}{% endif %}{% if progress.streak >= 2 %} · <strong data-testid="sales-streak">{{ progress.streak }}-day streak</strong>{% endif %}</p>
       </div>
-
-    </section>
-
-    {% with merchant=request.user.merchant_set.first %}
-      {% if merchant and not merchant.has_signed_agreement %}
-        <p class="dashboard-notice" role="status">Sign your Merchant Agreement to start applications.
-          <a href="{% url 'merchant_agreement_sign' %}" class="dashboard-notice__action">Sign now</a></p>
-      {% endif %}
-    {% endwith %}
-
-    <div class="merchant-cta-wrap">
-      <a href="{% url 'new_application' %}"
-         class="primary-contract-btn primary-big-action"
-         aria-label="Start a new application"
-         data-testid="merchant-new-app-btn">
-        <span class="primary-contract-btn__icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>
-        <span class="primary-contract-btn__label">NEW APPLICATION</span>
-        <span class="primary-contract-btn__arrow" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
-      </a>
+      {% if is_business_hours %}<span class="tf-open is-open" title="{{ business_hours_label }}">Reviews open</span>{% endif %}
     </div>
-
-    {% if urgent_case %}
-    <a class="mh-urgent" href="{{ urgent_case.url }}" data-testid="merchant-urgent-case">
-      <span class="mh-urgent__body">
-        <strong class="mh-urgent__action">{{ urgent_case.action }}</strong>
-        <span class="mh-urgent__who">{{ urgent_case.app.customer_name|default:"Customer" }} · {{ urgent_case.app.application_number }}</span>
-        {% if urgent_case.reason %}<span class="mh-urgent__why">{{ urgent_case.reason }}</span>{% endif %}
-      </span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    {% if momentum.enabled %}
+    <a class="tf-hero__level" href="{% url 'momentum' %}" data-testid="merchant-momentum">
+      <strong>{{ momentum.level }}</strong><span class="tf-num">{{ momentum.points }} points</span>
+      <span>{% if momentum.next_level %}{{ momentum.to_next }} to {{ momentum.next_level.name }}{% else %}Highest level reached{% endif %}</span>
     </a>
-    {% endif %}
-    <style>
-      .mh-urgent{display:flex;align-items:center;gap:12px;min-height:72px;margin:12px 0 0;padding:14px 16px;background:#fff;border:1.5px solid #ff7028;border-radius:16px;color:#142339;text-decoration:none}
-      .mh-urgent__body{flex:1;display:grid;gap:2px;min-width:0}
-      .mh-urgent__action{font-size:17px;font-weight:750}
-      .mh-urgent__who{font-size:14px;color:#465970;overflow-wrap:anywhere}
-      .mh-urgent__why{font-size:14px;color:#78380d}
-      .mh-urgent svg{width:22px;height:22px;fill:none;stroke:#142339;stroke-width:2;flex:0 0 auto}
-    </style>
+    <span class="tf-hero__cloth">{% weave momentum_seed momentum.activations momentum.cloth_total "Your cloth: one tile for each verified activation" columns=12 %}</span>
+    {% else %}<span class="tf-hero__cloth" aria-hidden="true">{% weave momentum_seed 12 12 %}</span>{% endif %}
+  </section>
 
-    <div class="work-groups"><div>
-    <h2 class="dashboard-section-title">Applications</h2>
-    <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Applications">
-      {% url 'active_applications' as active_url %}
-      {% include "partials/dashboard_menu_row.html" with href=active_url|add:"?view=drafts" icon="bi-pencil-square" label="Drafts" value=draft_count only %}
-      {% include "partials/dashboard_menu_row.html" with href=active_url icon="bi-broadcast" icon_class="signal-active" label="Active" value=active_count only %}
-      {% url 'needs_edit_applications' as followups_url %}
-      {% include "partials/dashboard_menu_row.html" with href=followups_url icon="bi-arrow-return-left" icon_class="signal-pending" label="Follow-ups" value=correction_count testid="merchant-row-followups" only %}
-      {% url 'completed_applications' as completed_url %}
-      {% include "partials/dashboard_menu_row.html" with href=completed_url icon="bi-check2" label="Completed" value=completed_count icon_class="ts-dashboard-menu-icon--green" only %}
-      {% url 'rejected_applications' as rejected_url %}
-      {% include "partials/dashboard_menu_row.html" with href=rejected_url icon="bi-archive" icon_class="signal-neutral" label="Archived or declined" value=archived_rejected_count only %}
-    </nav>
+  {% if merchant_profile and not merchant_profile.has_signed_agreement %}
+  <p class="tf-note tf-note--warn" role="status"><span>Sign your Merchant Agreement to start applications. <a href="{% url 'merchant_agreement_sign' %}">Sign now</a></span></p>
+  {% endif %}
 
-    </div><div>
-    <h2 class="dashboard-section-title">Tools</h2>
-    <nav class="ts-dashboard-menu-list action-card ops-list" aria-label="Tools">
-      {% url 'all_deals' as deals_url %}
-      {% include "partials/dashboard_menu_row.html" with href=deals_url icon="bi-phone" label="Deals" supporting="Phones and prices from HQ" testid="merchant-row-deals" only %}
-      {% url 'earnings_home' as earnings_url %}
-      {% include "partials/dashboard_menu_row.html" with href=earnings_url icon="bi-wallet2" icon_class="signal-money" label="Earnings" supporting="Commissions and payouts" testid="merchant-row-earnings" only %}
-      {% url 'merchant_portfolio' as portfolio_url %}
-      {% include "partials/dashboard_menu_row.html" with href=portfolio_url icon="bi-collection" label="Customers" supporting="Financed phones and payments" only %}
-    </nav>
-    </div></div>
+  <a href="{% url 'new_application' %}" class="tf-cta" aria-label="Start a new application" data-testid="merchant-new-app-btn">
+    <span class="tf-cta__icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>
+    <span class="tf-cta__label">NEW APPLICATION</span>
+    <i class="bi bi-chevron-right tf-cta__arrow" aria-hidden="true"></i>
+  </a>
+
+  {% if urgent_case %}
+  <a class="tf-next" href="{{ urgent_case.url }}" data-testid="merchant-urgent-case">
+    <span class="tf-next__mark" aria-hidden="true"><i class="bi bi-arrow-return-right"></i></span>
+    <span class="tf-next__body">
+      <strong>{{ urgent_case.action }}</strong>
+      <span>{{ urgent_case.app.customer_name|default:"Customer" }} · {{ urgent_case.app.application_number }}</span>
+      {% if urgent_case.reason %}<span class="tf-next__why">{{ urgent_case.reason }}</span>{% endif %}
+    </span>
+    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+  </a>
+  {% endif %}
+
+  <div class="tf-grid tf-grid--2">
+    <div>
+      <div class="tf-section"><h2>Applications</h2><a href="{% url 'all_applications' %}">Search all</a></div>
+      <nav class="tf-card tf-card--flush tf-rows" aria-label="Applications">
+        <a class="tf-row" href="{% url 'active_applications' %}?view=drafts"><i class="bi bi-pencil-square tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Drafts</strong></span><span class="tf-count">{{ draft_count }}</span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+        <a class="tf-row" href="{% url 'active_applications' %}"><i class="bi bi-hourglass-split tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Active</strong></span><span class="tf-count">{{ active_count }}</span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+        <a class="tf-row" href="{% url 'needs_edit_applications' %}" data-testid="merchant-row-followups"><i class="bi bi-arrow-return-left tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Follow-ups</strong></span><span class="tf-count {% if correction_count %}tf-count--hot{% endif %}">{{ correction_count }}</span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+        <a class="tf-row" href="{% url 'completed_applications' %}"><i class="bi bi-check2-square tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Completed</strong></span><span class="tf-count">{{ completed_count }}</span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+        <a class="tf-row" href="{% url 'rejected_applications' %}"><i class="bi bi-archive tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Archived or declined</strong></span><span class="tf-count">{{ archived_rejected_count }}</span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+      </nav>
+
+      {% if recent_applications %}
+      <h2>Recent activity</h2>
+      <section class="tf-card tf-card--flush tf-rows" aria-label="Recent activity">
+        {% for app in recent_applications %}
+        <a class="tf-row" href="{% if app.is_read_only_record %}{% url 'application_detail' app.id %}{% else %}{{ app.get_continue_url }}{% endif %}">
+          <span class="tf-row__body"><strong>{{ app.customer_name|default:"Customer" }}</strong><small>{{ app.application_number }} · started {{ app.created_at|date:"j M" }}</small></span>
+          {% status_chip app %}
+        </a>
+        {% endfor %}
+      </section>
+      {% endif %}
+    </div>
+    <div>
+      {% if momentum.enabled %}
+      <div class="tf-section"><h2>This week</h2><a href="{% url 'momentum' %}">Momentum</a></div>
+      <section class="tf-card" aria-label="Weekly goal">
+        <p class="tf-goal__line"><b>{{ momentum.week.done }} of {{ momentum.week.target }} activations</b><span>{% if momentum.week.left %}{{ momentum.week.left }} to go{% else %}Goal reached{% endif %}</span></p>
+        <div class="tf-meter {% if not momentum.week.left %}tf-meter--done{% endif %}" role="progressbar" aria-label="Weekly goal" aria-valuemin="0" aria-valuemax="{{ momentum.week.target }}" aria-valuenow="{{ momentum.week.done }}"><span style="width:{{ momentum.week.percent }}%"></span></div>
+        {% if momentum.waiting %}<p class="tf-sub">{{ momentum.waiting }} more will count once the deposit is confirmed.</p>{% endif %}
+      </section>
+      {% endif %}
+
+      <h2>Tools</h2>
+      <nav class="tf-card tf-card--flush tf-rows" aria-label="Tools">
+        <a class="tf-row" href="{% url 'all_deals' %}" data-testid="merchant-row-deals"><i class="bi bi-phone tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Deals</strong><small>Phones and prices from HQ</small></span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+        <a class="tf-row" href="{% url 'merchant_portfolio' %}" data-testid="merchant-row-customers"><i class="bi bi-people tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Customers</strong><small>{{ device_financing_stats.total_financed_devices }} financed{% if device_financing_stats.overdue_contracts %} · {{ device_financing_stats.overdue_contracts }} behind{% endif %}</small></span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+        <a class="tf-row" href="{% url 'earnings_home' %}" data-testid="merchant-row-earnings"><i class="bi bi-wallet2 tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Earnings</strong><small class="action-row-value">{% if earnings_preview %}{{ earnings_preview.pending|mwk }} pending · {{ earnings_preview.paid|mwk }} paid{% else %}Commissions and payouts{% endif %}</small></span><i class="bi bi-chevron-right row-arrow" aria-hidden="true"></i></a>
+      </nav>
+    </div>
   </div>
 </div>
 {% endblock %}

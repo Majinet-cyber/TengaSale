@@ -1,67 +1,28 @@
 {% extends "base/base.html" %}
+{% load tenga_flow %}
 
 {% block page_title %}Application Submitted{% endblock %}
 
 {% block content %}
-
-<h1 class="greeting">
-    {% if app.merchant_status_key == "under_review" %}Application in review
-    {% elif app.merchant_status_key == "pending_review" %}Pending review
-    {% else %}{{ app.merchant_status_label }}{% endif %}
-</h1>
-
-<div class="card application-status-card submitted-status-card" style="padding:18px;gap:12px;">
-    <div>
-        {% if app.merchant_status_key == "under_review" %}
-            <h2 style="margin-bottom:6px;">We are reviewing this application</h2>
-            <p style="margin:0;color:#64748b;">A TengaSale underwriter has started the review.</p>
-        {% elif app.merchant_status_key == "pending_review" %}
-            <h2 style="margin-bottom:6px;">Application sent for review</h2>
-            <p style="margin:0;color:#64748b;">A TengaSale underwriter will pick it up soon and contact you if anything is needed.</p>
-        {% else %}
-            <h2 style="margin-bottom:6px;">{{ app.merchant_status_label }}</h2>
-            <p style="margin:0;color:#64748b;">Review the latest application status below.</p>
-        {% endif %}
+<div class="tf tf--narrow">
+  <section class="tf-done">
+    <span class="tf-done__cloth">{% weave app.application_number 14 14 "Every application step is complete" %}</span>
+    <div class="tf-done__body">
+      <h1>{% if app.merchant_status_key == "under_review" %}We are reviewing this application{% elif app.merchant_status_key == "pending_review" %}Application sent for review{% else %}{{ app.merchant_status_label }}{% endif %}</h1>
+      <p class="tf-done__sub">{{ app.customer_name }} · {{ app.application_number|default:app.id }}</p>
+      {% status_chip app %}
     </div>
-    <span class="status-pill status-{{ app.merchant_status_key }}">{{ app.merchant_status_label }}</span>
-</div>
+  </section>
 
-<div class="card">
-    <div class="detail-row">
-        <span>Application ID</span>
-        <strong>{{ app.application_number|default:app.id }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Status</span>
-        <strong>{{ app.merchant_status_label }}</strong>
-    </div>
+  <dl class="tf-card tf-facts">
+    <div><dt>Review</dt><dd>{% if app.claimed_by %}Being reviewed by {{ app.claimed_by.get_full_name|default:app.claimed_by.username }}{% if app.claimed_at %} since {{ app.claimed_at|date:"j M, H:i" }}{% endif %}{% elif app.merchant_status_key == "pending_review" %}Waiting for reviewer{% else %}{{ app.merchant_status_label }}{% endif %}</dd></div>
     {% if app.queue_position %}
-        <div class="detail-row">
-            <span>Queue position</span>
-            <strong>{{ app.queue_position }}</strong>
-        </div>
-        <div class="detail-row">
-            <span>Applications ahead of you</span>
-            <strong>{{ app.applications_ahead }}</strong>
-        </div>
-        <p class="text-muted">Next available reviewer will claim applications in order of submission.</p>
+    <div><dt>Queue position</dt><dd>{{ app.queue_position }}</dd></div>
+    <div><dt>Applications ahead</dt><dd>{{ app.applications_ahead }}</dd></div>
     {% endif %}
-    {% if app.claimed_by %}
-        <div class="detail-row">
-            <span>Review</span>
-            <strong>Being reviewed by Underwriter {{ app.claimed_by.get_full_name|default:app.claimed_by.username }}{% if app.claimed_at %} since {{ app.claimed_at|date:"Y/m/d, H:i" }}{% endif %}</strong>
-        </div>
-    {% else %}
-        <div class="detail-row">
-            <span>Review</span>
-            <strong>Waiting for reviewer</strong>
-        </div>
-    {% endif %}
-</div>
+  </dl>
+  <p class="tf-sub">Applications are reviewed in the order they arrive. We will notify you when there is a decision or something to fix.</p>
 
-<div class="form-actions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
-    <a href="{% url 'merchant_dashboard' %}" class="btn" style="min-height:46px;display:flex;align-items:center;justify-content:center;">Home</a>
-    <a href="{% url 'website_contact' %}#support" class="btn btn-outline" style="min-height:46px;display:flex;align-items:center;justify-content:center;">Contact Support</a>
+  <p class="tf-actions"><a href="{% url 'merchant_dashboard' %}" class="tf-btn">Home</a><a href="{% url 'website_contact' %}#support" class="tf-btn tf-btn--quiet">Contact Support</a></p>
 </div>
-
 {% endblock %}

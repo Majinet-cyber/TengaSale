@@ -432,13 +432,13 @@ describe("J — Application Stepper", () => {
 
   it("at least one stepper chip is visible", () => {
     cy.visit("/applications/new/");
-    cy.get('[data-testid="stepper-chips"]').should("be.visible");
-    cy.get(".application-step").should("have.length.gte", 1);
+    cy.get('[data-testid="stepper-cloth"]').should("be.visible");
+    cy.get('[data-testid^="stepper-chip-"]').should("have.length.gte", 1);
   });
 
   it("stepper active chip is visible (not clipped)", () => {
     cy.visit("/applications/new/");
-    cy.get(".application-step-active").should("be.visible");
+    cy.get(".tf-progress__now").should("be.visible").and("contain", "Step 1 of 7");
   });
 
   it("application page has no horizontal overflow", () => {
@@ -452,18 +452,17 @@ describe("J — Application Stepper", () => {
 
   it("stepper progress bar exists", () => {
     cy.visit("/applications/new/");
-    cy.get(".application-progress-bar").should("exist");
-    cy.get(".application-progress-fill").should("exist");
+    cy.get('[data-testid="stepper-cloth"]').should("have.attr", "aria-valuenow", "1");
   });
 
   it("all 7 step chips render", () => {
     cy.visit("/applications/new/");
-    cy.get(".application-step").should("have.length", 7);
+    cy.get('[data-testid="stepper-chips"] li').should("have.length", 7);
   });
 
   it("stepper chip 1 active on step 1", () => {
     cy.visit("/applications/new/");
-    cy.get('[data-testid="stepper-chip-1"]').should("have.class", "application-step-active");
+    cy.get('[data-testid="stepper-chip-1"]').should("have.attr", "aria-current", "step");
   });
 });
 
@@ -836,12 +835,12 @@ describe("Q — Merchant New Application CTA", () => {
 
   it("CTA button plus icon is visible", () => {
     cy.visit("/tengasale/merchant/");
-    cy.get('[data-testid="merchant-new-app-btn"] .primary-contract-btn__icon').should("exist");
+    cy.get('[data-testid="merchant-new-app-btn"] .tf-cta__icon').should("exist");
   });
 
   it("CTA button arrow icon is visible", () => {
     cy.visit("/tengasale/merchant/");
-    cy.get('[data-testid="merchant-new-app-btn"] .primary-contract-btn__arrow').should("exist");
+    cy.get('[data-testid="merchant-new-app-btn"] .tf-cta__arrow').should("exist");
   });
 
   it("CTA button not clipped — fully inside viewport at 320px", () => {

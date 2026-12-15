@@ -1,0 +1,65 @@
+{% extends "base/base.html" %}
+{% load ts_filters tenga_flow %}
+{% block page_title %}Momentum{% endblock %}
+{% block content %}
+<div class="tf">
+<header class="tf-head"><div class="tf-head__text"><h1>Tenga Momentum</h1><p class="tf-sub">Every verified activation adds a tile to your cloth.</p></div></header>
+
+{% if not m.enabled %}
+<section class="tf-card">{% include "flow/_empty.html" with title="Momentum is paused" message="Tenga HQ has paused it for now. Everything you earned is kept." %}</section>
+{% else %}
+<section class="tf-level" data-testid="momentum-level">
+  <span class="tf-level__cloth">{% weave seed m.activations m.cloth_total "Your cloth: one tile for each verified activation" columns=12 %}</span>
+  <div class="tf-level__body">
+    <div class="tf-level__row"><div><small>Level {{ m.level_number }} of {{ m.level_count }}</small><h2>{{ m.level }}</h2></div><small class="tf-num">{{ m.points }} points</small></div>
+    <div class="tf-meter" role="progressbar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ m.percent }}"><span style="width:{{ m.percent }}%"></span></div>
+    <p><small>{% if m.next_level %}{{ m.to_next }} points to {{ m.next_level.name }}{% else %}You have reached the highest level.{% endif %}</small></p>
+    <ol class="tf-ladder" aria-label="Levels">{% for level in m.levels %}<li class="{% if forloop.counter <= m.level_number %}is-reached{% endif %}">{{ level.name }}</li>{% endfor %}</ol>
+  </div>
+</section>
+
+{% if m.waiting %}<p class="tf-note"><span>{{ m.waiting }} completed handover{{ m.waiting|pluralize }} will count once the deposit is confirmed.</span></p>{% endif %}
+
+<div class="tf-grid tf-grid--2">
+  <div>
+    <h2>Goals</h2>
+    <section class="tf-card">
+      <p class="tf-goal__line"><b>This week</b><span class="tf-num">{{ m.week.done }} of {{ m.week.target }}</span></p>
+      <div class="tf-meter {% if not m.week.left %}tf-meter--done{% endif %}" role="progressbar" aria-label="This week" aria-valuemin="0" aria-valuemax="{{ m.week.target }}" aria-valuenow="{{ m.week.done }}"><span style="width:{{ m.week.percent }}%"></span></div>
+      <p class="tf-goal__line"><b>This month</b><span class="tf-num">{{ m.month.done }} of {{ m.month.target }}</span></p>
+      <div class="tf-meter {% if not m.month.left %}tf-meter--done{% endif %}" role="progressbar" aria-label="This month" aria-valuemin="0" aria-valuemax="{{ m.month.target }}" aria-valuenow="{{ m.month.done }}"><span style="width:{{ m.month.percent }}%"></span></div>
+      <p class="tf-sub">Last month: {{ m.last_month }} activation{{ m.last_month|pluralize }}.</p>
+    </section>
+
+    <h2>Recent points</h2>
+    <section class="tf-card tf-card--flush tf-rows">
+      {% for event in m.recent %}
+      <a class="tf-row" href="{% url 'application_detail' event.application_id %}"><span class="tf-row__body"><strong>{{ event.get_kind_display }}</strong><small>{{ event.application.application_number }} · {{ event.occurred_at|date:"j M Y" }}</small></span><strong class="tf-num">+{{ event.points }}</strong></a>
+      {% empty %}{% include "flow/_empty.html" with title="No points yet" message="Your first verified activation starts your cloth." %}{% endfor %}
+    </section>
+  </div>
+  <div>
+    <h2>Quality</h2>
+    <dl class="tf-figures">
+      <div><dt>Right first time</dt><dd>{% if m.accuracy.percent is None %}—{% else %}{{ m.accuracy.percent }}%{% endif %}<small>{{ m.accuracy.clean }} of {{ m.accuracy.total }} decided in 90 days</small></dd></div>
+      <div><dt>Customers up to date</dt><dd>{% if m.health.percent is None %}—{% else %}{{ m.health.percent }}%{% endif %}<small>{{ m.health.good }} of {{ m.health.total }} active customers</small></dd></div>
+    </dl>
+    <h2>How points work</h2>
+    <dl class="tf-card tf-facts">
+      <div><dt>Verified activation</dt><dd>{{ m.rules.activation_points }}</dd></div>
+      <div><dt>Nothing sent back</dt><dd>+{{ m.rules.clean_application_points }}</dd></div>
+      <div><dt>Customer finishes paying</dt><dd>+{{ m.rules.completed_contract_points }}</dd></div>
+    </dl>
+    <p class="tf-sub">Points are recognition, not money. They never change your commission, and submitting more applications earns nothing.</p>
+  </div>
+</div>
+
+<div class="tf-section"><h2>Achievements</h2><span class="tf-sub">{{ m.achieved }} of {{ m.achievements|length }}</span></div>
+<ul class="tf-badges">
+  {% for a in m.achievements %}
+  <li class="tf-badge {% if a.earned_at %}is-earned{% endif %}">{% include "momentum/_mark.html" with icon=a.icon earned=a.earned_at %}<div><strong>{{ a.title }}</strong><p>{{ a.how }}</p>{% if a.earned_at %}<small>Earned {{ a.earned_at|date:"j M Y" }}</small>{% endif %}</div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+</div>
+{% endblock %}

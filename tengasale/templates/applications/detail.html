@@ -1,211 +1,86 @@
 {% extends "base/base.html" %}
-{% load ts_filters %}
+{% load ts_filters tenga_flow %}
 
 {% block page_title %}Application Detail{% endblock %}
 
 {% block content %}
+<div class="tf tf--narrow">
+  <a href="{% url 'active_applications' %}" class="soft-back"><span class="soft-back-icon" aria-hidden="true">&larr;</span><span>Applications</span></a>
 
-<a href="{% url 'active_applications' %}" class="soft-back">
-    <span class="soft-back-icon">&larr;</span>
-    <span>Back</span>
-</a>
-
-<h1 class="greeting">Application Detail</h1>
-
-{% if is_post_approval %}
-<div class="app-next-step-banner">
-  <div class="app-next-step-banner__icon">
-    {% if app.status == "approved" or app.status == "approved_pending_device_lock" or app.status == "device_locked" %}
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-    {% else %}
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-    {% endif %}
-  </div>
-  <div class="app-next-step-banner__body">
-    <div class="app-next-step-banner__title">
-      {% if app.status == "approved" or app.status == "approved_pending_device_lock" %}Application approved{% elif app.status == "device_locked" %}Device locked{% else %}Next step required{% endif %}
+  <header class="tf-head">
+    <div class="tf-head__text">
+      <h1>{{ app.customer_name|default:"Unnamed customer" }}</h1>
+      <p class="tf-sub">{{ app.application_number|default:app.id }} · started {{ app.created_at|date:"j M Y" }}</p>
     </div>
-    <div class="app-next-step-banner__sub">{{ next_step_label }}</div>
-  </div>
-  <a href="{{ app.get_continue_url }}" class="app-next-step-banner__btn">
-    Continue
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+    <span class="status-{{ app.merchant_status_key }}"{% if app.merchant_status_key == "needs_edit" %} aria-label="Needs Edit"{% endif %}>{% status_chip app %}</span>
+  </header>
+
+  {% if is_post_approval %}
+  <a href="{{ app.get_continue_url }}" class="tf-next app-next-step-banner">
+    <span class="tf-next__mark" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+    <span class="tf-next__body"><strong>{% if app.status == "approved" or app.status == "approved_pending_device_lock" %}Application approved{% elif app.status == "device_locked" %}Device control confirmed{% else %}Next step{% endif %}</strong><span>{{ next_step_label }}</span></span>
+    <span class="tf-btn">Continue</span>
   </a>
-</div>
-{% elif is_incomplete %}
-    <a href="{{ app.get_continue_url }}" class="new-application-button">Continue Application</a>
-{% endif %}
+  {% elif is_incomplete %}
+  <p class="tf-actions"><a href="{{ app.get_continue_url }}" class="tf-btn">Continue Application</a></p>
+  {% endif %}
 
-<div class="card application-status-card">
-    <div>
-        {% if app.merchant_status_key == "under_review" %}
-            <h2>Your application is being reviewed</h2>
-            {% if app.claimed_by %}
-                <p>{{ app.claimed_by.get_full_name|default:app.claimed_by.username }} started reviewing it{% if app.claimed_at %} on {{ app.claimed_at|date:"Y/m/d, H:i" }}{% endif %}.</p>
-            {% else %}
-                <p>A TengaSale underwriter is reviewing your application.</p>
-            {% endif %}
-        {% elif app.merchant_status_key == "pending_review" %}
-            <h2>Your application is pending review</h2>
-            <p>A TengaSale underwriter will begin reviewing it soon.</p>
-        {% elif app.merchant_status_key == "needs_edit" %}
-            <h2>Sent Back</h2>
-            <p>Review these fields and resubmit the application.</p>
-        {% elif app.merchant_status_key == "approved" or app.merchant_status_key == "approved_pending_device_lock" %}
-            <h2>Application approved</h2>
-            <p>Enter IMEI and confirm device lock before generating the final contract.</p>
-        {% elif app.merchant_status_key == "device_locked" %}
-            <h2>Device locked</h2>
-            <p>Generate the final contract and complete activation.</p>
-        {% elif app.merchant_status_key == "rejected" %}
-            <h2>Your application was rejected</h2>
-            <p>Review the underwriter comment below for more information.</p>
-        {% elif app.merchant_status_key == "completed" %}
-            <h2>Contract complete</h2>
-            <p>The device has been financed and the contract is active.</p>
-        {% else %}
-            <h2>{{ app.merchant_status_label }}</h2>
-            <p>{% if next_step_label %}{{ next_step_label }}{% else %}Review the application details below.{% endif %}</p>
-        {% endif %}
-    </div>
-    <span class="status-pill status-{{ app.merchant_status_key }}"{% if app.merchant_status_key == "needs_edit" %} aria-label="Needs Edit"{% endif %}>{{ app.merchant_status_label }}</span>
-</div>
+  {% if app.merchant_status_key == "needs_edit" and app.correction_notes %}<p class="tf-note tf-note--warn"><span><strong>What to fix:</strong> {{ app.correction_notes }}</span></p>{% endif %}
+  {% if app.manager_comment %}<p class="tf-note {% if app.merchant_status_key == 'rejected' %}tf-note--danger{% endif %}"><span><strong>Reviewer’s comment:</strong> {{ app.manager_comment }}</span></p>{% endif %}
 
-<div class="card detail-card">
-    {% if app.contract %}
-        <div class="detail-row">
-            <span>Contract</span>
-            <strong><a href="{% url 'contract_detail' app.contract.id %}" class="view-contract-button">VIEW CONTRACT</a></strong>
-        </div>
-    {% endif %}
-    <div class="detail-row">
-        <span>Customer name</span>
-        <strong>{{ app.customer_name|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>National ID</span>
-        <strong>{{ app.national_id|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Phone</span>
-        <strong>{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Not captured{% endif %}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Occupation</span>
-        <strong>{{ app.occupation|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Income band</span>
-        <strong>{{ app.income_band|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Exact monthly income</span>
-        <strong>{{ app.exact_monthly_income|mwk }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Deal selected</span>
-        <strong>{{ app.deal|default:"Not selected" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Selected cash price</span>
-        <strong>{{ app.selected_cash_price|mwk }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Total loan</span>
-        <strong>{{ app.calculated_total_loan|mwk }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Deposit</span>
-        <strong>{{ app.calculated_deposit_amount|mwk }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Monthly payment</span>
-        <strong>{{ app.calculated_monthly_payment|mwk }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Daily payment</span>
-        <strong>{{ app.calculated_daily_payment|mwk }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Work/service description</span>
-        <strong>{{ app.work_description|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Next of kin 1 name</span>
-        <strong>{{ app.next_of_kin_1_name|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Next of kin 1 phone</span>
-        <strong>{% if app.next_of_kin_1_phone %}+265 {{ app.next_of_kin_1_phone }}{% else %}Not captured{% endif %}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Next of kin 1 relationship</span>
-        <strong>{{ app.next_of_kin_1_relationship|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Next of kin 2 name</span>
-        <strong>{{ app.next_of_kin_2_name|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Next of kin 2 phone</span>
-        <strong>{% if app.next_of_kin_2_phone %}+265 {{ app.next_of_kin_2_phone }}{% else %}Not captured{% endif %}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Next of kin 2 relationship</span>
-        <strong>{{ app.next_of_kin_2_relationship|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Proof of income type</span>
-        <strong>{{ app.proof_of_income_type|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Proof contact name</span>
-        <strong>{{ app.proof_contact_name|default:"Not captured" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Proof contact phone</span>
-        <strong>{% if app.proof_contact_phone %}+265 {{ app.proof_contact_phone }}{% else %}Not captured{% endif %}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Agreed to terms</span>
-        <strong>{% if app.agreed_to_terms %}Yes{% else %}No{% endif %}</strong>
-    </div>
-    {% if app.signature_image %}
-        <div class="detail-signature">
-            <span>Customer signature</span>
-            <img src="{{ app.signature_image|media_url }}" alt="Customer signature">
-        </div>
-    {% endif %}
-    <div class="detail-row">
-        <span>Status</span>
-        <strong>{{ app.merchant_status_label }}</strong>
-    </div>
-    {% if app.claimed_by %}
-        <div class="detail-row">
-            <span>Underwriter</span>
-            <strong>{{ app.claimed_by.get_full_name|default:app.claimed_by.username }}{% if app.claimed_at %} since {{ app.claimed_at|date:"Y/m/d, H:i" }}{% endif %}</strong>
-        </div>
-    {% endif %}
-    {% if app.reviewed_by %}
-        <div class="detail-row">
-            <span>Reviewed by</span>
-            <strong>{{ app.reviewed_by.get_full_name|default:app.reviewed_by.username }}{% if app.reviewed_at %} on {{ app.reviewed_at|date:"Y/m/d, H:i" }}{% endif %}</strong>
-        </div>
-    {% endif %}
-    {% if app.merchant_status_key == "needs_edit" and app.correction_notes %}
-        <div class="detail-row">
-            <span>Correction notes</span>
-            <strong>{{ app.correction_notes }}</strong>
-        </div>
-    {% endif %}
-    <div class="detail-row">
-        <span>Created date</span>
-        <strong>{{ app.created_at|date:"Y/m/d, H:i" }}</strong>
-    </div>
-    <div class="detail-row">
-        <span>Underwriter comment</span>
-        <strong>{{ app.manager_comment|default:"No comment" }}</strong>
-    </div>
-</div>
+  <section class="tf-card" aria-labelledby="journey-title">
+    <h2 id="journey-title">Progress</h2>
+    <ol class="tf-steps">
+      {% for step in journey %}
+      <li class="tf-step is-{{ step.state }}">
+        <span class="tf-step__mark" aria-hidden="true">{% if step.state == "done" %}<i class="bi bi-check-lg"></i>{% elif step.state == "stopped" %}<i class="bi bi-x-lg"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+        <div class="tf-step__body"><strong>{{ step.label }}</strong>{% if step.at %}<small>{{ step.at|date:"j M Y, H:i" }}</small>{% elif step.note %}<small>{{ step.note }}</small>{% endif %}<span class="tf-sr">{{ step.state }}</span></div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
 
+  {% if app.contract %}<p class="tf-actions"><a href="{% url 'contract_detail' app.contract.id %}" class="tf-btn tf-btn--quiet view-contract-button">VIEW CONTRACT</a></p>{% endif %}
+
+  <h2>Customer</h2>
+  <dl class="tf-card tf-facts">
+    <div><dt>National ID</dt><dd class="tf-mono">{{ app.national_id|default:"Not captured" }}</dd></div>
+    <div><dt>Phone</dt><dd>{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Occupation</dt><dd>{{ app.occupation|default:"Not captured" }}</dd></div>
+    <div><dt>Income band</dt><dd>{{ app.income_band|default:"Not captured" }}</dd></div>
+    <div><dt>Monthly income</dt><dd>{% if app.exact_monthly_income %}{{ app.exact_monthly_income|mwk }}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Work or service</dt><dd>{{ app.work_description|default:"Not captured" }}</dd></div>
+  </dl>
+
+  <h2>Phone and plan</h2>
+  {% if app.deal %}
+  <dl class="tf-card tf-facts">
+    <div><dt>Phone</dt><dd>{{ app.deal }}</dd></div>
+    <div><dt>Cash price</dt><dd>{{ app.selected_cash_price|mwk }}</dd></div>
+    <div><dt>Deposit</dt><dd>{{ app.calculated_deposit_amount|mwk }}</dd></div>
+    <div><dt>Daily payment</dt><dd>{{ app.calculated_daily_payment|mwk }}</dd></div>
+    <div><dt>Monthly payment</dt><dd>{{ app.calculated_monthly_payment|mwk }}</dd></div>
+    <div><dt>Total to pay</dt><dd>{{ app.calculated_total_loan|mwk }}</dd></div>
+  </dl>
+  {% else %}<section class="tf-card"><p class="tf-sub">No phone chosen yet.</p></section>{% endif %}
+
+  <h2>Next of kin and proof of income</h2>
+  <dl class="tf-card tf-facts">
+    <div><dt>Next of kin 1</dt><dd>{% if app.next_of_kin_1_name %}{{ app.next_of_kin_1_name }}{% if app.next_of_kin_1_relationship %} ({{ app.next_of_kin_1_relationship }}){% endif %}{% if app.next_of_kin_1_phone %}<br>+265 {{ app.next_of_kin_1_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Next of kin 2</dt><dd>{% if app.next_of_kin_2_name %}{{ app.next_of_kin_2_name }}{% if app.next_of_kin_2_relationship %} ({{ app.next_of_kin_2_relationship }}){% endif %}{% if app.next_of_kin_2_phone %}<br>+265 {{ app.next_of_kin_2_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Proof of income</dt><dd>{{ app.proof_of_income_type|default:"Not captured" }}</dd></div>
+    <div><dt>Proof contact</dt><dd>{% if app.proof_contact_name %}{{ app.proof_contact_name }}{% if app.proof_contact_phone %}<br>+265 {{ app.proof_contact_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
+  </dl>
+
+  <h2>Review</h2>
+  <dl class="tf-card tf-facts">
+    {% if app.claimed_by %}<div><dt>Underwriter</dt><dd>{{ app.claimed_by.get_full_name|default:app.claimed_by.username }}{% if app.claimed_at %}<br>since {{ app.claimed_at|date:"j M Y, H:i" }}{% endif %}</dd></div>{% endif %}
+    {% if app.reviewed_by %}<div><dt>Reviewed by</dt><dd>{{ app.reviewed_by.get_full_name|default:app.reviewed_by.username }}{% if app.reviewed_at %}<br>{{ app.reviewed_at|date:"j M Y, H:i" }}{% endif %}</dd></div>{% endif %}
+    <div><dt>Agreed to terms</dt><dd>{{ app.agreed_to_terms|yesno:"Yes,No" }}</dd></div>
+  </dl>
+
+  {% if app.signature_image %}
+  <section class="tf-card"><h2>Customer signature</h2><img class="tf-signature" src="{{ app.signature_image|media_url }}" alt="Customer signature"></section>
+  {% endif %}
+</div>
 {% endblock %}

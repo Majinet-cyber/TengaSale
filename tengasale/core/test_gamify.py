@@ -1,5 +1,7 @@
 """Gamification uses only real records and never invents numbers."""
 
+from pathlib import Path
+
 from datetime import date, datetime, timedelta
 
 from django.contrib.auth import get_user_model
@@ -59,7 +61,12 @@ class CelebrationTests(TestCase):
                                   amount=3400, sale_amount=340000, commission_percent=1, status=Commission.STATUS_PENDING)
         html = self.client.get(reverse("contract_complete", args=[self.contract.id])).content.decode()
         self.assertIn("commission pending", html)
-        self.assertIn("prefers-reduced-motion", html)
+        # All celebration motion lives inside a "no preference" query, so reduced motion gets none.
+        css = (Path(__file__).resolve().parent.parent / "static/css/tenga-flow.css").read_text(encoding="utf-8")
+        query = css.index("@media (prefers-reduced-motion:no-preference)")
+        self.assertEqual(css.count("animation:tf-woven"), 1)
+        self.assertLess(query, css.index("animation:tf-woven"))
+        self.assertIn("tenga-flow.css", html)
 
     def test_no_celebration_before_completion(self):
         html = self.client.get(reverse("contract_complete", args=[self.contract.id])).content.decode()

@@ -1,5 +1,5 @@
 {% extends "base/base.html" %}
-{% load static ts_filters %}
+{% load static ts_filters tenga_flow %}
 
 {% block page_title %}{{ title }} — TengaSale{% endblock %}
 
@@ -8,110 +8,38 @@
 {% endblock %}
 
 {% block content %}
-<nav class="work-tabs" aria-label="Application views">
-  {% with route=request.resolver_match.url_name %}
-  <a href="{% url 'active_applications' %}" {% if route == 'active_applications' and not drafts_only %}aria-current="page"{% endif %}>Active</a>
-  <a href="{% url 'active_applications' %}?view=drafts" {% if drafts_only %}aria-current="page"{% endif %}>Drafts</a>
-  <a href="{% url 'needs_edit_applications' %}" {% if route == 'needs_edit_applications' %}aria-current="page"{% endif %}>Corrections</a>
-  <a href="{% url 'pending_applications' %}" {% if route == 'pending_applications' %}aria-current="page"{% endif %}>In review</a>
-  <a href="{% url 'approved_applications' %}" {% if route == 'approved_applications' %}aria-current="page"{% endif %}>Approved</a>
-  {% endwith %}
+<div class="tf">
+<header class="tf-head"><div class="tf-head__text"><h1>{{ title }}</h1>{% if explanation %}<p class="tf-sub">{{ explanation }}</p>{% endif %}</div></header>
+
+<nav class="tf-tabs" aria-label="Application views">
+  {% for tab in app_tabs %}<a href="{{ tab.url }}" {% if tab.current %}aria-current="page"{% endif %}>{{ tab.label }} <b>{{ tab.count }}</b></a>{% endfor %}
 </nav>
 
-<div class="card application-filter-card" style="margin:12px 14px 0;padding:12px 14px;">
-    <form method="get" style="display:flex;gap:8px;align-items:center;">
-        {% if drafts_only %}<input type="hidden" name="view" value="drafts">{% endif %}
-        <input aria-label="Search applications"
-            type="text"
-            name="q"
-            value="{{ query }}"
-            placeholder="Search by name, ID, phone, app number…"
-            style="flex:1;border:1.5px solid #e5e7eb;border-radius:10px;padding:9px 12px;font-size:14px;font-family:inherit;background:#f8fafc;outline:none;"
-        >
-        <button type="submit" class="btn" style="white-space:nowrap;padding:9px 16px;">Search</button>
-    </form>
-    {% if explanation %}
-    <p style="font-size:12px;color:#94a3b8;margin:8px 0 0;">{{ explanation }}</p>
-    {% endif %}
+<form method="get" class="tf-search" role="search">
+  {% if drafts_only %}<input type="hidden" name="view" value="drafts">{% endif %}
+  <label for="app-q">Search applications</label>
+  <input id="app-q" type="search" name="q" value="{{ query }}" placeholder="Name, phone, reference or IMEI" autocomplete="off">
+  <button type="submit" class="tf-btn tf-btn--navy">Search</button>
+</form>
+{% if query %}<p class="tf-sub" role="status">{{ page.paginator.count }} result{{ page.paginator.count|pluralize }} for “{{ query }}”. <a class="tf-link" href="?{% if drafts_only %}view=drafts{% endif %}">Clear</a></p>{% endif %}
+
+<section class="tf-card tf-card--flush tf-rows" aria-label="{{ title }}">
+  {% for app in page %}
+  <a href="{% if app.is_read_only_record %}{% url 'application_detail' app.id %}{% else %}{{ app.get_continue_url }}{% endif %}" class="tf-row tf-row--record" data-testid="application-row">
+    <span class="tf-avatar" aria-hidden="true">{{ app.customer_name|default:"?"|slice:":1"|upper }}{% if app.customer_face_image %}<img src="{{ app.customer_face_image|media_url }}" alt="" loading="lazy" decoding="async" data-skip-img-fallback="1" onerror="this.remove()">{% endif %}</span>
+    <span class="tf-row__body">
+      <strong>{{ app.customer_name|default:"Unnamed customer" }}</strong>
+      <small>{% if app.contract.contract_number %}<span class="tf-mono">{{ app.contract.display_number|default:"Upya number pending" }}</span>{% else %}{{ app.application_number|default:app.id }}{% endif %}{% if app.national_id %} · ID {{ app.national_id|mask_id:4 }}{% endif %}</small>
+      {% if app.deal %}<small>{{ app.deal.brand.name }} {{ app.deal.model_name }}{% if app.imei_number %} · IMEI {{ app.imei_number|mask_id:4 }}{% endif %}</small>{% endif %}
+      {% if app.merchant_status_key == "needs_edit" and app.correction_field_labels %}<small class="tf-next__why">Fix: {{ app.correction_field_labels|join:", " }}</small>{% elif app.merchant_status_key == "under_review" and app.claimed_by %}<small>With {{ app.claimed_by.get_full_name|default:app.claimed_by.username }}</small>{% endif %}
+    </span>
+    <span class="tf-row__end">{% status_chip app %}<small>{{ app.created_at|date:"j M Y" }}</small></span>
+  </a>
+  {% empty %}
+    {% if query %}{% include "flow/_empty.html" with title="No match" message="Check the spelling, or search by application number, contract number or IMEI." %}
+    {% else %}{% url 'new_application' as new_url %}{% include "flow/_empty.html" with title="Nothing here yet" message="Applications appear here as they reach this stage." url=new_url action="Start an application" %}{% endif %}
+  {% endfor %}
+</section>
+{% include "flow/_pager.html" %}
 </div>
-
-<div class="app-card-list" style="margin-top:12px;">
-    {% for app in apps %}
-        <a href="{% if app.is_read_only_record %}{% url 'application_detail' app.id %}{% else %}{{ app.get_continue_url }}{% endif %}" class="app-card-v2">
-
-            {% if app.customer_face_image %}
-                <img
-                    src="{{ app.customer_face_image|media_url }}"
-                    alt="{{ app.customer_name }}"
-                    class="app-card-v2__photo"
-                    data-skip-img-fallback="1"
-                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
-                >
-                <div class="app-card-v2__photo-placeholder" style="display:none;">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-                </div>
-            {% else %}
-                <div class="app-card-v2__photo-placeholder">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-                </div>
-            {% endif %}
-
-            <div class="app-card-v2__body">
-                <div class="app-card-v2__name">{{ app.customer_name|default:"Unnamed Customer" }}</div>
-                <div class="app-card-v2__id">
-                    {% with contract=app.contract %}
-                        {% if contract and contract.contract_number %}
-                            <span style="font-family:monospace;font-weight:700;color:#ff5a00;font-size:12px;">{{ contract.display_number|default:"Upya number pending" }}</span>
-                            {% if contract.payg_number %} · <span style="font-family:monospace;font-size:11px;color:#64748b;">PayG {{ contract.payg_number }}</span>{% endif %}
-                        {% else %}
-                            {{ app.application_number|default:app.id }}
-                        {% endif %}
-                    {% endwith %}
-                    {% if app.national_id %} · ID: {{ app.national_id }}{% endif %}
-                </div>
-                {% if app.deal %}
-                <div class="app-card-v2__device">
-                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-                    {{ app.deal.brand.name }} {{ app.deal.model_name }} {{ app.deal.specs }}
-                    {% if app.imei_number %} · IMEI: <span style="font-family:monospace;font-size:11px;">{{ app.imei_number }}</span>{% endif %}
-                </div>
-                {% endif %}
-                <div class="app-card-v2__meta">
-                    <span class="app-card-v2__date">{{ app.created_at|date:"d M Y" }}</span>
-                    {% if app.merchant_status_key == "needs_edit" %}
-                        <span class="ts-status-chip ts-status-chip--sent_back" style="font-size:10px;">Needs Edit</span>
-                    {% endif %}
-                </div>
-                {% if app.merchant_status_key == "under_review" and app.claimed_by %}
-                    <div style="font-size:11px;color:#667085;margin-top:2px;">
-                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
-                        Underwriter: {{ app.claimed_by.get_full_name|default:app.claimed_by.username }}
-                    </div>
-                {% endif %}
-                {% if app.merchant_status_key == "needs_edit" and app.correction_field_labels %}
-                    <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;">
-                        {% for label in app.correction_field_labels %}
-                            <span style="font-size:10px;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:6px;padding:1px 6px;">{{ label }}</span>
-                        {% endfor %}
-                    </div>
-                {% endif %}
-            </div>
-
-            <div class="app-card-v2__right">
-                <span class="ts-status-chip ts-status-chip--{{ app.merchant_status_key }}">
-                    {{ app.merchant_status_label }}
-                </span>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
-            </div>
-        </a>
-    {% empty %}
-        <div class="ts-empty-state">
-            <div class="ts-empty-state__icon">
-                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            </div>
-            <p>No applications found.</p>
-        </div>
-    {% endfor %}
-</div>
-
 {% endblock %}

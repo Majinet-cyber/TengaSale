@@ -425,7 +425,24 @@ def _merchant_urgent_case(applications, drafts):
 @merchant_required
 @safe_page("Merchant dashboard")
 def merchant_dashboard(request):
+    from earnings.security import earnings_access_allowed
+    from momentum.services import home_summary
+
     context = merchant_dashboard_context(request.user)
+    context["momentum"] = home_summary(request.user)
+    context["momentum_seed"] = f"merchant-{request.user.pk}"
+    context["merchant_profile"] = request.user.merchant_set.first()
+    context["recent_applications"] = (
+        FinancingApplication.objects.select_related("claimed_by", "contract").filter(created_by=request.user)
+        .exclude(status__in=("draft", "started"), customer_name="").order_by("-created_at")[:4]
+    )
+    # The Earnings PIN protects amounts everywhere, not only on the Earnings page.
+    if earnings_access_allowed(request):
+        rows = Commission.objects.filter(user=request.user)
+        context["earnings_preview"] = {
+            key: rows.filter(status=status).aggregate(total=Sum("amount"))["total"] or 0
+            for key, status in (("pending", Commission.STATUS_PENDING), ("paid", Commission.STATUS_PAID))
+        }
     return render(request, "dashboard/home.html", context)
 
 

@@ -17,7 +17,7 @@ from contracts.models import Contract
 from core.formatting import format_mwk
 from portal.models import PaymentTransaction
 from rewards.models import SpinReward, SpinWallet
-from rewards.services import NoSpinsAvailable, SpinDisabled, perform_spin
+from rewards.services import NoSpinsAvailable, SpinDisabled, get_spin_config, perform_spin
 
 from .models import Wallet, WalletTransaction
 from .security import (
@@ -166,7 +166,15 @@ def earnings_home(request):
         )
 
     transaction_rows.sort(key=lambda row: row["created_at"], reverse=True)
-    payout_rows = [row for row in transaction_rows if row["type_label"] == "Wallet Payout"]
+    from commissions.models import MerchantContractPayout
+
+    # Real payout records with their own tax and status; never a guessed "Pending".
+    payouts = wallet.managerpayouts.all()[:24]
+    wallet_debits = [row for row in transaction_rows if row["type_label"] == "Wallet Payout"]
+    settlements = MerchantContractPayout.objects.filter(merchant=request.user).select_related("contract").order_by("-created_at")
+    next_payout = wallet.managerpayouts.filter(status__in=("pending", "processing")).order_by("period_end").first()
+    pending_total = pending_commissions.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    available_now = max(Decimal("0.00"), wallet_summary["wallet_balance"] - pending_total)
     active_tab = request.GET.get("tab", "overview")
     if active_tab == "earnings":
         active_tab = "overview"
@@ -178,11 +186,17 @@ def earnings_home(request):
     ]
 
     return render(request, "earnings/home.html", {
+        "page_heading": "Earnings",
         "wallet": wallet,
         "wallet_summary": wallet_summary,
         "transactions": transactions,
         "transaction_rows": transaction_rows[:30],
-        "payout_rows": payout_rows,
+        "payouts": payouts,
+        "wallet_debits": wallet_debits,
+        "settlements": settlements[:20],
+        "next_payout": next_payout,
+        "available_now": available_now,
+        "spin_enabled": get_spin_config().is_enabled,
         "active_tab": active_tab,
         "earnings_tabs": earnings_tabs,
         "commissions": commissions[:20],

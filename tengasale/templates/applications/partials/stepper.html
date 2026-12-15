@@ -1,152 +1,17 @@
 {% comment %}
-Premium Application Stepper.
+Application progress, drawn as this application's own cloth.
 Usage: {% include "applications/partials/stepper.html" with current_step=1 %}
-Steps: 1=Customer, 2=Deal, 3=KYC, 4=Location, 5=Work, 6=Review, 7=Sign
+Two tiles are woven for each step already passed; `app` must be in context.
 {% endcomment %}
-
-<div class="application-progress" role="progressbar"
-     aria-label="Application progress"
-     aria-valuenow="{{ current_step }}"
-     aria-valuemax="7"
-     data-testid="application-stepper">
-
-  {# ── Step meta ─────────────────────────────────────────────────── #}
-  <div class="application-progress-meta">
-    <span class="application-progress-meta-step">Step {{ current_step }} of 7</span>
-    <span class="application-progress-meta-sep" aria-hidden="true">·</span>
-    <span class="application-progress-meta-name">
-      {% if current_step == 1 %}Customer details
-      {% elif current_step == 2 %}Phone deal
-      {% elif current_step == 3 %}KYC &amp; documents
-      {% elif current_step == 4 %}Location
-      {% elif current_step == 5 %}Income &amp; work
-      {% elif current_step == 6 %}Review &amp; submit
-      {% elif current_step == 7 %}Signature
-      {% endif %}
-    </span>
+{% load tenga_flow %}{% application_steps current_step as progress %}
+<div class="tf-progress" data-testid="application-stepper">
+  <p class="tf-progress__now"><strong>Step {{ current_step }} of {{ progress.steps|length }}</strong><span>{% for step in progress.steps %}{% if step.state == "current" %}{{ step.label }}{% endif %}{% endfor %}</span></p>
+  <div class="tf-progress__cloth" role="progressbar" aria-label="Application progress" aria-valuemin="1" aria-valuenow="{{ current_step }}" aria-valuemax="{{ progress.steps|length }}" data-testid="stepper-cloth">
+    {% weave app.application_number|default:app.id progress.woven 14 "Application progress" %}
   </div>
-
-  {# ── Progress bar ──────────────────────────────────────────────── #}
-  <div class="application-progress-bar" aria-hidden="true">
-    <div class="application-progress-fill" style="width: {% widthratio current_step 7 100 %}%"></div>
+  <div class="tf-progress__wrap" data-testid="stepper-chips-wrap">
+    <ol class="tf-progress__steps" data-testid="stepper-chips">
+      {% for step in progress.steps %}<li class="is-{{ step.state }}" {% if step.state == "current" %}aria-current="step"{% endif %} data-testid="stepper-chip-{{ forloop.counter }}">{{ step.label }}<span class="tf-sr">{% if step.state == "done" %}, done{% elif step.state == "current" %}, current step{% else %}, to do{% endif %}</span></li>{% endfor %}
+    </ol>
   </div>
-
-  {# ── Step chips — scrollable, no clipping ─────────────────────── #}
-  <div class="application-stepper-wrap" aria-hidden="true" data-testid="stepper-chips-wrap">
-    <nav class="application-stepper" data-testid="stepper-chips">
-
-      <span class="application-step ts-stagger-item
-        {% if current_step == 1 %}application-step-active
-        {% elif current_step > 1 %}application-step-complete
-        {% else %}application-step-upcoming{% endif %}"
-        data-testid="stepper-chip-1">
-        {% if current_step > 1 %}
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-        {% endif %}
-        <span class="application-step-number">1</span>
-        <span class="application-step-label">Customer details</span>
-        {% if current_step == 1 %}<span class="application-step-status">Current</span>{% endif %}
-      </span>
-      <span class="application-stepper-sep" aria-hidden="true"></span>
-
-      <span class="application-step ts-stagger-item
-        {% if current_step == 2 %}application-step-active
-        {% elif current_step > 2 %}application-step-complete
-        {% else %}application-step-upcoming{% endif %}"
-        data-testid="stepper-chip-2">
-        {% if current_step > 2 %}
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-        {% endif %}
-        <span class="application-step-number">2</span>
-        <span class="application-step-label">Phone deal</span>
-        {% if current_step == 2 %}<span class="application-step-status">Current</span>{% endif %}
-      </span>
-      <span class="application-stepper-sep" aria-hidden="true"></span>
-
-      <span class="application-step ts-stagger-item
-        {% if current_step == 3 %}application-step-active
-        {% elif current_step > 3 %}application-step-complete
-        {% else %}application-step-upcoming{% endif %}"
-        data-testid="stepper-chip-3">
-        {% if current_step > 3 %}
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-        {% endif %}
-        <span class="application-step-number">3</span>
-        <span class="application-step-label">KYC &amp; documents</span>
-        {% if current_step == 3 %}<span class="application-step-status">Current</span>{% endif %}
-      </span>
-      <span class="application-stepper-sep" aria-hidden="true"></span>
-
-      <span class="application-step ts-stagger-item
-        {% if current_step == 4 %}application-step-active
-        {% elif current_step > 4 %}application-step-complete
-        {% else %}application-step-upcoming{% endif %}"
-        data-testid="stepper-chip-4">
-        {% if current_step > 4 %}
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-        {% endif %}
-        <span class="application-step-number">4</span>
-        <span class="application-step-label">Location</span>
-        {% if current_step == 4 %}<span class="application-step-status">Current</span>{% endif %}
-      </span>
-      <span class="application-stepper-sep" aria-hidden="true"></span>
-
-      <span class="application-step ts-stagger-item
-        {% if current_step == 5 %}application-step-active
-        {% elif current_step > 5 %}application-step-complete
-        {% else %}application-step-upcoming{% endif %}"
-        data-testid="stepper-chip-5">
-        {% if current_step > 5 %}
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-        {% endif %}
-        <span class="application-step-number">5</span>
-        <span class="application-step-label">Income &amp; work</span>
-        {% if current_step == 5 %}<span class="application-step-status">Current</span>{% endif %}
-      </span>
-      <span class="application-stepper-sep" aria-hidden="true"></span>
-
-      <span class="application-step ts-stagger-item
-        {% if current_step == 6 %}application-step-active
-        {% elif current_step > 6 %}application-step-complete
-        {% else %}application-step-upcoming{% endif %}"
-        data-testid="stepper-chip-6">
-        {% if current_step > 6 %}
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-        {% endif %}
-        <span class="application-step-number">6</span>
-        <span class="application-step-label">Review &amp; submit</span>
-        {% if current_step == 6 %}<span class="application-step-status">Current</span>{% endif %}
-      </span>
-      <span class="application-stepper-sep" aria-hidden="true"></span>
-
-      <span class="application-step ts-stagger-item
-        {% if current_step == 7 %}application-step-active
-        {% else %}application-step-upcoming{% endif %}"
-        data-testid="stepper-chip-7">
-        <span class="application-step-number">7</span>
-        <span class="application-step-label">Signature</span>
-        {% if current_step == 7 %}<span class="application-step-status">Current</span>{% endif %}
-      </span>
-
-    </nav>
-  </div>
-
 </div>
-
-{# ── Scroll active chip into view on mobile ────────────────────── #}
-<script>
-(function () {
-  var wrap = document.querySelector('[data-testid="stepper-chips-wrap"]');
-  var active = document.querySelector('.application-step-active');
-  if (wrap && active) {
-    setTimeout(function () {
-      var wrapLeft  = wrap.getBoundingClientRect().left;
-      var chipLeft  = active.getBoundingClientRect().left;
-      var chipWidth = active.offsetWidth;
-      var wrapWidth = wrap.offsetWidth;
-      var offset = chipLeft - wrapLeft - (wrapWidth / 2) + (chipWidth / 2);
-      wrap.scrollBy({ left: offset, behavior: 'smooth' });
-    }, 120);
-  }
-})();
-</script>

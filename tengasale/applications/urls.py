@@ -26,6 +26,7 @@ urlpatterns = [
 
     path("<str:token>/correct/", views.customer_field_correction, name="customer_field_correction"),
 
+    path("all/", views.all_applications, name="all_applications"),
     path("active/", views.active_applications, name="active_applications"),
     path("pending/", views.pending_applications, name="pending_applications"),
     path("needs-edit/", views.needs_edit_applications, name="needs_edit_applications"),

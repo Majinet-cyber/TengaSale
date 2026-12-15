@@ -1,149 +1,111 @@
 {% extends "base/base.html" %}
-{% load ts_filters %}
+{% load ts_filters tenga_flow %}
 
 {% block page_title %}Earnings{% endblock %}
 
 {% block content %}
-<div class="ops-shell"><main class="ops-main earnings-ops">
+<div class="tf">
+<header class="tf-head"><div class="tf-head__text"><h1>Earnings</h1></div></header>
 
-{% url 'merchant_dashboard' as merchant_home_url %}{% include "partials/tenga/page_header.html" with title="Earnings" subtitle="Wallet, transactions, payouts and rewards." back_url=merchant_home_url only %}
-
-<section class="stat-card wallet-balance-card">
-    <span>Wallet balance</span>
-    {% if wallet_summary.wallet_balance < 0 %}
-        <strong class="amount-negative">{{ wallet_summary.wallet_balance|mwk }}</strong>
-    {% else %}
-        <strong class="amount-positive">{{ wallet_summary.wallet_balance|mwk }}</strong>
-    {% endif %}
-    <p>You are now earning more with TengaSale.</p>
+<section class="tf-card" data-testid="earnings-balance">
+  <p class="tf-sub">Available to pay out</p>
+  <p class="tf-money">{{ available_now|mwk }}</p>
+  <p class="tf-sub">{% if next_payout %}Next payout: {{ next_payout.net_amount|mwk }} after tax, {{ next_payout.get_status_display|lower }}, for {{ next_payout.period_start|date:"j M" }} to {{ next_payout.period_end|date:"j M Y" }}.{% else %}No payout is scheduled yet.{% endif %}</p>
 </section>
 
-{% include "partials/tenga/tabs.html" with tabs=earnings_tabs active_tab=active_tab aria_label="Earnings sections" only %}
+<nav class="tf-tabs" aria-label="Earnings sections">
+  {% for item in earnings_tabs %}<a href="{{ item.href }}" {% if item.key == active_tab %}aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+</nav>
 
 {% if active_tab == "payouts" %}
-    <section class="card">
-        <h2>Payout batches</h2>
-        {% for row in payout_rows %}
-            <article class="transaction-row">
-                <div>
-                    <strong>{{ row.created_at|date:"d M Y H:i" }}</strong>
-                    <p>Wallet Payout</p>
-                    <p class="text-muted">Status: {{ row.status|default:"Pending" }}</p>
-                </div>
-                <div class="transaction-side">
-                    <span class="amount-negative">{{ row.amount|mwk }}</span>
-                </div>
-            </article>
-            <div class="payout-breakdown">
-                <div class="detail-row"><span>Gross</span><strong>{{ row.amount|mwk }}</strong></div>
-                <div class="detail-row"><span>Withholding tax</span><strong>MWK 0.00</strong></div>
-                <div class="detail-row"><span>Net</span><strong>{{ row.amount|mwk }}</strong></div>
-                <span class="status-pill status-pending_review">Pending</span>
-            </div>
-        {% empty %}
-            <p class="empty-state">No payouts yet.</p>
-            <div class="payout-breakdown">
-                <div class="detail-row"><span>Gross</span><strong>MWK 0.00</strong></div>
-                <div class="detail-row"><span>Withholding tax</span><strong>MWK 0.00</strong></div>
-                <div class="detail-row"><span>Net</span><strong>MWK 0.00</strong></div>
-                <span class="status-pill status-pending_review">Pending</span>
-            </div>
-        {% endfor %}
-    </section>
+  <details class="tf-guide"><summary>What each payout status means</summary><dl>
+    <dt><span class="tf-chip tf-chip--info">Pending</span></dt><dd>Waiting for HQ to send it</dd>
+    <dt><span class="tf-chip tf-chip--info">Processing</span></dt><dd>Sent, waiting for confirmation</dd>
+    <dt><span class="tf-chip tf-chip--success">Paid</span></dt><dd>Payment confirmed</dd>
+    <dt><span class="tf-chip tf-chip--danger">Failed</span></dt><dd>Not paid. Contact support</dd>
+  </dl></details>
+  <h2>Payout batches</h2>
+  {% for payout in payouts %}
+  <section class="tf-card">
+    <div class="tf-section"><strong>{{ payout.period_start|date:"j M" }} to {{ payout.period_end|date:"j M Y" }}</strong><span class="tf-chip tf-chip--{% if payout.status == 'paid' %}success{% elif payout.status == 'failed' %}danger{% else %}info{% endif %}">{{ payout.get_status_display }}</span></div>
+    <dl class="tf-facts">
+      <div><dt>Gross</dt><dd>{{ payout.gross_amount|mwk }}</dd></div>
+      <div><dt>Withholding tax</dt><dd>− {{ payout.wht_amount|mwk }}</dd></div>
+      <div><dt>Net</dt><dd>{{ payout.net_amount|mwk }}</dd></div>
+      {% if payout.paid_at %}<div><dt>Paid</dt><dd>{{ payout.paid_at|date:"j M Y" }}</dd></div>{% endif %}
+      {% if payout.reference %}<div><dt>Reference</dt><dd class="tf-mono">{{ payout.reference }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  {% empty %}
+  <section class="tf-card">{% include "flow/_empty.html" with title="No payouts yet" message="Each payout will show its Gross amount, Withholding tax and Net amount." %}</section>
+  {% endfor %}
+
+  {% if wallet_debits %}
+  <h2>Paid from your wallet</h2>
+  <section class="tf-card tf-card--flush tf-rows">{% for row in wallet_debits %}<div class="tf-row"><span class="tf-row__body"><strong>{{ row.created_at|date:"j M Y" }}</strong><small>{{ row.type_label }}</small></span><strong class="tf-num amount-negative">{{ row.amount|mwk }}</strong></div>{% endfor %}</section>
+  {% endif %}
+
+  {% if settlements %}
+  <h2>Phone settlements</h2>
+  <section class="tf-card tf-card--flush tf-rows">{% for s in settlements %}<div class="tf-row"><span class="tf-row__body"><strong>{{ s.total_payable|mwk }}</strong><small>{% if s.contract %}<span class="tf-mono">{{ s.contract.contract_number }}</span> · {% endif %}{% if s.paid_at %}Paid {{ s.paid_at|date:"j M Y" }}{% else %}Created {{ s.created_at|date:"j M Y" }}{% endif %}</small></span><span class="tf-chip tf-chip--{% if s.status == 'paid' %}success{% elif s.status in 'held,disputed,blocked,failed' %}danger{% else %}info{% endif %}">{{ s.get_status_display }}</span></div>{% endfor %}</section>
+  {% endif %}
+
 {% elif active_tab == "transactions" %}
-    <section class="card">
-        <h2>Transactions</h2>
+  <p class="tf-sub">Wallet balance {{ wallet_summary.wallet_balance|mwk }}, including {{ pending_commission_total|mwk }} still pending.</p>
+  <section class="tf-card tf-card--flush tf-rows" aria-label="Transactions">
+    {% for row in transaction_rows %}
+    <div class="tf-row">
+      <span class="tf-row__body"><strong>{{ row.type_label }}</strong><small>{{ row.created_at|date:"j M Y, H:i" }}{% if row.contract_number %} · <span class="tf-mono">{{ row.contract_number }}</span>{% endif %}{% if row.status %} · {{ row.status }}{% endif %}</small>
+      {% if row.contract %}<small><a class="tf-link" href="{% url 'contract_detail' row.contract.id %}">View contract</a></small>{% endif %}</span>
+      <strong class="tf-num {% if row.amount < 0 %}amount-negative{% else %}amount-positive{% endif %}">{{ row.amount|mwk }}</strong>
+    </div>
+    {% empty %}{% include "flow/_empty.html" with title="No transactions yet" message="Commissions, adjustments and payouts appear here as they are recorded." %}{% endfor %}
+  </section>
 
-        {% for row in transaction_rows %}
-            <article class="transaction-row">
-                <div>
-                    <strong>{{ row.created_at|date:"d M Y H:i" }}</strong>
-                    <p>{{ row.type_label }}</p>
-                    {% if row.contract_number %}
-                        <p class="text-muted">Contract: {{ row.contract_number }}</p>
-                    {% elif row.status %}
-                        <p class="text-muted">Status: {{ row.status }}</p>
-                    {% endif %}
-                    {% if row.contract %}
-                        <a href="{% url 'contract_detail' row.contract.id %}" class="view-contract-button t-type-secondary-action">View contract <span aria-hidden="true">&rarr;</span></a>
-                    {% endif %}
-                </div>
-                <div class="transaction-side">
-                    {% if row.amount < 0 %}
-                        <span class="amount-negative">{{ row.amount|mwk }}</span>
-                    {% else %}
-                        <span class="amount-positive">{{ row.amount|mwk }}</span>
-                    {% endif %}
-                </div>
-            </article>
-        {% empty %}
-            {% include "partials/tenga/empty_state.html" with title="No earnings transactions yet" message="Transactions will appear here when earnings are recorded." only %}
-        {% endfor %}
-    </section>
 {% elif active_tab == "rewards" %}
-    <section class="card ts-slide-up" data-testid="spin-money-card">
-        <h2>Rewards</h2>
-        <div class="metric-grid">
-            <div>
-                <span>Available spins</span>
-                <strong data-counter>{{ spin_wallet.available_spins }}</strong>
-            </div>
-            <div>
-                <span>Total spins earned</span>
-                <strong data-counter>{{ spin_wallet.total_spins_earned }}</strong>
-            </div>
-            <div>
-                <span>Spin rewards</span>
-                <strong class="amount-positive" data-counter>{{ latest_rewards|length }}</strong>
-            </div>
-        </div>
-        <div class="form-actions" style="margin-top:14px;">
-            <a href="{% url 'spin_rewards' %}" class="btn" style="background:#ff5a00;color:#fff;">SPIN & WIN</a>
-            <a href="{% url 'merchant_leaderboard' %}" class="btn btn-outline">LEADERBOARD</a>
-        </div>
-        {% if latest_rewards %}
-            <h3 style="margin-top:16px;">Recent Spin Rewards</h3>
-            {% for reward in latest_rewards %}
-                <article class="transaction-row">
-                    <div>
-                        <strong>{{ reward.spin_date|date:"d M Y H:i" }}</strong>
-                        <p>{{ reward.get_reward_tier_display }}</p>
-                    </div>
-                    <div class="transaction-side">
-                        <span class="amount-positive">{{ reward.amount|mwk }}</span>
-                    </div>
-                </article>
-            {% endfor %}
-        {% endif %}
-    </section>
-{% else %}
-    <section class="card ts-slide-up" data-testid="earnings-summary-card">
-        <div class="t-type-section-label t-type-section-label--brand">Earnings summary</div>
-        <div class="metric-grid">
-            <div>
-                <span>Total earned</span>
-                <strong class="amount-positive t-type-money-lg">{{ wallet_summary.total_earned|mwk }}</strong>
-            </div>
-            <div>
-                <span>Pending commissions</span>
-                <strong class="t-type-money-lg">{{ pending_commission_total|mwk }}</strong>
-            </div>
-            <div>
-                <span>Paid out</span>
-                <strong class="amount-positive t-type-money-lg">{{ wallet_summary.paid_out|mwk }}</strong>
-            </div>
-            <div>
-                <span>Rewards</span>
-                <strong class="amount-positive" data-counter>{{ spin_wallet.available_spins }}</strong>
-                <span class="t-type-caption">spins available</span>
-            </div>
-        </div>
-        <div class="form-actions" style="margin-top:14px;">
-            <a href="{% url 'earnings_home' %}?tab=transactions" class="btn" style="background:#ff5a00;color:#fff;">Transactions</a>
-            <a href="{% url 'earnings_home' %}?tab=rewards" class="btn btn-outline">Rewards</a>
-        </div>
-    </section>
-{% endif %}
+  <a class="tf-next" href="{% url 'momentum' %}"><span class="tf-next__mark" aria-hidden="true"><i class="bi bi-grid-3x3-gap"></i></span><span class="tf-next__body"><strong>Tenga Momentum</strong><span>Your level, goals and achievements. Points are recognition, not money.</span></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+  <section class="tf-card" data-testid="spin-money-card">
+    <h2>Spin rewards</h2>
+    {% if not spin_enabled %}<p class="tf-note">Spin rewards are switched off by HQ. Rewards you already earned stay on your record.</p>{% endif %}
+    <dl class="tf-facts">
+      <div><dt>Available spins</dt><dd>{{ spin_wallet.available_spins }}</dd></div>
+      <div><dt>Total spins earned</dt><dd>{{ spin_wallet.total_spins_earned }}</dd></div>
+    </dl>
+    <p class="tf-actions">{% if spin_enabled %}<a href="{% url 'spin_rewards' %}" class="tf-btn tf-btn--quiet">SPIN & WIN</a>{% endif %}<a href="{% url 'merchant_leaderboard' %}" class="tf-btn tf-btn--quiet">Leaderboard</a></p>
+  </section>
+  {% if latest_rewards %}
+  <h2>Recent rewards</h2>
+  <section class="tf-card tf-card--flush tf-rows">{% for reward in latest_rewards %}<div class="tf-row"><span class="tf-row__body"><strong>{{ reward.get_reward_tier_display }}</strong><small>{{ reward.spin_date|date:"j M Y" }}</small></span><strong class="tf-num amount-positive">{{ reward.amount|mwk }}</strong></div>{% endfor %}</section>
+  {% endif %}
 
-</main></div>
+{% else %}
+  <dl class="tf-figures" data-testid="earnings-summary-card">
+    <div><dt>Pending commissions</dt><dd>{{ pending_commission_total|mwk }}<small>Not available until approved</small></dd></div>
+    <div><dt>Paid out</dt><dd class="amount-positive">{{ wallet_summary.paid_out|mwk }}</dd></div>
+    <div><dt>Total earned</dt><dd>{{ wallet_summary.total_earned|mwk }}<small>Pending, approved and paid</small></dd></div>
+    <div><dt>Wallet balance</dt><dd>{{ wallet_summary.wallet_balance|mwk }}<small>Available plus pending</small></dd></div>
+  </dl>
+
+  <div class="tf-section"><h2>Latest commissions</h2><a href="{% url 'earnings_home' %}?tab=transactions">All transactions</a></div>
+  <section class="tf-card tf-card--flush tf-rows">
+    {% for c in commissions|slice:":5" %}
+    <div class="tf-row"><span class="tf-row__body"><strong>{{ c.application.customer_name|default:c.application.application_number }}</strong><small>{{ c.commission_percent|floatformat:"-2" }}% of {{ c.sale_amount|mwk }} · {{ c.created_at|date:"j M Y" }}</small></span><span class="tf-row__end"><strong>{{ c.amount|mwk }}</strong><span class="tf-chip tf-chip--{% if c.status == 'paid' or c.status == 'approved' %}success{% elif c.status == 'cancelled' %}danger{% else %}info{% endif %}">{{ c.get_status_display }}</span></span></div>
+    {% empty %}{% include "flow/_empty.html" with title="No commissions yet" message="Your commission appears here when a contract is completed." %}{% endfor %}
+  </section>
+
+  <details class="tf-guide"><summary>What each commission status means</summary><dl>
+    <dt><span class="tf-chip tf-chip--info">Pending</span></dt><dd>Waiting for HQ approval</dd>
+    <dt><span class="tf-chip tf-chip--success">Approved</span></dt><dd>Ready for your next payout</dd>
+    <dt><span class="tf-chip tf-chip--success">Paid</span></dt><dd>Already paid to you</dd>
+    <dt><span class="tf-chip tf-chip--danger">Cancelled</span></dt><dd>Will not be paid</dd>
+  </dl></details>
+  <h2>How this is worked out</h2>
+  <dl class="tf-card tf-facts">
+    <div><dt>Commission</dt><dd>Sale amount × your rate</dd></div>
+    <div><dt>Available</dt><dd>Approved and unpaid, plus adjustments</dd></div>
+    <div><dt>Payout</dt><dd>Gross less withholding tax</dd></div>
+    {% if spin_wallet.available_spins %}<div><dt>Rewards</dt><dd>{{ spin_wallet.available_spins }} spins available</dd></div>{% endif %}
+  </dl>
+{% endif %}
+</div>
 {% endblock %}

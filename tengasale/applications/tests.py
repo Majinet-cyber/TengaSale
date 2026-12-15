@@ -480,7 +480,7 @@ class ApplicationListTests(ApplicationTestCase):
         response = self.client.get(reverse("active_applications"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Pending Review")
+        self.assertContains(response, "Waiting for review")
         self.assertNotContains(response, "Submitted")
         self.assertContains(response, f'href="{reverse("application_detail", args=[app.id])}"')
 
@@ -497,8 +497,8 @@ class ApplicationListTests(ApplicationTestCase):
         response = self.client.get(reverse("active_applications"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Under Review")
-        self.assertContains(response, "Underwriter: manager")
+        self.assertContains(response, "Under review")
+        self.assertContains(response, "With manager")
 
     def test_queue_position_updates_when_first_application_is_claimed(self):
         first = self.create_application()
@@ -534,7 +534,7 @@ class ApplicationListTests(ApplicationTestCase):
         response = self.client.get(reverse("active_applications"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'class="app-card-v2"')
+        self.assertContains(response, 'data-testid="application-row"')
         self.assertContains(response, f'href="{app.get_continue_url()}"')
         self.assertContains(response, "Jane Banda")
         self.assertContains(response, app.application_number)
@@ -546,7 +546,7 @@ class ApplicationListTests(ApplicationTestCase):
 
         response = self.client.get(reverse("completed_applications"))
 
-        self.assertContains(response, 'class="app-card-v2"')
+        self.assertContains(response, 'data-testid="application-row"')
         self.assertContains(response, "Completed")
         self.assertContains(response, f'href="{app.get_continue_url()}"')
         self.assertEqual(app.get_continue_url(), reverse("application_detail", args=[app.id]))
@@ -577,8 +577,8 @@ class ApplicationListTests(ApplicationTestCase):
         response = self.client.get(reverse("needs_edit_applications"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'class="app-card-v2"')
-        self.assertContains(response, "Needs Edit")
+        self.assertContains(response, 'data-testid="application-row"')
+        self.assertContains(response, "Needs edit")
         self.assertNotContains(response, "Correction Requested")
         self.assertContains(response, f'href="{app.get_continue_url()}"')
 
@@ -602,7 +602,7 @@ class ApplicationListTests(ApplicationTestCase):
 
         response = self.client.get(reverse("rejected_applications"))
 
-        self.assertContains(response, 'class="app-card-v2"')
+        self.assertContains(response, 'data-testid="application-row"')
         self.assertContains(response, f'href="{app.get_continue_url()}"')
         self.assertEqual(app.get_continue_url(), reverse("application_detail", args=[app.id]))
 
@@ -614,7 +614,7 @@ class ApplicationListTests(ApplicationTestCase):
         response = self.client.get(reverse("application_detail", args=[app.id]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Needs Edit")
+        self.assertContains(response, "Needs edit")
         self.assertNotContains(response, "Correction Requested")
 
     def test_list_customer_and_detail_pages_contain_soft_back(self):

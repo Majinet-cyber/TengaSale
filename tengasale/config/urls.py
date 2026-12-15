@@ -31,6 +31,7 @@ urlpatterns = [
     path("api/sms/delivery-reports/", payment_api_views.sms_delivery_report_callback, name="sms_delivery_report_callback"),
     path("api/webhooks/didit/", didit_webhook, name="didit_webhook"),
     path("api/payments/", include("payments.api_urls")),
+    path("momentum/", include("momentum.urls")),
     path("deals/", include("deals.urls")),
     path("tengasale/hq/products/", include("deals.hq_urls")),
     path("tengasale/hq/communications/", include("communications.hq_urls")),

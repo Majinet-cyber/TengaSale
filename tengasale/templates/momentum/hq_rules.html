@@ -1,0 +1,30 @@
+{% extends "base/base.html" %}
+{% block page_title %}Momentum rules{% endblock %}
+{% block content %}
+<div class="tf">
+<header class="tf-head"><div class="tf-head__text"><h1>Tenga Momentum</h1><p class="tf-sub">Merchant recognition from verified activations. Points have no cash value and create no payout.</p></div></header>
+<dl class="tf-figures">
+  <div><dt>Merchants with points</dt><dd>{{ totals.people }}</dd></div>
+  <div><dt>Verified activations</dt><dd>{{ totals.activations }}</dd></div>
+  <div><dt>Points awarded</dt><dd>{{ totals.points|default:0 }}</dd></div>
+  <div><dt>Withdrawn awards</dt><dd>{{ totals.voided }}<small>Contract cancelled or written off</small></dd></div>
+</dl>
+<div class="tf-grid tf-grid--2">
+  <form method="post" class="tf-card" data-single-submit>
+    <h2>Rules</h2>{% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form %}
+    <div class="tf-field">{% if field.name == "is_enabled" %}<label>{{ field }} {{ field.label }}</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}{{ field.errors }}</div>
+    {% endfor %}
+    <button class="tf-btn" type="submit">Save rules</button>
+    {% if rules.updated_by %}<p class="tf-sub">Last changed by {{ rules.updated_by.get_full_name|default:rules.updated_by.username }} on {{ rules.updated_at|date:"j M Y, H:i" }}.</p>{% endif %}
+  </form>
+  <div>
+    <h2>Most points</h2>
+    <section class="tf-card tf-card--flush tf-rows">
+      {% for row in top %}<div class="tf-row"><span class="tf-row__body"><strong>{% if row.user__first_name %}{{ row.user__first_name }} {{ row.user__last_name }}{% else %}{{ row.user__username }}{% endif %}</strong><small>{{ row.activations }} activations</small></span><strong class="tf-num">{{ row.points }}</strong></div>
+      {% empty %}{% include "flow/_empty.html" with title="No points yet" message="They appear after the first verified activation." %}{% endfor %}
+    </section>
+  </div>
+</div>
+</div>
+{% endblock %}

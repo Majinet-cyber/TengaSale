@@ -35,7 +35,7 @@ class StaffNavigationTests(TestCase):
     def test_merchant_bar(self):
         self.login("merchant")
         html = self.client.get(reverse("merchant_dashboard")).content.decode()
-        self.assertEqual(labels(html), ("Merchant", ["Home", "Applications", "Phones", "Earnings"]))
+        self.assertEqual(labels(html), ("Merchant", ["Home", "Deals", "Customers", "Earnings"]))
         self.assertIn('data-testid="topbar-account"', html)
         self.assertIn(reverse("profile_settings"), html)
 

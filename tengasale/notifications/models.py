@@ -106,6 +106,13 @@ class Notification(models.Model):
     def __str__(self):
         return f"{self.notification_type} → {self.recipient_id} — {self.title[:40]}"
 
+    def mark_read_for(self, user):
+        """Reading a broadcast marks it read for this person only."""
+        if self.recipient_id:
+            self.mark_read()
+        else:
+            NotificationReceipt.objects.get_or_create(notification=self, user=user)
+
     def mark_read(self):
         if not self.is_read:
             self.is_read = True
@@ -139,16 +146,39 @@ class Notification(models.Model):
         )
 
     @classmethod
+    def visible_to(cls, user):
+        """This person's notifications and broadcasts, each with its own `unread` flag."""
+        from django.db.models import BooleanField, Case, Exists, OuterRef, Q, Value, When
+
+        receipt = NotificationReceipt.objects.filter(notification=OuterRef("pk"), user=user)
+        return cls.objects.filter(Q(recipient=user) | Q(recipient__isnull=True)).annotate(
+            unread=Case(When(Q(is_read=True) | Exists(receipt), then=Value(False)),
+                        default=Value(True), output_field=BooleanField()))
+
+    @classmethod
     def unread_count_for(cls, user):
-        from django.db.models import Q
-        return cls.objects.filter(
-            Q(recipient=user) | Q(recipient__isnull=True),
-            is_read=False,
-        ).count()
+        return cls.visible_to(user).filter(unread=True).count()
+
+    @classmethod
+    def mark_all_read_for(cls, user):
+        now = timezone.now()
+        cls.objects.filter(recipient=user, is_read=False).update(is_read=True, read_at=now)
+        NotificationReceipt.objects.bulk_create(
+            [NotificationReceipt(notification=n, user=user)
+             for n in cls.visible_to(user).filter(recipient__isnull=True, unread=True)],
+            ignore_conflicts=True)
 
     @classmethod
     def for_user(cls, user, limit=30):
-        from django.db.models import Q
-        return cls.objects.filter(
-            Q(recipient=user) | Q(recipient__isnull=True),
-        ).order_by("-created_at")[:limit]
+        return cls.visible_to(user).order_by("-created_at")[:limit]
+
+
+class NotificationReceipt(models.Model):
+    """One person has read one broadcast."""
+
+    notification = models.ForeignKey(Notification, on_delete=models.CASCADE, related_name="receipts")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notification", "user"], name="one_receipt_per_person")]

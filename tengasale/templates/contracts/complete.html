@@ -1,111 +1,67 @@
 {% extends "base/base.html" %}
-{% load ts_filters %}
+{% load ts_filters tenga_flow %}
 
 {% block page_title %}Contract Complete{% endblock %}
 
 {% block content %}
-{% if celebrate %}
-{% include "partials/_celebrate.html" with title="Phone handed over!" sub=contract.customer_name stats=celebrate_stats reward=celebrate_reward %}
-{% endif %}
-
-{% if celebrate %}
-<div class="card detail-card" style="text-align:center;padding:14px 16px;">
-    <div style="font-size:13px;color:#465970;">{% if is_demo %}Demo contract (not an Upya number){% elif is_upya_number %}Upya contract{% else %}Contract{% endif %}</div>
-    <div style="font-family:monospace;font-size:20px;font-weight:700;color:#142339;letter-spacing:1px;">{{ contract.display_number|default:"Upya number pending" }}</div>
-    {% if contract.payg_number %}<div style="font-family:monospace;font-size:14px;color:#64748b;">PayG: {{ contract.payg_number }}</div>{% endif %}
-</div>
-{% else %}
-<div class="card complete-card ts-scale-in" style="border-top:4px solid #ff5a00; text-align:center; padding:24px 20px;">
-    <div style="width:64px;height:64px;border-radius:50%;background:#dcfce7;display:flex;align-items:center;justify-content:center;margin:0 auto 14px; animation: ts-scale-in 300ms ease;">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+<div class="tf tf--narrow">
+  {% if celebrate %}
+  <section class="tf-done" role="status" data-testid="celebration">
+    {# The finished cloth: every tile of this application is now woven. Motion respects prefers-reduced-motion. #}
+    <span class="tf-done__cloth">{% weave contract.application.application_number 24 24 "The finished cloth for this contract" columns=12 %}</span>
+    <div class="tf-done__body">
+      <h1>Another possibility unlocked.</h1>
+      <p class="tf-done__sub">{{ contract.customer_name }} · Phone handed over!</p>
+      {% if celebrate_reward %}<p><strong>+ {{ celebrate_reward.amount|mwk }}</strong> {% if celebrate_reward.pending %}commission pending{% else %}commission earned{% endif %}</p>{% endif %}
+      <p class="tf-done__facts">{% for s in celebrate_stats %}<span><b>{{ s.value }}</b> {{ s.label }}</span>{% endfor %}</p>
+      {% if is_demo %}<span class="tf-demo">Demo contract (not an Upya number)</span>{% endif %}
     </div>
-    <h1 style="font-size:22px;font-weight:900;color:#101828;margin:0 0 6px;">Contract complete</h1>
-    <div style="font-family:monospace;font-size:20px;font-weight:700;color:#ff5a00;letter-spacing:1px;margin-bottom:4px;">{{ contract.display_number|default:"Upya number pending" }}</div>
-    {% if contract.payg_number %}<div style="font-family:monospace;font-size:14px;color:#64748b;">PayG: {{ contract.payg_number }}</div>{% endif %}
+  </section>
+  {% else %}
+  <header class="tf-head"><div class="tf-head__text"><h1>Contract</h1><p class="tf-sub">This contract is not complete yet.</p></div></header>
+  <a class="tf-btn tf-btn--block" href="{% url 'contract_progress' contract.id %}">Continue setup</a>
+  {% endif %}
+
+  <dl class="tf-card tf-facts">
+    <div><dt>{% if is_upya_number %}Upya contract{% else %}Contract{% endif %}</dt><dd class="tf-mono">{{ contract.display_number|default:"Upya number pending" }}</dd></div>
+    {% if contract.payg_number %}<div><dt>PayG number</dt><dd class="tf-mono">{{ contract.payg_number }}</dd></div>{% endif %}
+    <div><dt>Customer</dt><dd>{{ contract.customer_name }}</dd></div>
+    <div><dt>Device</dt><dd>{{ contract.deal_name }}</dd></div>
+    {% if contract.imei_number %}<div><dt>IMEI</dt><dd class="tf-mono">{{ contract.imei_number }}</dd></div>{% endif %}
+    <div><dt>Device control</dt><dd><span class="tf-chip tf-chip--{{ device_control.tone }}">{{ device_control.title }}</span></dd></div>
+    {% if contract.completed_at %}<div><dt>Activated</dt><dd>{{ contract.completed_at|date:"j M Y, H:i" }}</dd></div>{% endif %}
+  </dl>
+
+  <h2>Payments</h2>
+  <dl class="tf-card tf-facts">
+    <div><dt>{% if contract.deposit_paid %}Deposit paid{% else %}Deposit{% endif %}</dt><dd>{{ contract.deposit_amount|mwk }}</dd></div>
+    {% if contract.daily_payment %}<div><dt>Each day</dt><dd>{{ contract.daily_payment|mwk }}</dd></div>{% endif %}
+    {% if contract.monthly_payment %}<div><dt>Each month</dt><dd>{{ contract.monthly_payment|mwk }}</dd></div>{% endif %}
+    {% if payment_contract.due_date %}<div><dt>Next payment due</dt><dd>{{ payment_contract.due_date|date:"j M Y" }}</dd></div>{% endif %}
+    <div><dt>Total price</dt><dd>{{ contract.total_loan|mwk }}</dd></div>
+  </dl>
+
+  {% if contract.status != 'complete' or not contract.ownership_transfer_at %}
+  <p class="tf-note"><span>Tenga keeps ownership of this phone until every payment is made and the final settlement is confirmed.</span></p>
+  {% endif %}
+
+  <h2>Contract documents</h2>
+  <section class="tf-card tf-card--flush tf-rows">
+    {% if contract.completed_pdf %}<a class="tf-row" href="{% url 'contract_pdf_completed' contract.id %}" target="_blank"><i class="bi bi-file-earmark-pdf tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Signed contract</strong><small>View or download the PDF</small></span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    {% else %}<div class="tf-row"><i class="bi bi-hourglass-split tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Signed contract</strong><small>The PDF is not ready yet. Check again shortly.</small></span></div>{% endif %}
+    {% with delivery=contract.document_deliveries.all.first %}{% if delivery %}
+    <div class="tf-row"><i class="bi bi-whatsapp tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>Customer WhatsApp</strong><small>
+      {% if delivery.delivery_status == "sent" %}Sent {{ delivery.sent_at|date:"j M Y, H:i" }}
+      {% elif delivery.delivery_status == "scheduled" %}Scheduled for {{ delivery.scheduled_for|date:"j M Y, H:i" }}
+      {% elif delivery.delivery_status == "failed" %}Could not be sent. HQ can see why and resend it.
+      {% elif delivery.delivery_status == "skipped" %}Not sent{% else %}Waiting to be sent{% endif %}</small></span></div>
+    {% endif %}{% endwith %}
+  </section>
+
+  <p class="tf-actions">
+    <a href="{% url 'new_application' %}" class="tf-btn">Start another application</a>
+    <a href="{% url 'contract_detail' contract.id %}" class="tf-btn tf-btn--quiet">View contract</a>
+    <a href="{% url 'merchant_dashboard' %}" class="tf-btn tf-btn--quiet">Home</a>
+  </p>
 </div>
-{% endif %}
-
-<div class="card detail-card ts-slide-up" style="animation-delay:60ms;">
-    <div class="detail-row"><span>Customer</span><strong>{{ contract.customer_name }}</strong></div>
-    <div class="detail-row"><span>Device</span><strong>{{ contract.deal_name }}</strong></div>
-    {% if contract.imei_number %}<div class="detail-row"><span>IMEI</span><strong style="font-family:monospace;">{{ contract.imei_number }}</strong></div>{% endif %}
-    <div class="detail-row"><span>Deposit paid</span><strong>{{ contract.deposit_amount|mwk }}</strong></div>
-    <div class="detail-row"><span>Total contract value</span><strong>{{ contract.total_loan|mwk }}</strong></div>
-    {% if contract.completed_at %}
-    <div class="detail-row"><span>Activated at</span><strong>{{ contract.completed_at|date:"d M Y, H:i" }}</strong></div>
-    {% endif %}
-</div>
-
-
-{% if contract.status != 'complete' or not contract.ownership_transfer_at %}
-<div class="card ts-slide-up" style="animation-delay:80ms;background:#fff8f5;border:1.5px solid rgba(255,90,0,0.15);">
-    <div style="display:flex;gap:10px;align-items:flex-start;padding:14px 16px;">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ff5a00" stroke-width="2" stroke-linecap="round" style="flex-shrink:0;margin-top:1px;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        <p style="margin:0;font-size:13px;color:#374151;line-height:1.5;">
-            <strong>Note:</strong> Ownership of this device is retained by TengaSale until full repayment and final settlement confirmation.
-            Ownership will be transferred only upon complete payment of all outstanding amounts.
-        </p>
-    </div>
-</div>
-{% endif %}
-
-<!-- PDF and delivery status -->
-<div class="card" style="margin-top:16px;">
-    <div style="padding:14px 16px;">
-        <div style="font-weight:700;font-size:14px;margin-bottom:10px;">Contract Documents</div>
-
-        {% if contract.completed_pdf %}
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-            <span style="color:#22aa44;font-size:16px;">&#10003;</span>
-            <div>
-                <div style="font-size:13px;font-weight:600;">Final signed PDF generated</div>
-                <a href="{% url 'contract_pdf_completed' contract.id %}" target="_blank" style="font-size:12px;color:#ff5a00;">View / Download PDF</a>
-            </div>
-        </div>
-        {% else %}
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-            <span style="color:#e07000;font-size:16px;">&#9201;</span>
-            <div style="font-size:13px;">Completed PDF being generated...</div>
-        </div>
-        {% endif %}
-
-        {% with delivery=contract.document_deliveries.all.first %}
-        {% if delivery %}
-            {% if delivery.delivery_status == "sent" %}
-            <div style="display:flex;align-items:center;gap:10px;">
-                <span style="color:#22aa44;font-size:16px;">&#10003;</span>
-                <div>
-                    <div style="font-size:13px;font-weight:600;">Final signed PDF sent to customer WhatsApp</div>
-                    <div style="font-size:12px;color:#888;">Sent at: {{ delivery.sent_at|date:"d M Y, H:i" }}</div>
-                </div>
-            </div>
-            {% elif delivery.delivery_status == "scheduled" %}
-            <div style="display:flex;align-items:center;gap:10px;">
-                <span style="color:#e07000;font-size:16px;">&#9201;</span>
-                <div>
-                    <div style="font-size:13px;font-weight:600;">Final signed PDF scheduled for WhatsApp delivery</div>
-                    <div style="font-size:12px;color:#888;">Scheduled for: {{ delivery.scheduled_for|date:"d M Y, H:i" }}</div>
-                </div>
-            </div>
-            {% elif delivery.delivery_status == "failed" %}
-            <div style="display:flex;align-items:center;gap:10px;">
-                <span style="color:#cc0000;font-size:16px;">&#10007;</span>
-                <div>
-                    <div style="font-size:13px;font-weight:600;">WhatsApp delivery failed</div>
-                    <div style="font-size:12px;color:#888;">{{ delivery.error_message }}</div>
-                </div>
-            </div>
-            {% elif delivery.delivery_status == "skipped" %}
-            <div style="font-size:12px;color:#999;">WhatsApp delivery skipped &mdash; {{ delivery.error_message }}</div>
-            {% endif %}
-        {% endif %}
-        {% endwith %}
-    </div>
-</div>
-
-<div class="form-actions">
-    <a href="{% url 'merchant_dashboard' %}" class="btn">HOME</a>
-    <a href="{% url 'contract_detail' contract.id %}" class="btn btn-outline">VIEW CONTRACT</a>
-</div>
-
 {% endblock %}

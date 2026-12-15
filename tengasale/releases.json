@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.4.0",
+      "date": "2026-12-15",
+      "notes": [
+        "A calmer, clearer look: Home, Deals, applications, customers, earnings and notifications redesigned.",
+        "Deals shows every storage option and plan, with phones side by side to compare.",
+        "Tenga Momentum recognises verified activations. Points are recognition, not money."
+      ]
+    },
+    {
       "version": "1.3.0",
       "date": "2026-12-13",
       "notes": [
