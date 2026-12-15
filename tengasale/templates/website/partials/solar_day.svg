@@ -1,0 +1,35 @@
+{# Original Tenga illustration: a day of solar power. Decorative; no product, size or output is implied. Pass uid to keep gradient ids unique. #}
+<svg class="solar-day" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="{{ uid }}-day" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#27406f"/><stop offset=".55" stop-color="#b9674a"/><stop offset="1" stop-color="#ffb45c"/></linearGradient>
+    <linearGradient id="{{ uid }}-night" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#080d1c"/><stop offset=".7" stop-color="#152043"/><stop offset="1" stop-color="#2a2a4d"/></linearGradient>
+    <radialGradient id="{{ uid }}-sun"><stop stop-color="#fff6dc"/><stop offset=".22" stop-color="#ffd27a"/><stop offset=".4" stop-color="#ff9a3d" stop-opacity=".45"/><stop offset="1" stop-color="#ff9a3d" stop-opacity="0"/></radialGradient>
+    <radialGradient id="{{ uid }}-glow"><stop stop-color="#ffe2a3" stop-opacity=".95"/><stop offset=".3" stop-color="#ffc044" stop-opacity=".38"/><stop offset="1" stop-color="#ffc044" stop-opacity="0"/></radialGradient>
+    <linearGradient id="{{ uid }}-cell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2d4f93"/><stop offset=".5" stop-color="#17305f"/><stop offset="1" stop-color="#0c1c3d"/></linearGradient>
+    <linearGradient id="{{ uid }}-frame" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3f6fb"/><stop offset=".45" stop-color="#8b98ae"/><stop offset="1" stop-color="#dfe5ee"/></linearGradient>
+    <linearGradient id="{{ uid }}-sheen"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="{{ uid }}-glass"><rect x="1" y="1" width="130" height="88" rx="3"/></clipPath>
+  </defs>
+  <rect width="320" height="200" fill="url(#{{ uid }}-day)"/>
+  <rect class="sd-night" width="320" height="200" fill="url(#{{ uid }}-night)"/>
+  <g class="sd-night" fill="#dfe8ff"><circle cx="175" cy="27" r="0.9"/><circle cx="34" cy="17" r="1.2"/><circle cx="58" cy="54" r="1.2"/><circle cx="39" cy="72" r="0.7"/><circle cx="29" cy="19" r="0.9"/><circle cx="224" cy="16" r="0.7"/><circle cx="56" cy="78" r="0.9"/><circle cx="40" cy="80" r="0.7"/><circle cx="124" cy="88" r="1.2"/><circle cx="308" cy="15" r="1.2"/><circle cx="309" cy="58" r="0.7"/><circle cx="123" cy="13" r="1.2"/><circle cx="78" cy="45" r="0.9"/><circle cx="83" cy="77" r="0.7"/><circle cx="302" cy="47" r="1.2"/><circle cx="102" cy="21" r="1.2"/><circle cx="302" cy="89" r="0.7"/><circle cx="200" cy="20" r="1.2"/><circle cx="42" cy="80" r="0.7"/><circle cx="115" cy="71" r="1.2"/><circle cx="282" cy="62" r="0.9"/><circle cx="248" cy="82" r="0.9"/><circle cx="195" cy="46" r="0.7"/><circle cx="102" cy="39" r="0.7"/><circle cx="304" cy="46" r="1.2"/><circle cx="263" cy="51" r="1.2"/></g>
+  <g class="sd-sun"><circle cx="160" cy="36" r="46" fill="url(#{{ uid }}-sun)"/></g>
+  <path d="M0 142 34 120 58 128 92 98 112 106 138 90 168 114 196 106 232 130 268 116 320 140V200H0Z" fill="#1c2746" opacity=".75"/>
+  <path d="M0 164C54 146 104 156 160 158S268 144 320 156V200H0Z" fill="#0c1326"/>
+  <path d="M92 158v28M74 187h36" stroke="#8b98ae" stroke-width="4" stroke-linecap="round"/>
+  <g transform="matrix(.96 -.13 .3 .84 16 90)">
+    <rect x="-3" y="-3" width="138" height="96" rx="5" fill="url(#{{ uid }}-frame)"/>
+    <rect x="1" y="1" width="130" height="88" rx="3" fill="#081329"/>
+    <g fill="url(#{{ uid }}-cell)"><rect x="3" y="3" width="19" height="19" rx="2.2"/><rect x="24" y="3" width="19" height="19" rx="2.2"/><rect x="45" y="3" width="19" height="19" rx="2.2"/><rect x="66" y="3" width="19" height="19" rx="2.2"/><rect x="87" y="3" width="19" height="19" rx="2.2"/><rect x="108" y="3" width="19" height="19" rx="2.2"/><rect x="3" y="24" width="19" height="19" rx="2.2"/><rect x="24" y="24" width="19" height="19" rx="2.2"/><rect x="45" y="24" width="19" height="19" rx="2.2"/><rect x="66" y="24" width="19" height="19" rx="2.2"/><rect x="87" y="24" width="19" height="19" rx="2.2"/><rect x="108" y="24" width="19" height="19" rx="2.2"/><rect x="3" y="45" width="19" height="19" rx="2.2"/><rect x="24" y="45" width="19" height="19" rx="2.2"/><rect x="45" y="45" width="19" height="19" rx="2.2"/><rect x="66" y="45" width="19" height="19" rx="2.2"/><rect x="87" y="45" width="19" height="19" rx="2.2"/><rect x="108" y="45" width="19" height="19" rx="2.2"/><rect x="3" y="66" width="19" height="19" rx="2.2"/><rect x="24" y="66" width="19" height="19" rx="2.2"/><rect x="45" y="66" width="19" height="19" rx="2.2"/><rect x="66" y="66" width="19" height="19" rx="2.2"/><rect x="87" y="66" width="19" height="19" rx="2.2"/><rect x="108" y="66" width="19" height="19" rx="2.2"/></g>
+    <path d="M9.3 3v82M15.6 3v82M30.3 3v82M36.6 3v82M51.3 3v82M57.6 3v82M72.3 3v82M78.6 3v82M93.3 3v82M99.6 3v82M114.3 3v82M120.6 3v82" stroke="#a9bbdc" stroke-opacity=".4" stroke-width=".55" fill="none"/>
+    <g clip-path="url(#{{ uid }}-glass)"><rect class="sd-sheen" x="-70" y="-10" width="46" height="120" fill="url(#{{ uid }}-sheen)"/></g>
+  </g>
+  <path d="M158 160C190 190 206 182 222 166S252 60 266 0" fill="none" stroke="#46536f" stroke-width="2.4"/>
+  <path class="sd-current" d="M158 160C190 190 206 182 222 166S252 60 266 0" fill="none" stroke="#ffc44d" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 15"/>
+  <circle class="sd-lamp" cx="266" cy="92" r="78" fill="url(#{{ uid }}-glow)"/>
+  <path d="M266 0v62" stroke="#59667f" stroke-width="2.2"/>
+  <path d="M258 62h16v13h-16z" fill="#aab5c8"/><path d="M258 66h16M258 70h16" stroke="#59667f" stroke-width="1.2"/>
+  <path d="M258 75c0 6-9 10-9 20a17 17 0 0 0 34 0c0-10-9-14-9-20Z" fill="#dfe8f6" fill-opacity=".22" stroke="#eef3fb" stroke-opacity=".75" stroke-width="1.2"/>
+  <path class="sd-lamp" d="M258 75c0 6-9 10-9 20a17 17 0 0 0 34 0c0-10-9-14-9-20Z" fill="#ffe7b0"/>
+  <path d="M261 77v13l5 6 5-6V77" fill="none" stroke="#e08a1e" stroke-width="1.5"/>
+</svg>

@@ -100,6 +100,19 @@ class LandingSourceLocks(SimpleTestCase):
         self.assertNotIn("solar_home_system.svg", self.template)
         self.assertFalse((BASE / "templates/website/partials/solar_home_system.svg").exists())
 
+    def test_solar_card_and_section_are_never_blank(self):
+        # Reported defect (2026-12-15): the top half of the hero solar card was empty.
+        self.assertEqual(self.template.count('{% include "website/partials/solar_day.svg" with uid='), 2)
+        self.assertIn('uid="heroSun"', self.template)
+        self.assertIn('uid="stageSun"', self.template)
+        scene = read("templates/website/partials/solar_day.svg")
+        self.assertIn('aria-hidden="true"', scene)
+        self.assertNotIn('id="day"', scene, "gradient ids must be unique per include")
+        for use in ("Lights", "Phone charging", "Radio", "TV", "Fan", "Small business"):
+            self.assertIn(f'input[value="{use}"]:checked', self.styles)
+            self.assertIn(f'value="{use}"', self.template)
+        self.assertIn("prefers-reduced-motion: no-preference", self.styles)
+
     # --- catalogue --------------------------------------------------------
     def test_brand_row_is_always_rendered_with_backplates(self):
         self.assertIn('data-testid="brand-row"', self.template)

@@ -516,3 +516,110 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
 .tl-dark .why-facts .why-cite:hover { color: #ffb27a; }
 @media (max-width: 699px) { .tl-dark .why-story { justify-items: center; text-align: center; margin-inline: auto; } }
 .tl-dark .phone-terms__last { display: block; font-size: .78rem; font-weight: 500; color: #a3adc2; }
+
+/* ==========================================================================
+   Tenga Flow landing finish. Adds light, motion and the Tenga weave; keeps all
+   content, links and sections. Motion uses transform and opacity.
+   ========================================================================== */
+.tl-dark .weave-band { height: 12px; background: url("../img/tenga-weave.svg") repeat-x center / 48px 12px; opacity: .92; }
+.tl-dark .hero h1 { background: linear-gradient(105deg, #fff 35%, #ffe1c4 68%, #ffb069 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-bottom: .06em; }
+.tl-dark .hero-badge { padding: 7px 14px 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .04); }
+.tl-dark .hero-actions { width: 100%; }
+.tl-dark .button { transition: background-color .15s, border-color .15s, color .15s, transform .15s, box-shadow .2s; }
+.tl-dark .button:active { transform: scale(.98); }
+.tl-dark .button-primary { box-shadow: 0 10px 28px -12px rgba(255, 106, 26, .75), inset 0 1px 0 rgba(255, 255, 255, .28); }
+.tl-dark .button-solar { box-shadow: 0 10px 28px -14px rgba(255, 196, 77, .7), inset 0 1px 0 rgba(255, 255, 255, .4); }
+.tl-dark .hero-products .hero-product::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: -2%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .65), transparent); }
+
+/* Solar day: the sun crosses, the panel charges, night falls, the light stays on.
+   The resting state (reduced motion) is dusk with the light on. */
+.tl-dark .solar-day { display: block; width: 100%; height: 100%; }
+.tl-dark .solar-day .sd-sun { transform-origin: 160px 250px; transform: rotate(38deg); }
+.tl-dark .solar-day .sd-sheen { transform: skewX(-18deg) translateX(0); }
+.tl-dark .solar-day .sd-night { opacity: .7; }
+.tl-dark .hero-solar-card { position: relative; overflow: hidden; gap: 4px; padding-top: 0; align-content: stretch; grid-template-rows: minmax(110px, 1fr); grid-auto-rows: auto; transition: border-color .25s, transform .25s, box-shadow .25s; }
+.tl-dark .hero-solar-card .hero-solar-card__scene { position: relative; min-height: 0; margin: 0 -22px 10px; }
+.tl-dark .hero-solar-card__scene .solar-day { position: absolute; inset: 0; }
+.tl-dark .hero-solar-card .kicker { margin-bottom: 4px; }
+.tl-dark .hero-solar-card:hover { transform: translateY(-3px); box-shadow: 0 24px 50px -24px rgba(255, 196, 77, .5); }
+.tl-dark .solar-panel-list { padding: 0; overflow: hidden; border: 1px solid #2a2f45; }
+.tl-dark .solar-panel-list > :not(.solar-stage) { margin-inline: 22px; }
+.tl-dark .solar-panel-list > :last-child { margin-bottom: 22px; }
+.tl-dark .solar-stage > .solar-day { height: auto; aspect-ratio: 16 / 9; }
+
+/* Ticking a use powers it in the picture (no script). */
+.tl-dark .solar-loads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #2a2f45; border-block: 1px solid #2a2f45; }
+.tl-dark .load { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 78px; padding: 10px 4px; background: #10162a; color: #a3adc2; font-size: .78rem; font-weight: 600; text-align: center; transition: color .25s, background-color .25s; }
+.tl-dark .load svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tl-dark .load-spin { transform-origin: 12px 12px; }
+.tl-dark .solar-layout:has(input[value="Lights"]:checked) .load--lights,
+.tl-dark .solar-layout:has(input[value="Phone charging"]:checked) .load--phone,
+.tl-dark .solar-layout:has(input[value="Radio"]:checked) .load--radio,
+.tl-dark .solar-layout:has(input[value="TV"]:checked) .load--tv,
+.tl-dark .solar-layout:has(input[value="Fan"]:checked) .load--fan,
+.tl-dark .solar-layout:has(input[value="Small business"]:checked) .load--shop { color: #ffd27a; background: radial-gradient(closest-side, rgba(255, 196, 77, .28), transparent), #1c1d2b; }
+
+/* Cards, steps and closing panel. */
+.tl-dark .phone-card { border: 1px solid rgba(255, 255, 255, .07); transition: transform .25s, border-color .25s, box-shadow .25s; }
+.tl-dark .phone-card .catalogue-phone-photo { transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.tl-dark .process-steps li { position: relative; border: 1px solid rgba(255, 255, 255, .07); background: linear-gradient(160deg, #18203a, var(--ink-850) 60%); }
+.tl-dark .process-steps li > span { background: var(--orange); color: var(--orange-ink); }
+.tl-dark .why-facts li { position: relative; overflow: hidden; padding-left: 32px; border: 1px solid rgba(255, 255, 255, .07); }
+.tl-dark .why-facts li::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 12px; background: url("../img/tenga-weave.svg") repeat center / 96px 24px; }
+.tl-dark .apply-compact { position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, .08); padding-top: 48px; }
+.tl-dark .apply-compact::before { content: ""; position: absolute; inset: 0 0 auto; height: 12px; background: url("../img/tenga-weave.svg") repeat-x center / 48px 12px; }
+@media (hover: hover) {
+  .tl-dark .phone-card:hover { transform: translateY(-4px); border-color: rgba(255, 106, 26, .5); box-shadow: 0 28px 50px -30px rgba(255, 106, 26, .6); }
+  .tl-dark .phone-card:hover .catalogue-phone-photo { transform: scale(1.04); }
+}
+@media (min-width: 900px) {
+  .tl-dark .hero-actions { flex-wrap: nowrap; max-width: 460px; }
+  .tl-dark .process-steps li:not(:last-child)::after { content: ""; position: absolute; top: 37px; right: -13px; width: 13px; height: 2px; background: var(--orange); }
+}
+@media (max-width: 559px) {
+  .tl-dark .hero-solar-card .hero-solar-card__scene { aspect-ratio: 16 / 9; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tl-dark .solar-day .sd-sun { animation: tl-sun 14s linear infinite; }
+  .tl-dark .solar-day .sd-night { animation: tl-night 14s ease-in-out infinite; }
+  .tl-dark .solar-day .sd-lamp { animation: tl-lamp 14s ease-in-out infinite; }
+  .tl-dark .solar-day .sd-current { animation: tl-current 1.1s linear infinite; }
+  .tl-dark .solar-day .sd-sheen { animation: tl-sheen 14s ease-in-out infinite; }
+  .tl-dark .hero-product__photo { animation: tl-float 7s ease-in-out infinite; }
+  .tl-dark .solar-layout:has(input[value="Fan"]:checked) .load--fan .load-spin { animation: tl-spin .9s linear infinite; }
+  .tl-dark .solar-layout:has(input[value="Phone charging"]:checked) .load--phone .load-bolt { animation: tl-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes tl-sun {
+  0% { transform: rotate(-52deg); }
+  62%, 94% { transform: rotate(78deg); }
+  94.01%, 100% { transform: rotate(-52deg); }
+}
+@keyframes tl-night {
+  0%, 36% { opacity: 0; }
+  56%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes tl-lamp {
+  0%, 46% { opacity: 0; }
+  52%, 90% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+@keyframes tl-current {
+  to { stroke-dashoffset: -18; }
+}
+@keyframes tl-sheen {
+  0%, 12% { transform: skewX(-18deg) translateX(0); }
+  44%, 100% { transform: skewX(-18deg) translateX(260px); }
+}
+@keyframes tl-float {
+  50% { transform: translateY(-8px); }
+}
+@keyframes tl-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes tl-pulse {
+  50% { opacity: .25; }
+}
+.tl-dark .hero-solar-card span.hero-solar-card__cta { color: #ffc44d; }
+.tl-dark .solar-loads .load { transition: none; }
+@media (max-width: 699px) { .tl-dark .hero-actions .button { padding-inline: 10px; white-space: nowrap; } }
