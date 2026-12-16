@@ -211,7 +211,7 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
 .tl-dark .pay-packet--phone { background: var(--orange-soft); border-color: rgba(255, 106, 26, .55); }
 .tl-dark .pay-packets__eq { align-self: center; font-size: 1.3rem; font-weight: 800; color: var(--orange); }
 .tl-dark .why-facts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.tl-dark .why-facts li { display: grid; gap: 2px; padding: 16px 18px; border-radius: var(--radius); background: var(--ink-850); border-left: 3px solid var(--orange); }
+.tl-dark .why-facts li { display: grid; gap: 2px; padding: 16px 18px; border-radius: var(--radius); background: var(--ink-850); border: 1px solid rgba(255, 255, 255, .07); }
 .tl-dark .why-facts li strong { font-size: clamp(1.7rem, 1.3rem + 1.5vw, 2.4rem); line-height: 1.1; letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
 .tl-dark .why-facts li span { color: #c3cde0; }
 .tl-dark .why-sources { margin-top: 12px; color: #c3cde0; font-size: .88rem; }
@@ -418,7 +418,7 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
 @media (min-width: 900px) { .tl-dark .support-layout { grid-template-columns: .85fr 1.15fr; gap: 56px; } }
 
 /* ---------- Apply + footer ---------- */
-.tl-dark .apply-compact { display: grid; gap: 20px; padding: 28px 24px; border-radius: 22px; background: linear-gradient(135deg, var(--ink-800), var(--ink-850)); }
+.tl-dark .apply-compact { display: grid; gap: 20px; padding: 28px 24px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 22px; background: linear-gradient(135deg, var(--ink-800), var(--ink-850)); }
 .tl-dark .apply-compact-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (min-width: 900px) { .tl-dark .apply-compact { grid-template-columns: 1fr auto; align-items: center; padding: 36px 40px; } }
 .tl-dark .site-footer { padding: 48px 0 32px; background: var(--ink-950); border-top: 1px solid var(--line); color: var(--text-2); }
@@ -518,10 +518,8 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
 .tl-dark .phone-terms__last { display: block; font-size: .78rem; font-weight: 500; color: #a3adc2; }
 
 /* ==========================================================================
-   Tenga Flow landing finish. Adds light, motion and the Tenga weave; keeps all
-   content, links and sections. Motion uses transform and opacity.
+   Tenga Flow landing finish. Motion uses transform and opacity.
    ========================================================================== */
-.tl-dark .weave-band { height: 12px; background: url("../img/tenga-weave.svg") repeat-x center / 48px 12px; opacity: .92; }
 .tl-dark .hero h1 { background: linear-gradient(105deg, #fff 35%, #ffe1c4 68%, #ffb069 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-bottom: .06em; }
 .tl-dark .hero-badge { padding: 7px 14px 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .04); }
 .tl-dark .hero-actions { width: 100%; }
@@ -559,15 +557,11 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
 .tl-dark .solar-layout:has(input[value="Fan"]:checked) .load--fan,
 .tl-dark .solar-layout:has(input[value="Small business"]:checked) .load--shop { color: #ffd27a; background: radial-gradient(closest-side, rgba(255, 196, 77, .28), transparent), #1c1d2b; }
 
-/* Cards, steps and closing panel. */
+/* Cards and steps. */
 .tl-dark .phone-card { border: 1px solid rgba(255, 255, 255, .07); transition: transform .25s, border-color .25s, box-shadow .25s; }
 .tl-dark .phone-card .catalogue-phone-photo { transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
 .tl-dark .process-steps li { position: relative; border: 1px solid rgba(255, 255, 255, .07); background: linear-gradient(160deg, #18203a, var(--ink-850) 60%); }
 .tl-dark .process-steps li > span { background: var(--orange); color: var(--orange-ink); }
-.tl-dark .why-facts li { position: relative; overflow: hidden; padding-left: 32px; border: 1px solid rgba(255, 255, 255, .07); }
-.tl-dark .why-facts li::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 12px; background: url("../img/tenga-weave.svg") repeat center / 96px 24px; }
-.tl-dark .apply-compact { position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, .08); padding-top: 48px; }
-.tl-dark .apply-compact::before { content: ""; position: absolute; inset: 0 0 auto; height: 12px; background: url("../img/tenga-weave.svg") repeat-x center / 48px 12px; }
 @media (hover: hover) {
   .tl-dark .phone-card:hover { transform: translateY(-4px); border-color: rgba(255, 106, 26, .5); box-shadow: 0 28px 50px -30px rgba(255, 106, 26, .6); }
   .tl-dark .phone-card:hover .catalogue-phone-photo { transform: scale(1.04); }

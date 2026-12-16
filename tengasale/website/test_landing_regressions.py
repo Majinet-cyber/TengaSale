@@ -60,6 +60,10 @@ class LandingSourceLocks(SimpleTestCase):
         self.assertEqual(header.count("portal_search"), 1)
 
     # --- hero + why -------------------------------------------------------
+    def test_landing_has_no_patterned_dividers_or_card_edges(self):
+        self.assertNotIn("weave-band", self.template)
+        self.assertNotIn("tenga-weave.svg", self.styles)
+
     def test_hero_purpose_and_equal_phone_and_solar_actions(self):
         self.assertIn("Phones and power, paid over time.", self.template)
         # Why Tenga brief: keep the offer, give it a human reason on the next line.

@@ -12,7 +12,7 @@
   <meta property="og:url" content="{{ request.build_absolute_uri }}" />
   <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/Tenga.png' %}?v=20260809c" />
   {% if hero_offer and hero_offer.image %}<link rel="preload" as="image" href="{{ hero_offer.image }}" imagesrcset="{{ hero_offer.image_srcset }}" imagesizes="(min-width: 900px) 360px, 70vw" />{% endif %}
-  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=11.1" />
+  <link rel="stylesheet" href="{% static 'css/tenga-landing-v4.css' %}?v=11.2" />
 {% endblock %}
 {% block site_body_class %}tenga-landing-v4 tl-dark{% endblock %}
 {% block site_main_class %}tenga-landing-v4__main{% endblock %}
@@ -91,8 +91,6 @@
         </div>
       </div>
     </section>
-
-    <div class="weave-band" aria-hidden="true"></div>
 
     <section class="why-section section-dark" id="why" aria-labelledby="whyTitle" data-testid="why-section">
       <div class="shell why-layout">
