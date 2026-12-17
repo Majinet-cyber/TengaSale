@@ -132,14 +132,18 @@ class LandingSourceLocks(SimpleTestCase):
         self.assertIn("container-type: inline-size", self.styles)
         self.assertIn("@container catalogue (min-width: 600px)", self.styles)
         self.assertIn("repeat(2, minmax(0, 1fr))", self.styles)
-        # The daily amount is never labelled as a "final" payment; a rounding
-        # difference on the last instalment is a small note under each payment.
-        self.assertNotIn("<dt>Final payment</dt>", self.script)
-        for row in ("Deposit today", "Payments", "Each payment", "Duration", "Total payable"):
+        for row in ("Deposit today", "Payments", "Duration", "Total payable"):
             self.assertIn(f"<dt>{row}</dt>", self.script)
-        self.assertIn("phone.final_installment ?? phone.installment", self.script)
         self.assertIn("Number.isFinite(phone.deposit)", self.script, "a zero deposit is valid")
         self.assertNotIn("Number(phone.deposit) > 0", self.script)
+
+    def test_phone_cards_label_the_regular_payment_by_frequency(self):
+        for frequency in ("daily", "weekly", "monthly"):
+            self.assertIn(f'{frequency}: "{frequency.title()} payment"', self.script)
+        self.assertIn("PAYMENT_LABEL[phone.frequency]", self.script)
+        self.assertIn('<dt>${paymentLabel}</dt><dd data-testid="phone-installment">${money(phone.installment)}</dd>', self.script)
+        for retired in ("Each payment", "Final payment", "last one", "phone.final_installment"):
+            self.assertNotIn(retired, self.script)
 
     def test_selected_offer_keeps_stable_identifiers(self):
         self.assertIn('url.searchParams.set("offer", phone.id)', self.script)

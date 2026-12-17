@@ -9,6 +9,7 @@
   const money = value => `MWK ${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value)}`;
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   const UNIT = { daily: "day", weekly: "week", monthly: "month" };
+  const PAYMENT_LABEL = { daily: "Daily payment", weekly: "Weekly payment", monthly: "Monthly payment" };
 
   /* ---------- Header + mobile menu ---------- */
   const header = $(".site-header");
@@ -111,7 +112,7 @@
     const visual = phone.image
       ? `<img class="catalogue-phone-photo" src="${escapeHtml(phone.image)}"${phone.image_srcset ? ` srcset="${escapeHtml(phone.image_srcset)}" sizes="(min-width: 1024px) 340px, (min-width: 640px) 45vw, 90vw"` : ""} alt="${escapeHtml(phone.image_alt)}" width="${phone.image_width || ""}" height="${phone.image_height || ""}" loading="lazy" decoding="async">`
       : `<div class="catalogue-phone-photo catalogue-phone-photo--pending" role="img" aria-label="Photo of ${escapeHtml(phone.name)} not yet available"><span>Photo not yet available</span></div>`;
-    const final = phone.final_installment ?? phone.installment;
+    const paymentLabel = PAYMENT_LABEL[phone.frequency] || "Payment";
     const lead = hasPlan
       ? `<p class="phone-pricing__lead"><strong>${money(phone.installment)}</strong><span>per ${unit}</span></p>`
       : `<p class="phone-pricing__lead phone-pricing__lead--none"><strong>Pricing during application</strong></p>`;
@@ -119,7 +120,7 @@
         <dl class="phone-terms" data-testid="phone-pricing">
           <div><dt>Deposit today</dt><dd data-testid="phone-deposit">${money(phone.deposit)}</dd></div>
           <div><dt>Payments</dt><dd>${phone.installment_count} ${escapeHtml(phone.frequency)}</dd></div>
-          <div><dt>Each payment</dt><dd data-testid="phone-each">${money(phone.installment)}${final !== phone.installment ? `<small class="phone-terms__last" data-testid="phone-final">last one ${money(final)} (rounding)</small>` : ""}</dd></div>
+          <div><dt>${paymentLabel}</dt><dd data-testid="phone-installment">${money(phone.installment)}</dd></div>
           <div><dt>Duration</dt><dd>${phone.term_months} months</dd></div>
           <div class="phone-terms__total"><dt>Total payable</dt><dd>${money(phone.total)}</dd></div>
         </dl>` : `<div class="phone-terms phone-terms--none" data-testid="phone-pricing-unavailable">Ask a Tenga merchant for this phone’s plan.</div>`;
