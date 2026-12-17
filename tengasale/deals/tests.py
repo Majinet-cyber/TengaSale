@@ -82,8 +82,15 @@ class AllDealsPageTests(TestCase):
         self.assertContains(response, "RAM and storage")
         self.assertContains(response, "Start with this phone")
         self.assertContains(response, "Compare phones")
-        for amount in ("deposit", "installment", "final", "week", "month", "total", "cash", "saving"):
-            self.assertContains(response, f'data-s="{amount}"')
+        for field in ("deposit", "payment-label", "installment", "count", "week", "month", "total", "cash", "saving"):
+            self.assertContains(response, f'data-s="{field}"')
+        self.assertNotContains(response, 'data-s="final-row"')
+        self.assertNotContains(response, "Last payment")
+        script = (settings.BASE_DIR / "static/js/tenga-deals.js").read_text(encoding="utf-8")
+        for label in ("Daily payment", "Weekly payment", "Monthly payment"):
+            self.assertIn(label, script)
+        for retired in ("Each payment", "Final payment", "p.count - 1", "p.final"):
+            self.assertNotIn(retired, script)
         # Plan lengths are HQ-published per deal (term_discounts); seeded offers are 12-month only.
         for option in response.context["deal_options"]:
             self.assertEqual([plan["term"] for plan in option["plans"]], [12])

@@ -330,6 +330,7 @@ body .tf input[type=range]::-moz-range-thumb { width:22px; height:22px; border-r
 .tf-table-wrap { overflow-x:auto; padding:0 18px 22px; }
 .tf-table { border-collapse:collapse; width:100%; min-width:460px; font-size:15px; }
 .tf-table :is(th,td) { padding:12px 10px; text-align:left; border-bottom:1px solid var(--tf-line); vertical-align:top; font-variant-numeric:tabular-nums; }
+.tf--deals .tf-table th { text-transform:none; font-size:14px; }
 .tf-table th[scope=row] { color:var(--tf-muted); font-weight:560; min-width:120px; }
 @media (max-width:519px) {
   .tf-phone__open { flex-direction:row !important; align-items:center; }

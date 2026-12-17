@@ -53,11 +53,11 @@
         <div class="tf-field" data-s="range" hidden><label for="deal-price">Cash price <span data-s="range-value"></span></label><input id="deal-price" type="range" step="1000"><small data-s="range-text"></small></div>
         <fieldset class="tf-choice"><legend>Plan</legend><div class="tf-plans" data-s="plans"></div></fieldset>
         <div aria-live="polite" data-s="quote">
-          <p class="tf-money"><span data-s="installment"></span> <small>a <span data-s="per"></span></small></p>
+          <p class="tf-sub" data-s="payment-label"></p>
+          <p class="tf-money" data-s="installment"></p>
           <dl class="tf-facts">
             <div><dt>Deposit today</dt><dd data-s="deposit"></dd></div>
-            <div><dt data-s="count"></dt><dd data-s="installment2"></dd></div>
-            <div data-s="final-row"><dt>Last payment</dt><dd data-s="final"></dd></div>
+            <div><dt>Payments</dt><dd data-s="count"></dd></div>
             <div><dt>About every 7 days</dt><dd data-s="week"></dd></div>
             <div><dt>About every 30 days</dt><dd data-s="month"></dd></div>
             <div><dt>Total to pay</dt><dd data-s="total"></dd></div>
@@ -82,4 +82,4 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="{% static 'js/tenga-deals.js' %}?v=2.0.0" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/tenga-deals.js' %}?v=2.0.1" defer></script>{% endblock %}

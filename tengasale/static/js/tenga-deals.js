@@ -7,6 +7,7 @@
   if (!grid || !data) return;
 
   var offers = JSON.parse(data.textContent);
+  var PAYMENT_LABEL = { day: "Daily payment", week: "Weekly payment", month: "Monthly payment" };
   var fmt = new Intl.NumberFormat("en-MW", { maximumFractionDigits: 0 });
   var sheet = root.querySelector("[data-deal-sheet]"), compareSheet = root.querySelector("[data-compare-sheet]");
   var state = { brand: "", query: "", sort: "name", offer: null, term: 0, plans: [], compare: [], seq: 0, timer: null };
@@ -16,6 +17,7 @@
   function slot(name) { return sheet.querySelector('[data-s="' + name + '"]'); }
   function put(name, text) { slot(name).textContent = text; }
   function standard(offer) { return offer.plans[offer.plans.length - 1]; }
+  function paymentLabel(plan) { return PAYMENT_LABEL[plan.per] || "Payment"; }
 
   // One card per model, with every published RAM/storage variant inside it.
   var models = [];
@@ -53,7 +55,8 @@
     var body = el("span", "tf-phone__body");
     body.appendChild(el("strong", "", model.title));
     body.appendChild(el("small", "", model.offers.length > 1 ? model.offers.length + " storage options" : offer.spec_label || offer.specs));
-    var price = el("span", "tf-phone__price"); price.append((model.offers.length > 1 ? "From " : "") + money(plan.installment)); price.appendChild(el("small", "", " a " + plan.per));
+    var price = el("span", "tf-phone__price");
+    price.append(el("small", "", paymentLabel(plan)), el("br"), (model.offers.length > 1 ? "From " : "") + money(plan.installment));
     body.appendChild(price);
     body.appendChild(el("small", "", money(plan.deposit) + " deposit · " + offer.stock_status));
     open.appendChild(body);
@@ -115,10 +118,9 @@
       return { value: p.term, label: p.term + " months", lines: [money(p.total) + " total", Number(p.saving) > 0 ? "Save " + money(p.saving) : ""].filter(Boolean) };
     }), function (t) { return t === state.term; }, function (t) { state.term = t; renderPlans(); });
     var p = state.plans.find(function (x) { return x.term === state.term; }) || state.plans[state.plans.length - 1];
-    var uneven = Number(p.final) !== Number(p.installment);
-    put("installment", money(p.installment)); put("per", p.per); put("deposit", money(p.deposit));
-    put("count", (uneven ? p.count - 1 : p.count) + " payments of"); put("installment2", money(p.installment));
-    slot("final-row").hidden = !uneven; put("final", money(p.final));
+    put("payment-label", paymentLabel(p));
+    put("installment", money(p.installment)); put("deposit", money(p.deposit));
+    put("count", p.count + " " + state.offer.quote.frequency);
     put("week", money(p.per_day * 7)); put("month", money(p.per_day * 30));
     put("total", money(p.total)); put("cash", money(p.cash));
     put("saving", Number(p.saving) > 0 ? "Saves " + money(p.saving) + " compared with 12 months." : "");
@@ -150,8 +152,14 @@
     var table = root.querySelector("[data-compare-table]"), picked = state.compare.map(function (m) { return m.offers[0]; });
     var head = el("tr"); head.appendChild(el("td"));
     picked.forEach(function (o) { var th = el("th", "", o.display_name); th.scope = "col"; head.appendChild(th); });
+    var sameFrequency = picked.every(function (o) { return standard(o).per === standard(picked[0]).per; });
+    var paymentHeading = sameFrequency ? paymentLabel(standard(picked[0])) : "Payment";
     var rows = [["RAM and storage", function (o) { return o.spec_label || o.specs; }], ["Plan", function (o) { return standard(o).term + " months"; }],
-      ["Deposit", function (o) { return money(standard(o).deposit); }], ["Each payment", function (o) { return money(standard(o).installment) + " a " + standard(o).per; }],
+      ["Deposit", function (o) { return money(standard(o).deposit); }],
+      [paymentHeading, function (o) {
+        var plan = standard(o);
+        return (sameFrequency ? "" : paymentLabel(plan) + " · ") + money(plan.installment);
+      }],
       ["Total to pay", function (o) { return money(standard(o).total); }], ["Cash price", function (o) { return money(o.default_cash_price); }],
       ["Shortest plan", function (o) { return o.plans[0].term + " months, " + money(o.plans[0].total); }], ["Availability", function (o) { return o.stock_status; }]];
     table.replaceChildren.apply(table, [head].concat(rows.map(function (row) {
