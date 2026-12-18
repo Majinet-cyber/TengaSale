@@ -296,3 +296,33 @@ class PeoplePermissionTests(TestCase):
         self.client.force_login(hq)
         self.client.post(reverse("hq_user_edit", args=[merchant.pk]), {"username": "pp-merchant", "email": "", "role": "underwriter", "is_active": "on"})
         self.assertEqual(other.get(reverse("merchant_dashboard")).status_code, 302)
+
+
+class MFAKeyConfigurationTests(TestCase):
+    """A malformed MFA_ENCRYPTION_KEYS must never turn sign-in into an error page."""
+
+    def test_setup_works_when_the_configured_key_is_not_a_fernet_key(self):
+        from django.contrib.auth import get_user_model
+        from django.test import override_settings
+        from django.urls import reverse
+
+        from accounts import mfa
+        from accounts.utils import assign_role
+
+        user = get_user_model().objects.create_user(username="uw-badkey", password="test-pass-123")
+        assign_role(user, "underwriter")
+        with override_settings(MFA_ENCRYPTION_KEYS="not-a-real-fernet-key"):
+            token = mfa.encrypt_secret("JBSWY3DPEHPK3PXP")
+            self.assertEqual(mfa.decrypt_secret(token), "JBSWY3DPEHPK3PXP")
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(reverse("mfa_setup")).status_code, 200)
+
+    def test_codes_set_up_before_a_key_was_configured_still_decrypt(self):
+        from django.test import override_settings
+
+        from accounts import mfa
+
+        with override_settings(MFA_ENCRYPTION_KEYS=""):
+            old = mfa.encrypt_secret("JBSWY3DPEHPK3PXP")
+        with override_settings(MFA_ENCRYPTION_KEYS="not-a-real-fernet-key"):
+            self.assertEqual(mfa.decrypt_secret(old), "JBSWY3DPEHPK3PXP")

@@ -39,14 +39,39 @@ def _derived_key() -> bytes:
     return base64.urlsafe_b64encode(raw)
 
 
+def _usable_key(configured: str) -> bytes:
+    """A configured key as Fernet needs it.
+
+    A proper Fernet key (32 url-safe base64 bytes) is used as is. Anything else
+    (a passphrase, a key with a missing "=", a hex string) is turned into one
+    with HKDF instead of crashing the sign-in pages. Nothing can have been
+    encrypted with an unusable value, so this changes no stored secret.
+    """
+    from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    try:
+        Fernet(configured.encode())
+        return configured.encode()
+    except (ValueError, TypeError):
+        import logging
+
+        logging.getLogger("tengasale.mfa").warning(
+            "MFA_ENCRYPTION_KEYS holds a value that is not a Fernet key; using a key derived from it.")
+        raw = HKDF(algorithm=hashes.SHA256(), length=32, salt=b"tenga-mfa-configured-v1", info=b"totp-secret").derive(
+            configured.encode("utf-8"))
+        return base64.urlsafe_b64encode(raw)
+
+
 def _fernet():
     from cryptography.fernet import Fernet, MultiFernet
 
     configured = [k.strip() for k in (getattr(settings, "MFA_ENCRYPTION_KEYS", "") or "").split(",") if k.strip()]
-    keys = configured or [_derived_key().decode()]
+    keys = [_usable_key(k) for k in configured] or [_derived_key()]
     if configured:
-        keys.append(_derived_key().decode())  # still read secrets written before a key was configured
-    return MultiFernet([Fernet(k.encode()) for k in keys])
+        keys.append(_derived_key())  # still read secrets written before a key was configured
+    return MultiFernet([Fernet(k) for k in keys])
 
 
 def encrypt_secret(secret: str) -> str:
