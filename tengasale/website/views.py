@@ -189,33 +189,35 @@ def selected_offer_summary(offer_id, version=None):
 #   EG.ELC.ACCS.ZS  access to electricity, % of population
 # "Without electricity" is calculated (100 - access). Both are population shares
 # and separate indicators. Statuses are Tenga's public status, not data.
-# Map coordinates follow the map's projection: x = (lon - 12) * 13.5, y = (7.6 - lat) * 13.5.
+# Map coordinates follow the map's projection (see tools/build_africa_map.py):
+# x = (lon - MAP_LON0) * MAP_SCALE, y = (MAP_LAT0 - lat) * MAP_SCALE. The map shows all of Africa.
+MAP_LON0, MAP_LAT0, MAP_SCALE = -19.0, 38.5, 7.0
 MARKETS = [
     {"key": "malawi", "code": "MWI", "name": "Malawi", "status": "Live now", "live": True,
-     "internet": 19, "electricity": 15.6, "year": 2024, "lon": 33.75, "lat": -13.9, "label_x": 382, "label_y": 260,
+     "internet": 19, "electricity": 15.6, "year": 2024, "lon": 33.75, "lat": -13.9, "label_x": 427, "label_y": 333,
      "source": "https://data.worldbank.org/country/malawi",
      "note": "About 1 in 5 people used the internet in 2024, and about 1 in 6 had electricity.",
      "copy": "Tenga is open in Malawi. Choose a phone and apply with a Tenga merchant."},
     {"key": "zambia", "code": "ZMB", "name": "Zambia", "status": "Next", "live": False,
-     "internet": 17, "electricity": 53.6, "year": 2024, "lon": 27.4, "lat": -14.4, "label_x": 112, "label_y": 264,
+     "internet": 17, "electricity": 53.6, "year": 2024, "lon": 27.4, "lat": -14.4, "label_x": 161, "label_y": 368,
      "source": "https://data.worldbank.org/country/zambia",
      "note": "Just over half the population had access to electricity in 2024.",
      "copy": "Zambia is the next market we are preparing. Applications are not open yet."},
     {"key": "zimbabwe", "code": "ZWE", "name": "Zimbabwe", "status": "Planned", "live": False,
-     "internet": 42, "electricity": 62.0, "year": 2024, "lon": 29.9, "lat": -19.0, "label_x": 337, "label_y": 364,
+     "internet": 42, "electricity": 62.0, "year": 2024, "lon": 29.9, "lat": -19.0, "label_x": 175, "label_y": 417,
      "source": "https://data.worldbank.org/?locations=ZW",
      "note": "38% of people lived without access to electricity in 2024.",
      "copy": "Zimbabwe is a planned market. There is no launch date yet."},
     {"key": "kenya", "code": "KEN", "name": "Kenya", "status": "Exploring", "live": False,
-     "internet": 35, "electricity": 77.0, "year": 2024, "lon": 37.55, "lat": 0.4, "label_x": 416, "label_y": 83,
+     "internet": 35, "electricity": 77.0, "year": 2024, "lon": 37.55, "lat": 0.4, "label_x": 483, "label_y": 249,
      "source": "https://data.worldbank.org/country/Kenya",
      "note": "About 1 in 3 people used the internet in 2024.",
      "copy": "We are exploring Kenya. There is no launch date and no applications."},
 ]
 for _m in MARKETS:
     _m["without_electricity"] = round(100 - _m["electricity"], 1)
-    _m["x"] = round((_m["lon"] - 12) * 13.5, 1)
-    _m["y"] = round((7.6 - _m["lat"]) * 13.5, 1)
+    _m["x"] = round((_m["lon"] - MAP_LON0) * MAP_SCALE, 1)
+    _m["y"] = round((MAP_LAT0 - _m["lat"]) * MAP_SCALE, 1)
 
 MAP_SOURCE = "Boundaries: Natural Earth (public domain). Data: World Bank WDI, 2024."
 MAP_SOURCES = [

@@ -340,9 +340,10 @@ body.tl-dark.mobile-menu-open { overflow: hidden; }
 /* ---------- Regional map ---------- */
 .tl-dark .market { display: grid; gap: 20px; }
 .tl-dark .market-map { position: relative; background: #091323; border: 1px solid #33425b; border-radius: 21px; overflow: hidden; isolation: isolate; }
-.tl-dark .market-map .geo { display: block; width: 100%; height: auto; aspect-ratio: 550 / 415; max-width: none; }
-.tl-dark .market-map .land path { fill: #1e334a; stroke: #425c77; stroke-width: 1.4; stroke-linejoin: round; transition: fill .4s, stroke .4s; }
+.tl-dark .market-map .geo { display: block; width: 100%; height: auto; aspect-ratio: 553 / 522; max-width: none; }
+.tl-dark .market-map .land path { fill: #1e334a; stroke: #425c77; stroke-width: 1; stroke-linejoin: round; transition: fill .4s, stroke .4s; }
 .tl-dark .market-map .land .market-country { cursor: pointer; }
+.tl-dark .market-map .land path.beyond { fill: #15263a; stroke: #2c4560; stroke-width: 1; }
 .tl-dark .market-map .land .market-country--malawi { fill: #995034; }
 .tl-dark .market-map .land :is(.market-country--zambia, .market-country--zimbabwe, .market-country--kenya) { fill: #365778; }
 .tl-dark .market-map .cityname { font-size: 21px; font-weight: 700; fill: #fff; stroke: #0d192c; stroke-width: 5; paint-order: stroke; stroke-linejoin: round; letter-spacing: -.25px; }

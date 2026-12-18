@@ -186,6 +186,19 @@ class LandingSourceLocks(SimpleTestCase):
         self.assertIn("{% for m in markets %}", self.map_svg, "all four names are always drawn")
         self.assertNotIn("base64", self.map_svg)
 
+    def test_map_shows_the_whole_of_africa_uncropped(self):
+        from website.views import MARKETS, MAP_LAT0, MAP_LON0, MAP_SCALE
+        self.assertIn('viewBox="0 0 553 522"', self.map_svg)
+        # North, west, east and south edges of the continent are all drawn.
+        for code in ("MAR", "EGY", "SEN", "SOM", "ZAF", "MDG"):
+            self.assertIn(f'id="land-{code}"', self.map_svg)
+        # Cape Agulhas (-34.8) and Cap Bon (37.1) fall inside the frame.
+        self.assertLess((MAP_LAT0 - -34.8) * MAP_SCALE, 522)
+        self.assertGreater((MAP_LAT0 - 37.1) * MAP_SCALE, 0)
+        for m in MARKETS:
+            self.assertTrue(0 < m["x"] < 553 and 0 < m["y"] < 522, m["key"])
+            self.assertTrue(0 < m["label_x"] < 553 and 0 < m["label_y"] < 522, m["key"])
+
     # --- readability -------------------------------------------------------
     def test_disclosures_are_dark_with_one_icon(self):
         self.assertIn(".tl-dark .faq-item summary:hover, .tl-dark .faq-item[open] summary { background: #18203a; color: var(--text); }", self.styles)
