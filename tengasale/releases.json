@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "version": "1.11.1",
+      "date": "2026-12-18",
+      "notes": [
+        "Fixed an error when setting up two-step sign-in"
+      ]
+    },
+    {
       "version": "1.11.0",
       "date": "2026-12-18",
       "notes": [
