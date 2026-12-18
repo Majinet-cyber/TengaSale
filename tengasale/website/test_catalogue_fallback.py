@@ -171,3 +171,24 @@ class CatalogueAvailabilityRegressionTests(TestCase):
         from django.conf import settings
 
         self.assertTrue(settings.DATABASES["default"].get("CONN_HEALTH_CHECKS"))
+
+
+class HeroCatalogueStateTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    def test_hero_never_says_phones_are_being_updated(self):
+        from unittest import mock
+
+        from django.db import OperationalError
+
+        DeviceDeal.objects.all().delete()
+        empty = self.client.get(reverse("website_landing"))
+        self.assertNotContains(empty, "being updated")
+        self.assertContains(empty, "No phones are on sale right now.")
+        with mock.patch("deals.catalog.public_offers", side_effect=OperationalError("down")):
+            failed = self.client.get(reverse("website_landing"))
+        self.assertContains(failed, "We could not load the phones just now.")
+        self.assertNotContains(failed, "No phones are on sale right now.")

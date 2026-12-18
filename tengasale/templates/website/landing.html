@@ -78,7 +78,7 @@
               {% if hero_offer.payments %}<a href="#phones" data-offer-link="{{ hero_offer.id }}">See its plan</a>{% endif %}
             </figcaption>
           {% else %}
-            <div class="hero-product hero-product--empty"><p>Phones and prices are being updated.</p></div>
+            <div class="hero-product hero-product--empty" data-testid="hero-empty"><p>{% if catalogue_state == "error" %}We could not load the phones just now.{% else %}No phones are on sale right now.{% endif %}</p></div>
           {% endif %}
         </figure>
         <a class="hero-solar-card" href="#solar" data-testid="hero-solar">
