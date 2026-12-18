@@ -6,6 +6,7 @@ from accounts.utils import get_tengasale_role
 
 # HQ rail: which section a page belongs to, so child pages keep their parent selected.
 HQ_SECTIONS = {
+    "security": {"hq_security"},
     "home": {"hq_dashboard"},
     "cases": {"hq_applications", "hq_underwriter_queue", "hq_auto_approval", "application_detail", "hq_application_detail"},
     "collections": {"hq_payment_collections", "hq_reconciliation", "hq_payment_intelligence"},

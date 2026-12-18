@@ -1,0 +1,132 @@
+{% extends "base/base.html" %}
+{% block page_title %}Security · Tenga HQ{% endblock %}
+{% block extra_head %}<style>
+.hqs{display:grid;gap:18px}
+.hqs-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.hqs-kpi{background:#fff;border-radius:12px;padding:14px 16px}
+.hqs-kpi strong{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.hqs-kpi span{color:#5f6670;font-size:14px}
+.hqs-kpi--warn strong{color:#b83c05}
+.hqs-tabs{display:flex;gap:4px;border-bottom:1px solid #e2e7ee;overflow-x:auto}
+.hqs-tabs a{padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;gap:6px;color:#42536b;font-weight:600;text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
+.hqs-tabs a[aria-current]{color:#101827;border-color:#ff6b25}
+.hqs table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+.hqs th,.hqs td{padding:10px 12px;text-align:left;border-bottom:1px solid #eef1f5;font-size:14px;vertical-align:top}
+.hqs th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5f6670;background:#fafbfc}
+.hqs-tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;background:#eef1f5;color:#3b4758}
+.hqs-tag--ok{background:#e5f4ed;color:#116b49}.hqs-tag--warn{background:#fff2db;color:#7a4300}.hqs-tag--bad{background:#fdecea;color:#a4231b}
+.hqs-actions{display:flex;flex-wrap:wrap;gap:6px}
+.hqs-actions details{position:relative}
+.hqs-actions summary{list-style:none;cursor:pointer}
+.hqs-actions summary::-webkit-details-marker{display:none}
+.hqs-pop{position:absolute;right:0;z-index:5;margin-top:6px;background:#fff;border-radius:10px;box-shadow:0 8px 30px rgba(16,24,39,.16);padding:12px;width:260px;display:grid;gap:8px}
+.hqs-pop input,.hqs-form input,.hqs-form select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #c9d1dc;border-radius:8px;font:inherit}
+.hqs-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end;background:#fff;border-radius:12px;padding:16px}
+.hqs-form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.hqs-link{background:#fff7f0;border:1px solid #ffcfb5;border-radius:12px;padding:14px}
+.hqs-link code{display:block;word-break:break-all;user-select:all;margin-top:6px;font-size:13px}
+.hqs-alert{background:#fff2db;border-radius:12px;padding:12px 16px}
+.hqs-muted{color:#5f6670;font-size:13px}
+.hqs-scroll{overflow-x:auto;border-radius:12px}
+.hqs-msg{padding:10px 14px;border-radius:10px;background:#e9eff7}.hqs-msg--error{background:#fdecea}.hqs-msg--success{background:#e5f4ed}.hqs-msg--warning{background:#fff2db}
+</style>{% endblock %}
+{% block content %}
+<div class="hqs" data-testid="hq-security">
+  <header class="hq-page-head">
+    <div><h1>Security</h1><p class="hq-page-head__sub">Who can sign in, how they sign in, and what happened.</p></div>
+  </header>
+
+  {% for m in messages %}<p class="hqs-msg hqs-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+  {% if fresh_link %}<div class="hqs-link" data-testid="invite-fresh-link"><strong>Invitation link (shown once):</strong><code>{{ fresh_link }}</code><span class="hqs-muted">Send it only to the invited person. It works once.</span></div>{% endif %}
+
+  <section class="hqs-kpis" aria-label="Summary">
+    <div class="hqs-kpi"><strong>{{ summary.active }}</strong><span>Active staff accounts</span></div>
+    <div class="hqs-kpi"><strong>{{ summary.with_mfa }}</strong><span>With two-step sign-in</span></div>
+    <div class="hqs-kpi {% if summary.required_missing %}hqs-kpi--warn{% endif %}"><strong>{{ summary.required_missing }}</strong><span>Required but not set up yet</span></div>
+    <div class="hqs-kpi {% if summary.failed_24h %}hqs-kpi--warn{% endif %}"><strong>{{ summary.failed_24h }}</strong><span>Failed sign-ins, last 24 h</span></div>
+    <div class="hqs-kpi"><strong>{{ summary.pending_invites }}</strong><span>Open invitations</span></div>
+  </section>
+
+  {% if alerts_by_name or alerts_by_ip %}
+  <section class="hqs-alert" role="alert" data-testid="security-alerts">
+    <strong>Repeated failed sign-ins in the last 24 hours</strong>
+    <ul>{% for a in alerts_by_name %}<li>Username "{{ a.username_attempted }}": {{ a.n }} failures</li>{% endfor %}{% for a in alerts_by_ip %}<li>Address {{ a.ip_address }}: {{ a.n }} failures</li>{% endfor %}</ul>
+    <span class="hqs-muted">Further attempts are blocked automatically for 15 minutes after 5 failures. If an account is being targeted, sign it out and ask its owner to change their password.</span>
+  </section>
+  {% endif %}
+
+  <nav class="hqs-tabs" aria-label="Security sections">
+    <a href="?tab=people" {% if tab == 'people' %}aria-current="page"{% endif %}><i class="bi bi-people-fill" aria-hidden="true"></i>People</a>
+    <a href="?tab=invitations" {% if tab == 'invitations' %}aria-current="page"{% endif %} data-testid="tab-invitations"><i class="bi bi-envelope-fill" aria-hidden="true"></i>Invitations</a>
+    <a href="?tab=activity" {% if tab == 'activity' %}aria-current="page"{% endif %}><i class="bi bi-clock-history" aria-hidden="true"></i>Sign-in activity</a>
+    <a href="?tab=audit" {% if tab == 'audit' %}aria-current="page"{% endif %}><i class="bi bi-journal-text" aria-hidden="true"></i>Audit log</a>
+  </nav>
+
+  {% if tab == "invitations" %}
+  <form method="post" class="hqs-form" data-single-submit data-testid="invite-form">{% csrf_token %}
+    <input type="hidden" name="action" value="invite"><input type="hidden" name="tab" value="invitations">
+    <label>Full name<input name="full_name" maxlength="150" autocomplete="off"></label>
+    <label>Email<input type="email" name="email" required autocomplete="off"></label>
+    <label>Role<select name="role" required>{% for code, label in role_choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
+    <button class="hq-btn hq-btn--primary" type="submit"><i class="bi bi-send-fill" aria-hidden="true"></i> Send invitation</button>
+  </form>
+  {% if not is_security_admin %}<p class="hqs-muted">HQ roles can be granted only by a security administrator.</p>{% endif %}
+  <div class="hqs-scroll"><table>
+    <thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Invited by</th><th>Expires</th><th></th></tr></thead>
+    <tbody>{% for inv in invitations %}
+      <tr><td>{{ inv.email }}{% if inv.full_name %}<br><span class="hqs-muted">{{ inv.full_name }}</span>{% endif %}</td><td>{{ inv.role }}</td>
+      <td><span class="hqs-tag {% if inv.status == 'accepted' %}hqs-tag--ok{% elif inv.status == 'pending' %}hqs-tag--warn{% endif %}">{{ inv.status|capfirst }}</span>{% if inv.accepted_user %}<br><span class="hqs-muted">as {{ inv.accepted_user.username }}</span>{% endif %}</td>
+      <td>{{ inv.invited_by.username|default:"—" }}<br><span class="hqs-muted">{{ inv.created_at|date:"j M, H:i" }}{% if inv.sent_count %} · sent {{ inv.sent_count }}×{% endif %}</span></td>
+      <td>{{ inv.expires_at|date:"j M, H:i" }}</td>
+      <td><div class="hqs-actions">{% if inv.status == 'pending' or inv.status == 'expired' %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="tab" value="invitations"><input type="hidden" name="invitation_id" value="{{ inv.pk }}"><button class="hq-btn" name="action" value="resend">Resend</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="tab" value="invitations"><input type="hidden" name="invitation_id" value="{{ inv.pk }}"><button class="hq-btn" name="action" value="cancel_invite">Cancel</button></form>
+      {% endif %}</div></td></tr>
+    {% empty %}<tr><td colspan="6" class="hqs-muted">No invitations yet. Invite staff here instead of creating passwords for them.</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  {% elif tab == "activity" %}
+  <p><a class="hq-btn" href="?tab=activity">All</a> <a class="hq-btn" href="?tab=activity&events=failed">Failures only</a></p>
+  <div class="hqs-scroll"><table>
+    <thead><tr><th>When</th><th>Result</th><th>Account</th><th>Address</th><th>Device</th></tr></thead>
+    <tbody>{% for e in events %}
+      <tr><td>{{ e.created_at|date:"j M Y, H:i" }}</td>
+      <td><span class="hqs-tag {% if e.result == 'success' %}hqs-tag--ok{% elif e.result == 'failed' %}hqs-tag--warn{% elif e.result == 'throttled' %}hqs-tag--bad{% endif %}">{{ e.get_result_display }}</span></td>
+      <td>{% if e.user %}{{ e.user.username }}{% else %}<span class="hqs-muted">typed "{{ e.username_attempted|truncatechars:40 }}"</span>{% endif %}</td>
+      <td>{{ e.ip_address|default:"—" }}</td><td class="hqs-muted">{{ e.user_agent|truncatechars:60 }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="hqs-muted">No sign-in activity recorded yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  {% elif tab == "audit" %}
+  <div class="hqs-scroll"><table>
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Reason</th></tr></thead>
+    <tbody>{% for a in audit %}
+      <tr><td>{{ a.timestamp|date:"j M Y, H:i" }}</td><td>{{ a.user.username|default:"—" }}</td><td>{{ a.action }}</td><td>{{ a.object_type }} {{ a.object_id }}</td><td>{{ a.reason|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="hqs-muted">No security changes recorded yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  {% else %}
+  <div class="hqs-scroll"><table data-testid="security-people">
+    <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Two-step</th><th>Last sign-in</th><th></th></tr></thead>
+    <tbody>{% for p in people %}
+      <tr><td><strong>{{ p.user.get_full_name|default:p.user.username }}</strong><br><span class="hqs-muted">{{ p.user.username }}</span></td>
+      <td>{{ p.role_label }}{% if p.privileged %} <span class="hqs-tag">Privileged</span>{% endif %}</td>
+      <td>{% if p.user.is_active %}<span class="hqs-tag hqs-tag--ok">Active</span>{% else %}<span class="hqs-tag hqs-tag--bad">Suspended</span>{% endif %}</td>
+      <td>{% if p.mfa %}<span class="hqs-tag hqs-tag--ok">On</span>{% elif p.mfa_required %}<span class="hqs-tag hqs-tag--warn">Required, not set up</span>{% else %}<span class="hqs-tag">Off</span>{% endif %}</td>
+      <td>{{ p.user.last_login|date:"j M Y, H:i"|default:"Never" }}</td>
+      <td><div class="hqs-actions">{% if p.user.pk != request.user.pk %}{% if not p.privileged or is_security_admin %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="user_id" value="{{ p.user.pk }}"><button class="hq-btn" name="action" value="sign_out" title="End every session of this person">Sign out</button></form>
+        {% if p.user.is_active %}
+        <details><summary class="hq-btn">Suspend</summary><form method="post" class="hqs-pop">{% csrf_token %}<input type="hidden" name="user_id" value="{{ p.user.pk }}"><label>Reason<input name="reason" required minlength="5"></label><button class="hq-btn hq-btn--primary" name="action" value="suspend">Suspend and sign out</button></form></details>
+        {% else %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="user_id" value="{{ p.user.pk }}"><button class="hq-btn" name="action" value="reactivate">Reactivate</button></form>
+        {% endif %}
+        {% if p.mfa and is_security_admin %}
+        <details><summary class="hq-btn">Reset two-step</summary><form method="post" class="hqs-pop">{% csrf_token %}<input type="hidden" name="user_id" value="{{ p.user.pk }}"><span class="hqs-muted">Only after confirming who they are by phone or in person.</span><label>Reason<input name="reason" required minlength="5"></label><button class="hq-btn hq-btn--primary" name="action" value="reset_mfa">Reset and sign out</button></form></details>
+        {% endif %}
+      {% endif %}{% else %}<a class="hq-btn" href="{% url 'security_settings' %}">My sign-in security</a>{% endif %}</div></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</div>
+{% endblock %}

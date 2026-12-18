@@ -13,6 +13,7 @@
     <ul aria-labelledby="hq-rail-manage">
       <li><a href="{% url 'hq_products' %}" {% if hq_section == 'products' %}aria-current="page"{% endif %} data-testid="rail-products"><i class="bi bi-tag" aria-hidden="true"></i><span>Products &amp; pricing</span></a></li>
       <li><a href="{% url 'hq_users' %}" {% if hq_section == 'people' %}aria-current="page"{% endif %} data-testid="rail-people"><i class="bi bi-people" aria-hidden="true"></i><span>People</span></a></li>
+      <li><a href="{% url 'hq_security' %}" {% if hq_section == 'security' %}aria-current="page"{% endif %} data-testid="rail-security"><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Security</span></a></li>
       <li><a href="{% url 'hq_communications' %}" {% if hq_section == 'communications' %}aria-current="page"{% endif %} data-testid="rail-communications"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span>Communications</span></a></li>
       <li><a href="{% url 'hq_reports' %}" {% if hq_section == 'reports' %}aria-current="page"{% endif %} data-testid="rail-reports"><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Reports</span></a></li>
       <li><button type="button" data-hq-more-open aria-controls="hq-more-sheet" aria-expanded="false" {% if hq_section == 'more' %}aria-current="page"{% endif %} data-testid="rail-more"><i class="bi bi-grid" aria-hidden="true"></i><span>More tools</span></button></li>
