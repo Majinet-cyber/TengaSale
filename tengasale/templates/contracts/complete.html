@@ -35,8 +35,8 @@
   <h2>Payments</h2>
   <dl class="tf-card tf-facts">
     <div><dt>{% if contract.deposit_paid %}Deposit paid{% else %}Deposit{% endif %}</dt><dd>{{ contract.deposit_amount|mwk }}</dd></div>
-    {% if contract.daily_payment %}<div><dt>Each day</dt><dd>{{ contract.daily_payment|mwk }}</dd></div>{% endif %}
-    {% if contract.monthly_payment %}<div><dt>Each month</dt><dd>{{ contract.monthly_payment|mwk }}</dd></div>{% endif %}
+    {% if contract.daily_payment %}<div><dt>Daily payment</dt><dd>{{ contract.daily_payment|mwk }}</dd></div>{% endif %}
+    {% if contract.monthly_payment %}<div><dt>Monthly payment</dt><dd>{{ contract.monthly_payment|mwk }}</dd></div>{% endif %}
     {% if payment_contract.due_date %}<div><dt>Next payment due</dt><dd>{{ payment_contract.due_date|date:"j M Y" }}</dd></div>{% endif %}
     <div><dt>Total price</dt><dd>{{ contract.total_loan|mwk }}</dd></div>
   </dl>

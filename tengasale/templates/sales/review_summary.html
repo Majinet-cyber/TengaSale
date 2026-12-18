@@ -124,8 +124,8 @@
     <div class="ts-review-row"><span>Total Contract</span><strong class="ts-money ts-money--total">{{ app.calculated_total_loan|mwk }}</strong></div>
     {% with q=app.quote_snapshot %}
     {% if q %}
-    <div class="ts-review-row" data-testid="uw-quote-snapshot"><span>{{ q.term_months }} months · {{ q.installment_count }} payments</span><strong>{{ q.installment|mwk }} {{ q.frequency }}</strong></div>
-    {% if q.final_installment and q.final_installment != q.installment %}<div class="ts-review-row"><span>Final payment</span><strong>{{ q.final_installment|mwk }}</strong></div>{% endif %}
+    <div class="ts-review-row" data-testid="uw-quote-snapshot"><span>{% if q.frequency == "daily" %}Daily{% elif q.frequency == "weekly" %}Weekly{% else %}Monthly{% endif %} payment <small>· {{ q.installment_count }} payments over {{ q.term_months }} months</small></span><strong>{{ q.installment|mwk }}</strong></div>
+    {% if q.final_installment and q.final_installment != q.installment %}<div class="ts-review-row"><span>Last payment (balance)</span><strong>{{ q.final_installment|mwk }}</strong></div>{% endif %}
     {% if q.unlock_days %}<div class="ts-review-row"><span>Initial access</span><strong>{{ q.unlock_days }} day{{ q.unlock_days|pluralize }}</strong></div>{% endif %}
     <div class="ts-review-row"><span>Quoted</span><strong>{{ app.quoted_at|date:"d M Y H:i" }} · price v{{ app.quote_pricing_version }}</strong></div>
     {% if app.quote_is_stale %}<p class="tg-callout tg-callout--warn" role="status">HQ changed this offer's price after the quote. The customer's quote above is what they saw; check before approving.</p>{% endif %}

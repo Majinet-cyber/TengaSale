@@ -31,8 +31,9 @@
     <div><dt>Work</dt><dd>{{ app.work_description|default:"Not captured" }}</dd></div>
     {% with q=app.quote_snapshot %}
       {% if q.installment_count %}
-      <div><dt>{{ q.term_months }} months · {{ q.installment_count }} payments</dt><dd>{{ q.installment|mwk }} {{ q.frequency }}</dd></div>
-      {% if q.final_installment != q.installment %}<div><dt>Final payment</dt><dd>{{ q.final_installment|mwk }}</dd></div>{% endif %}
+      <div><dt>{% if q.frequency == "daily" %}Daily{% elif q.frequency == "weekly" %}Weekly{% else %}Monthly{% endif %} payment</dt><dd>{{ q.installment|mwk }}</dd></div>
+      <div><dt>Payments</dt><dd>{{ q.installment_count }} over {{ q.term_months }} months</dd></div>
+      {% if q.final_installment != q.installment %}<div><dt>Last payment (balance)</dt><dd>{{ q.final_installment|mwk }}</dd></div>{% endif %}
       {% if q.unlock_days %}<div><dt>Initial access</dt><dd>{{ q.unlock_days }} day{{ q.unlock_days|pluralize }}</dd></div>{% endif %}
       {% endif %}
     {% endwith %}

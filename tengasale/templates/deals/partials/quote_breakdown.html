@@ -6,7 +6,7 @@
     <p class="tg-quote__invalid">{{ offer.errors|join:" " }}</p>
   {% else %}
   <div class="tg-quote__headline">
-    <span>{% if offer.frequency == "daily" %}Daily{% elif offer.frequency == "weekly" %}Weekly{% else %}Monthly{% endif %} instalment</span>
+    <span>{% if offer.frequency == "daily" %}Daily{% elif offer.frequency == "weekly" %}Weekly{% else %}Monthly{% endif %} payment</span>
     <strong data-testid="quote-installment">{{ offer.installment|mwk }}</strong>
     <small>{{ offer.installment_count }} payments over {{ offer.term_months }} months</small>
   </div>
