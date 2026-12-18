@@ -128,13 +128,19 @@ class VersionVisibilityTests(TestCase):
         self.assertNotIn("tenga-update.js", html)
 
     def test_about_lists_history_build_and_records_notes_read(self):
-        user = self.login("underwriter")
+        user = self.login("hq")
         response = self.client.get(reverse("about_tenga"))
         self.assertContains(response, "Release history")
         self.assertContains(response, 'data-testid="about-build"')
         self.assertContains(response, "Check for updates")
         self.client.post(reverse("release_notes_seen"))
         self.assertTrue(AppVersionSeen.objects.filter(user=user, version__version=self.version).exists())
+
+    def test_about_hides_release_history_from_non_hq(self):
+        self.login("underwriter")
+        response = self.client.get(reverse("about_tenga"))
+        self.assertNotContains(response, "Release history")
+        self.assertContains(response, 'data-testid="about-build"')
 
     def test_public_about_works_signed_out(self):
         self.assertContains(self.client.get(reverse("about_tenga")), f"Tenga v{self.version}")
@@ -187,3 +193,40 @@ class ServiceWorkerScopeTests(TestCase):
         self.assertNotIn('request.destination === "image" ||', sw)
         self.assertIn('key.startsWith("tengasale-")', sw)
         self.assertIn('"/api/"', sw)
+
+
+class ReleaseNotesVisibilityTests(TestCase):
+    """Release notes are internal; ordinary users only learn a version exists."""
+
+    def _user(self, username, role):
+        from django.contrib.auth import get_user_model
+
+        from accounts.models import UserProfile
+
+        user = get_user_model().objects.create_user(username=username, password="x-Synthetic-1")
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile.role = role
+        profile.save()
+        return user
+
+    def test_merchant_and_anonymous_get_no_notes(self):
+        from unittest import mock
+
+        payload = {"version": "9.9.9", "build": "b", "date": "2026-12-18", "notes": ["internal detail"], "has_notes": True}
+        with mock.patch("core.release.public_payload", return_value=payload):
+            anon = self.client.get(reverse("app_version")).json()
+            self.client.force_login(self._user("m_notes", "merchant"))
+            merchant = self.client.get(reverse("app_version")).json()
+        for data in (anon, merchant):
+            self.assertEqual(data["notes"], [])
+            self.assertFalse(data["has_notes"])
+            self.assertEqual(data["version"], "9.9.9")
+
+    def test_hq_gets_notes(self):
+        from unittest import mock
+
+        payload = {"version": "9.9.9", "build": "b", "date": "2026-12-18", "notes": ["internal detail"], "has_notes": True}
+        self.client.force_login(self._user("hq_notes", "hq"))
+        with mock.patch("core.release.public_payload", return_value=payload):
+            data = self.client.get(reverse("app_version")).json()
+        self.assertEqual(data["notes"], ["internal detail"])

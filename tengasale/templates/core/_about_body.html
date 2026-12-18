@@ -12,6 +12,7 @@
       <span data-tenga-update-status role="status" aria-live="polite"></span>
     </div>
   </section>
+  {% if history %}
   <section class="tabout__card" aria-labelledby="about-history">
     <h2 id="about-history">Release history</h2>
     <ol class="tabout__history">
@@ -23,6 +24,7 @@
       {% endfor %}
     </ol>
   </section>
+  {% endif %}
 </div>
 <script>
 document.querySelectorAll("[data-copy]").forEach(function (b) {

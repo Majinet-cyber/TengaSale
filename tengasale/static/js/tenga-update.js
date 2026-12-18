@@ -157,7 +157,7 @@
   }
   // A rollback is offered as a neutral update, never as an older number "ready".
   function label(t) {
-    return newer(t.version, current.version) ? "A new version of Tenga is available." : "Update available";
+    return "A new version of Tenga is available.";
   }
   function render(message) {
     var t = state.target; if (!t) return;
@@ -183,7 +183,7 @@
       (t.has_notes ? '<button type="button" class="tenga-update__link" data-update-notes>What’s new</button>' : "") +
       "</div>";
     box.querySelector("#tenga-update-title").textContent = label(t);
-    box.querySelector(".tenga-update__sub").textContent = message || (newer(t.version, current.version) ? "Tenga v" + t.version + " · Refresh to update." : "Refresh to update Tenga.");
+    box.querySelector(".tenga-update__sub").textContent = message || "Refresh to continue.";
     box.classList.toggle("is-warning", !!message);
     box.querySelector("[data-update-refresh]").addEventListener("click", refresh);
     box.querySelector("[data-update-later]").addEventListener("click", later);
