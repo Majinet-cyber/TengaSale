@@ -1,8 +1,8 @@
 <nav class="tf-topnav" aria-label="Merchant navigation">
-  <a href="{% url 'merchant_dashboard' %}" {% if merchant_section == 'home' %}aria-current="page"{% endif %}><i class="bi bi-house-door" aria-hidden="true"></i>Home</a>
+  <a href="{% url 'merchant_dashboard' %}" {% if merchant_section == 'home' %}aria-current="page"{% endif %}><i class="bi bi-house-door-fill" aria-hidden="true"></i>Home</a>
   <a href="{% url 'all_applications' %}" {% if merchant_section == 'applications' %}aria-current="page"{% endif %}><i class="bi bi-files" aria-hidden="true"></i>Applications</a>
-  <a href="{% url 'all_deals' %}" {% if merchant_section == 'deals' %}aria-current="page"{% endif %}><i class="bi bi-phone" aria-hidden="true"></i>Deals</a>
-  <a href="{% url 'merchant_portfolio' %}" {% if merchant_section == 'customers' %}aria-current="page"{% endif %}><i class="bi bi-people" aria-hidden="true"></i>Customers</a>
-  <a href="{% url 'earnings_home' %}" {% if merchant_section == 'earnings' %}aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i>Earnings</a>
-  <a href="{% url 'momentum' %}" {% if merchant_section == 'momentum' %}aria-current="page"{% endif %}><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>Momentum</a>
+  <a href="{% url 'all_deals' %}" {% if merchant_section == 'deals' %}aria-current="page"{% endif %}><i class="bi bi-phone-fill" aria-hidden="true"></i>Deals</a>
+  <a href="{% url 'merchant_portfolio' %}" {% if merchant_section == 'customers' %}aria-current="page"{% endif %}><i class="bi bi-people-fill" aria-hidden="true"></i>Customers</a>
+  <a href="{% url 'earnings_home' %}" {% if merchant_section == 'earnings' %}aria-current="page"{% endif %}><i class="bi bi-gift-fill" aria-hidden="true"></i>Earnings</a>
+  <a href="{% url 'momentum' %}" {% if merchant_section == 'momentum' %}aria-current="page"{% endif %}><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>Momentum</a>
 </nav>

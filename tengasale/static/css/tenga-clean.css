@@ -1,0 +1,61 @@
+/* Tenga Clean — one calm column for merchants and underwriters.
+   A narrow centred panel, plain rows (filled icon · label · arrow), one
+   full-width orange primary action, and nothing decorative. Loaded last for
+   non-HQ roles; HQ keeps its desktop workspace. */
+
+:root { --tc-panel:#f5f5f5; --tc-icon:#3d5a78; --tc-line:#e6e6e6; --tc-ink:#141414; --tc-muted:#5f6670; }
+
+/* Page: white page, light-grey centred panel ------------------------------ */
+body.tc-clean .app-shell:has(.tf), body.tc-clean .app-shell > main.content:has(.tf) { background:#fff !important; }
+body.tc-clean .tf { max-width:640px; background:var(--tc-panel); min-height:calc(100dvh - 72px); padding:28px 20px 40px; }
+body.tc-clean .tf.tf--wide { max-width:1100px; }
+body.tc-clean .tf-grid--2 { grid-template-columns:minmax(0,1fr) !important; gap:22px; }
+body.tc-clean .tf > * + * { margin-top:22px; }
+
+/* Greeting: plain text, no dark card -------------------------------------- */
+body.tc-clean .tf .tf-hero { background:transparent; color:var(--tc-ink); padding:4px 4px 0; border-radius:0; overflow:visible; }
+body.tc-clean .tf .tf-hero h1 { color:var(--tc-ink); font-size:clamp(22px,5vw,26px); font-weight:600; }
+body.tc-clean .tf .tf-hero__sub { color:var(--tc-muted); }
+body.tc-clean .tf .tf-hero__cloth { display:none; }
+body.tc-clean .tf .tf-open { color:#1f6b45; border-color:#cfe6d9; background:#fff; }
+body.tc-clean .tf a.tf-hero__level { margin-top:16px; padding:16px 18px; background:#fff; border-radius:10px; color:var(--tc-ink); }
+body.tc-clean .tf .tf-hero__level span { color:var(--tc-muted); }
+
+/* Primary action: one solid orange bar, centred label -------------------- */
+body.tc-clean .tf a.tf-cta { justify-content:center; gap:14px; min-height:84px; border-radius:8px; font-size:22px; font-weight:600; letter-spacing:.01em; box-shadow:none; }
+body.tc-clean .tf .tf-cta__label { flex:0 1 auto; }
+body.tc-clean .tf .tf-cta__icon { width:auto; height:auto; background:none; color:var(--tf-on-orange); font-size:30px; border-radius:0; }
+body.tc-clean .tf .tf-cta__arrow { display:none; }
+
+/* Follow-up card: white, thin orange edge ---------------------------------- */
+body.tc-clean .tf a.tf-next { border-width:1px; border-radius:10px; }
+
+/* Section labels ----------------------------------------------------------- */
+body.tc-clean .tf h2, body.tc-clean .tf .tf-section h2 { font-size:17px; font-weight:600; color:var(--tc-ink); padding-inline:10px; }
+body.tc-clean .tf .tf-section { margin-bottom:-6px; }
+
+/* Rows: no box, no dividers, filled icon, small straight arrow ------------- */
+body.tc-clean .tf .tf-card--flush.tf-rows { background:transparent; border:0; border-radius:0; overflow:visible; }
+body.tc-clean .tf .tf-rows > * + * { border-top:0; }
+body.tc-clean .tf .tf-row { min-height:60px; padding:10px; gap:22px; border-radius:8px; }
+body.tc-clean .tf a.tf-row:hover { background:rgba(0,0,0,.035); }
+body.tc-clean .tf .tf-row__icon { width:34px; font-size:28px; color:var(--tc-icon); }
+body.tc-clean .tf .tf-row__body strong { font-weight:500; font-size:17px; }
+body.tc-clean .tf .tf-row .row-arrow, body.tc-clean .tf .tf-row .bi-chevron-right { color:var(--tc-icon); font-size:16px; }
+body.tc-clean .tf .tf-count { background:#fff; color:var(--tc-ink); }
+body.tc-clean .tf .tf-count--hot { background:var(--tf-orange); color:var(--tf-on-orange); }
+
+/* Cards keep a white surface, no border ----------------------------------- */
+body.tc-clean .tf .tf-card:not(.tf-rows) { border:0; border-radius:10px; }
+
+/* Top bar: white, logo + page title left, filled icons right -------------- */
+body.tc-clean .tenga-topbar { background:#fff; border-bottom:0; box-shadow:none; }
+body.tc-clean .tenga-topbar__title { font-weight:500; color:var(--tc-ink); }
+body.tc-clean .tenga-topbar .tenga-icon-action { color:var(--tc-ink); background:none; border:0; box-shadow:none; }
+body.tc-clean .tenga-topbar .tenga-icon-action i { font-size:26px; line-height:1; }
+body.tc-clean .tf-topnav { background:#fff; border-bottom:1px solid var(--tc-line); }
+
+@media (max-width:479px) {
+  body.tc-clean .tf { padding:20px 12px 32px; }
+  body.tc-clean .tf a.tf-cta { min-height:72px; font-size:19px; }
+}
