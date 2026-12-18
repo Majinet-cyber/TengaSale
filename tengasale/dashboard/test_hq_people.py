@@ -15,14 +15,22 @@ PASSWORD = "Synthetic-Pass-2026!"
 class HQPeopleTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.hq = User.objects.create_user("people-hq", password=PASSWORD)
+        # HQ-level roles may only be granted by a security administrator (superuser).
+        cls.hq = User.objects.create_superuser("people-hq", "people-hq@example.test", PASSWORD)
         assign_role(cls.hq, "hq")
         dept, _ = Department.objects.get_or_create(name="Recommerce", defaults={"slug": "recommerce"})
         for code in RECOMMERCE_ROLE_CODES:
             StaffRole.objects.update_or_create(code=code, defaults={"name": code, "department": dept, "portal_role": "hq", "active": True})
 
     def setUp(self):
+        import time
+
+        from accounts.mfa import FRESH_AUTH_KEY
+
         self.client.force_login(self.hq)
+        session = self.client.session
+        session[FRESH_AUTH_KEY] = int(time.time())  # privileged grants need a recent password check
+        session.save()
 
     def create(self, username, role, **extra):
         data = {"full_name": "Synthetic " + username, "username": username, "email": "", "role": role,

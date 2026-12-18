@@ -1544,8 +1544,16 @@ def hq_users(request):
     User = get_user_model()
     open_add = request.GET.get("add") == "1"
     if request.method == "POST":
+        from accounts.mfa import is_fresh
+        from accounts.permissions import PRIVILEGED_ROLES, can_assign_role
+
         form = HQUserForm(request.POST, creating=True)
-        if form.is_valid():
+        requested_role = request.POST.get("role", "")
+        if not can_assign_role(request.user, requested_role):
+            form.add_error("role", "Only a security administrator can create HQ accounts. Use an invitation from a security administrator.")
+        elif requested_role in PRIVILEGED_ROLES and not is_fresh(request):
+            form.add_error(None, "Confirm it's you first: open Sign-in security, then try again.")
+        if not form.errors and form.is_valid():
             try:
                 with transaction.atomic():
                     new_user = form.save()
@@ -1588,17 +1596,32 @@ def hq_users(request):
 def hq_user_edit(request, user_id):
     from core.models import AuditLog
     User = get_user_model()
+    from accounts.mfa import is_fresh, revoke_sessions
+    from accounts.permissions import can_assign_role, can_manage_user, is_privileged_account
+
     user_obj = get_object_or_404(User.objects.select_related("profile").prefetch_related("groups"), id=user_id)
+    if not can_manage_user(request.user, user_obj):
+        messages.error(request, "Only a security administrator can change HQ or superuser accounts.")
+        return redirect("hq_users")
     if request.method == "POST":
         old_role = getattr(getattr(user_obj.profile, "staff_role", None), "code", "") or primary_role(user_obj) or ""
+        was_active = user_obj.is_active
         form = HQUserForm(request.POST, instance=user_obj)
-        if form.is_valid():
+        if not can_assign_role(request.user, request.POST.get("role", "")):
+            form.add_error("role", "Only a security administrator can grant an HQ role.")
+        elif is_privileged_account(user_obj) and not is_fresh(request):
+            form.add_error(None, "Confirm it's you first: open Sign-in security, then try again.")
+        if not form.errors and form.is_valid():
             try:
                 with transaction.atomic():
+                    password_changed = bool(form.cleaned_data.get("password"))
                     form.save()
                     new_role = form.cleaned_data.get("role", "")
                     if old_role != new_role:
                         AuditLog.objects.create(user=request.user, action="hq_user_role_change", object_type="User", object_id=str(user_obj.pk), old_value={"role": old_role}, new_value={"role": new_role})
+                    # A changed role, password or suspension takes effect now, not at next sign-in.
+                    if old_role != new_role or password_changed or (was_active and not user_obj.is_active):
+                        revoke_sessions(user_obj, keep_session_key=request.session.session_key if user_obj.pk == request.user.pk else None)
             except IntegrityError:
                 if not _hq_username_conflict(form, exclude_pk=user_id):
                     raise
