@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "1.8.0",
+      "date": "2026-12-18",
+      "notes": [
+        "Cleaner application steps and review screens",
+        "Set the customer's income with a slider"
+      ]
+    },
+    {
       "version": "1.7.0",
       "date": "2026-12-18",
       "notes": [
