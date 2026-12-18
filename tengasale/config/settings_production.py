@@ -194,3 +194,7 @@ LOGGING = {
         "tengasale.views": {"handlers": ["console"], "level": "INFO"},
     },
 }
+
+# Two-step sign-in: HQ staff and superusers set up an authenticator at next sign-in.
+MFA_REQUIRED_ROLES = os.environ.get("MFA_REQUIRED_ROLES", "hq,recommerce_hq")
+MFA_REQUIRED_FOR_SUPERUSERS = os.environ.get("MFA_REQUIRED_FOR_SUPERUSERS", "true").lower() in ("1", "true", "yes")

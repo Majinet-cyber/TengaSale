@@ -1,0 +1,25 @@
+{% extends "public/shell.html" %}
+{% block page_title %}Recovery codes · Tenga{% endblock %}
+{% block body_class %}tp-auth-page{% endblock %}
+{% block extra_head %}<style>
+.tp-codes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0;padding:12px;list-style:none;background:#f5f5f5;border-radius:10px;font-family:ui-monospace,Consolas,monospace;font-size:17px;color:#141414;text-align:center}
+</style>{% endblock %}
+{% block content %}
+<section class="tp-auth" aria-labelledby="codesTitle" data-testid="mfa-recovery-codes">
+  <div class="tp-auth__head">
+    <h1 id="codesTitle">Save your recovery codes</h1>
+    <p>If you lose your phone, each code lets you sign in once. Keep them somewhere safe, away from your phone. They are shown only now.</p>
+  </div>
+  <div class="tp-card tp-form">
+    <ul class="tp-codes" id="recoveryCodes">{% for code in codes %}<li>{{ code }}</li>{% endfor %}</ul>
+    <button type="button" class="tp-button tp-button--block" data-copy-codes>Copy codes</button>
+    <a class="tp-button tp-button--primary tp-button--block" href="{{ next_url }}" data-testid="mfa-codes-done">I've saved them</a>
+  </div>
+</section>
+{% endblock %}
+{% block extra_scripts %}<script>
+document.querySelector("[data-copy-codes]")?.addEventListener("click", function () {
+  var text = Array.from(document.querySelectorAll("#recoveryCodes li")).map(function (li) { return li.textContent; }).join("\n");
+  navigator.clipboard && navigator.clipboard.writeText(text).then(() => { this.textContent = "Copied"; });
+});
+</script>{% endblock %}

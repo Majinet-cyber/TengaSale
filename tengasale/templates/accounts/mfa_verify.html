@@ -1,0 +1,27 @@
+{% extends "public/shell.html" %}
+{% block page_title %}Two-step sign-in · Tenga{% endblock %}
+{% block body_class %}tp-auth-page{% endblock %}
+{% block content %}
+<section class="tp-auth" aria-labelledby="mfaTitle" data-testid="mfa-verify">
+  <div class="tp-auth__head">
+    <h1 id="mfaTitle">{% if use_recovery %}Use a recovery code{% else %}Enter your code{% endif %}</h1>
+    <p>{% if use_recovery %}Type one of the recovery codes you saved when you set up two-step sign-in. Each works once.{% else %}Open your authenticator app and type the 6-digit code for Tenga.{% endif %}</p>
+  </div>
+  <form method="post" class="tp-card tp-form" data-single-submit novalidate>
+    {% csrf_token %}
+    {% if error %}<div class="tp-notice tp-notice--error" role="alert"><p>{{ error }}</p></div>{% endif %}
+    {% if use_recovery %}
+      <div class="tp-field"><label for="{{ form.recovery_code.id_for_label }}">Recovery code</label>{{ form.recovery_code }}</div>
+    {% else %}
+      <div class="tp-field"><label for="{{ form.code.id_for_label }}">6-digit code</label>{{ form.code }}</div>
+    {% endif %}
+    <button type="submit" class="tp-button tp-button--primary tp-button--block" data-loading-text="Checking…" data-testid="mfa-submit">Continue</button>
+    {% if use_recovery %}
+      <a class="tp-link-center" href="{% url 'mfa_verify' %}">Use the code from my app</a>
+    {% else %}
+      <a class="tp-link-center" href="{% url 'mfa_verify' %}?recovery=1" data-testid="mfa-use-recovery">Lost your phone? Use a recovery code</a>
+    {% endif %}
+  </form>
+  <p class="tp-auth__foot">No phone and no recovery codes? Ask a Tenga security administrator to reset your two-step sign-in.</p>
+</section>
+{% endblock %}

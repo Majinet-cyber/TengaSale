@@ -28,40 +28,60 @@ class ThrottledAuthenticationForm(AuthenticationForm):
         return super().clean()
 
 
+def redirect_allowed_for(user, redirect_url):
+    """Only follow ?next= to an area the signed-in role may open."""
+    if not redirect_url:
+        return False
+    try:
+        staff_role = getattr(user.profile.staff_role, "code", "")
+    except Exception:
+        staff_role = ""
+    if staff_role.startswith("recommerce_"):
+        return redirect_url.startswith("/recommerce/")
+    if redirect_url.startswith("/admin/"):
+        return user.is_staff or user.is_superuser
+    if is_hq(user):
+        return redirect_url.startswith("/tengasale/hq/")
+    if is_underwriter(user):
+        return redirect_url.startswith("/tengasale/underwriter/")
+    if is_merchant(user):
+        return (
+            redirect_url.startswith("/tengasale/merchant/")
+            or redirect_url.startswith("/applications/")
+            or redirect_url.startswith("/earnings/")
+            or redirect_url.startswith("/payments/")
+            or redirect_url.startswith("/deals/")
+            or redirect_url.startswith("/contracts/")
+        )
+    return False
+
+
+def success_url_for(user, redirect_url):
+    return redirect_url if redirect_allowed_for(user, redirect_url) else role_redirect_url(user)
+
+
 @method_decorator(never_cache, name="dispatch")
 class UserLoginView(LoginView):
     template_name = "accounts/login.html"
     authentication_form = ThrottledAuthenticationForm
 
+    def form_valid(self, form):
+        from . import mfa
+        from .mfa_views import begin_second_step
+
+        user = form.get_user()
+        if mfa.has_mfa(user):
+            # Password is right; the session is not signed in until the code is.
+            return begin_second_step(self.request, user, self.get_redirect_url())
+        response = super().form_valid(form)
+        mfa.mark_fresh(self.request)
+        return response
+
     def get_success_url(self):
-        redirect_url = self.get_redirect_url()
-        if redirect_url and self._redirect_matches_role(redirect_url):
-            return redirect_url
-        return role_redirect_url(self.request.user)
+        return success_url_for(self.request.user, self.get_redirect_url())
 
     def _redirect_matches_role(self, redirect_url):
-        try:
-            staff_role = getattr(self.request.user.profile.staff_role, "code", "")
-        except Exception:
-            staff_role = ""
-        if staff_role.startswith("recommerce_"):
-            return redirect_url.startswith("/recommerce/")
-        if redirect_url.startswith("/admin/"):
-            return self.request.user.is_staff or self.request.user.is_superuser
-        if is_hq(self.request.user):
-            return redirect_url.startswith("/tengasale/hq/")
-        if is_underwriter(self.request.user):
-            return redirect_url.startswith("/tengasale/underwriter/")
-        if is_merchant(self.request.user):
-            return (
-                redirect_url.startswith("/tengasale/merchant/")
-                or redirect_url.startswith("/applications/")
-                or redirect_url.startswith("/earnings/")
-                or redirect_url.startswith("/payments/")
-                or redirect_url.startswith("/deals/")
-                or redirect_url.startswith("/contracts/")
-            )
-        return False
+        return redirect_allowed_for(self.request.user, redirect_url)
 
 
 class UserLogoutView(LogoutView):

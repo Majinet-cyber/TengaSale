@@ -47,7 +47,7 @@ def _keys(username: str, ip: str | None):
 def is_throttled(username: str, ip: str | None) -> bool:
     user_ip, ip_key = _keys(username, ip)
     max_user = _setting("LOGIN_MAX_FAILURES", 5)
-    max_ip = _setting("LOGIN_MAX_FAILURES_PER_IP", 30)
+    max_ip = _setting("LOGIN_MAX_FAILURES_PER_IP", 100)
     return (cache.get(user_ip) or 0) >= max_user or (cache.get(ip_key) or 0) >= max_ip
 
 

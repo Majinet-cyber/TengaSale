@@ -144,3 +144,10 @@ html:has(body.tp) { background: #0b0f1a; color-scheme: dark; }
 
 /* One Malawi flag everywhere: full 3:2 flag, never cropped. */
 .tenga-flag { display: inline-block; flex: none; width: 21px; height: 14px; object-fit: contain; border-radius: 2px; box-shadow: 0 0 0 1px rgba(127, 127, 127, .35); vertical-align: middle; }
+
+/* Two-step sign-in and invitations */
+.tp-auth__foot { text-align: center; font-size: 14px; opacity: .85; margin: 0; }
+.tp-auth__foot a, .tp-auth__foot .link-button { color: inherit; font-weight: 600; }
+.tp-field__error { display: block; margin-top: 6px; color: #ffb4a8; font-size: 14px; }
+.tp .link-button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.tp-auth details summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }

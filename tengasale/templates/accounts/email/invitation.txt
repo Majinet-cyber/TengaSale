@@ -1,0 +1,13 @@
+{% autoescape off %}Hello{% if name %} {{ name }}{% endif %},
+
+{{ inviter }} has invited you to Tenga as {{ role_label }}.
+
+Set up your account here (the link works once and expires {{ expires_at|date:"j M Y, H:i" }}):
+{{ link }}
+
+You will choose your username and password, then protect your account with an authenticator app.
+
+If you were not expecting this, ignore this email.
+
+Tenga
+{% endautoescape %}

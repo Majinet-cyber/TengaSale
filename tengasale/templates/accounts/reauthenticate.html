@@ -1,0 +1,16 @@
+{% extends "public/shell.html" %}
+{% block page_title %}Confirm it's you · Tenga{% endblock %}
+{% block body_class %}tp-auth-page{% endblock %}
+{% block content %}
+<section class="tp-auth" aria-labelledby="reauthTitle" data-testid="reauthenticate">
+  <div class="tp-auth__head"><h1 id="reauthTitle">Confirm it's you</h1><p>This action is protected. Enter your password{% if needs_code %} and a code from your authenticator app{% endif %}.</p></div>
+  <form method="post" class="tp-card tp-form" data-single-submit novalidate>
+    {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+    {% if error %}<div class="tp-notice tp-notice--error" role="alert"><p>{{ error }}</p></div>{% endif %}
+    <div class="tp-field"><label for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}</div>
+    {% if needs_code %}<div class="tp-field"><label for="{{ form.code.id_for_label }}">6-digit code</label>{{ form.code }}</div>{% endif %}
+    <button type="submit" class="tp-button tp-button--primary tp-button--block" data-loading-text="Checking…">Confirm</button>
+    <a class="tp-link-center" href="{{ next }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

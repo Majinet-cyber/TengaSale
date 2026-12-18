@@ -1,0 +1,40 @@
+{% extends "public/shell.html" %}
+{% block page_title %}Set up two-step sign-in · Tenga{% endblock %}
+{% block body_class %}tp-auth-page{% endblock %}
+{% block extra_head %}<style>
+.tp-mfa-steps{display:grid;gap:18px;counter-reset:s;margin:0;padding:0;list-style:none}
+.tp-mfa-steps>li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start}
+.tp-mfa-steps>li::before{content:counter(s);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#ff6b25;color:#1d0c02;font-weight:700;font-size:14px}
+.tp-mfa-qr{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:12px;margin-top:10px}
+.tp-mfa-qr svg{width:200px;height:200px}
+.tp-mfa-key{font-family:ui-monospace,Consolas,monospace;font-size:17px;letter-spacing:.06em;word-break:break-all;background:#f5f5f5;color:#141414;padding:10px 12px;border-radius:8px;user-select:all}
+.tp-code-input{font-size:24px!important;letter-spacing:.3em;text-align:center}
+.tp-mfa-same-phone{display:none}
+@media (pointer:coarse){.tp-mfa-same-phone{display:flex}}
+</style>{% endblock %}
+{% block content %}
+<section class="tp-auth" aria-labelledby="setupTitle" data-testid="mfa-setup">
+  <div class="tp-auth__head">
+    <h1 id="setupTitle">Protect your account</h1>
+    <p>{% if required %}Your role needs two-step sign-in. {% endif %}After your password, Tenga will ask for a code from an authenticator app such as Google Authenticator or Microsoft Authenticator.</p>
+  </div>
+  <form method="post" class="tp-card tp-form" data-single-submit novalidate>
+    {% csrf_token %}
+    <ol class="tp-mfa-steps">
+      <li><div><strong>Install an authenticator app</strong><br><span>Google Authenticator, Microsoft Authenticator or any app that supports authenticator codes.</span></div></li>
+      <li><div><strong>Add Tenga to the app</strong>
+        <a class="tp-button tp-button--primary tp-button--block tp-mfa-same-phone" href="{{ otpauth_uri }}" data-testid="mfa-open-app" style="margin-top:10px">Open my authenticator app</a>
+        <div class="tp-mfa-qr" aria-label="QR code to scan with your authenticator app">{{ qr_svg|safe }}</div>
+        <details style="margin-top:10px"><summary>Can't scan? Type this key</summary><p class="tp-mfa-key" data-testid="mfa-manual-key">{{ manual_key }}</p><small>Choose "time-based" if your app asks.</small></details>
+      </div></li>
+      <li><div><strong>Type the 6-digit code it shows</strong>
+        {% if error %}<div class="tp-notice tp-notice--error" role="alert" style="margin-top:8px"><p>{{ error }}</p></div>{% endif %}
+        <div class="tp-field" style="margin-top:8px"><label for="{{ form.code.id_for_label }}" class="visually-hidden">6-digit code</label>{{ form.code }}</div>
+      </div></li>
+    </ol>
+    <button type="submit" class="tp-button tp-button--primary tp-button--block" data-loading-text="Checking…" data-testid="mfa-confirm">Turn on two-step sign-in</button>
+    <a class="tp-link-center" href="{% url 'mfa_setup' %}?restart=1">Start again with a new key</a>
+  </form>
+  {% if not required %}<p class="tp-auth__foot"><a href="{% url 'security_settings' %}">Not now</a></p>{% else %}<form method="post" action="{% url 'logout' %}" class="tp-auth__foot">{% csrf_token %}<button type="submit" class="link-button">Sign out</button></form>{% endif %}
+</section>
+{% endblock %}

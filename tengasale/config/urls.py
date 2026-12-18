@@ -1,3 +1,4 @@
+from django.views.generic import RedirectView
 from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include, re_path
@@ -15,6 +16,8 @@ urlpatterns = [
     path("healthz/", healthz, name="healthz"),
     path("readyz/", readyz, name="readyz"),
     path("", website_views.landing, name="public_home"),
+    # Django admin signs in through Tenga's login so two-step sign-in applies.
+    path("admin/login/", RedirectView.as_view(url="/accounts/login/?next=/admin/", permanent=False)),
     path("admin/", admin.site.urls),
 
     # New clean app routing

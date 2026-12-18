@@ -1,0 +1,12 @@
+{% extends "public/shell.html" %}
+{% block page_title %}Invitation · Tenga{% endblock %}
+{% block body_class %}tp-auth-page{% endblock %}
+{% block content %}
+<section class="tp-auth" data-testid="invite-invalid">
+  <div class="tp-auth__head">
+    {% if signed_in %}<h1>You're already signed in</h1><p>Sign out first, then open the invitation link again.</p>
+    {% else %}<h1>This link no longer works</h1><p>Invitation links work once and expire. Ask the person at Tenga HQ who invited you to send a new one.</p>{% endif %}
+  </div>
+  <a class="tp-button tp-button--primary tp-button--block" href="{% url 'login' %}">Go to sign in</a>
+</section>
+{% endblock %}

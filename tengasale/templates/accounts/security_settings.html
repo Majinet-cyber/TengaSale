@@ -1,0 +1,41 @@
+{% extends "base/base.html" %}
+{% block page_title %}Sign-in security{% endblock %}
+{% block topbar %}{% include "partials/tenga_topbar.html" with title="Sign-in security" title_class="topbar-page-title" %}{% endblock %}
+{% block content %}
+<div class="tf tf--narrow" data-testid="security-settings">
+  <a class="soft-back" href="{{ home_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Home</a>
+  <h1>Sign-in security</h1>
+  {% if messages %}{% for m in messages %}<p class="tf-note {% if m.tags == 'error' %}tf-note--warn{% endif %}" role="status"><span>{{ m }}</span></p>{% endfor %}{% endif %}
+
+  <section class="tf-card" aria-labelledby="twoStep">
+    <h2 id="twoStep"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i> Two-step sign-in</h2>
+    {% if enabled %}
+      <p><span class="tf-chip tf-chip--success">On</span> Tenga asks for a code from your authenticator app after your password.</p>
+      <p class="tf-sub">{{ codes_left }} recovery code{{ codes_left|pluralize }} left.</p>
+      <form method="post" class="tf-actions">{% csrf_token %}
+        <button class="tf-btn tf-btn--quiet" name="action" value="new_codes" data-testid="security-new-codes">Make new recovery codes</button>
+        {% if not required %}<button class="tf-btn tf-btn--quiet" name="action" value="turn_off">Turn off</button>{% endif %}
+      </form>
+    {% else %}
+      <p><span class="tf-chip tf-chip--action">Off</span> Add a code from your phone to every sign-in, so a stolen password is not enough.</p>
+      <a class="tf-btn tf-btn--block" href="{% url 'mfa_setup' %}" data-testid="security-setup">Set up two-step sign-in</a>
+    {% endif %}
+  </section>
+
+  <section class="tf-card" aria-labelledby="sessionsTitle">
+    <h2 id="sessionsTitle"><i class="bi bi-phone-fill" aria-hidden="true"></i> Where you're signed in</h2>
+    <p>{% if other_sessions %}Signed in on {{ other_sessions }} other device{{ other_sessions|pluralize }} or browser{{ other_sessions|pluralize }}.{% else %}Only this device.{% endif %}</p>
+    {% if other_sessions %}<form method="post">{% csrf_token %}<button class="tf-btn tf-btn--quiet" name="action" value="sign_out_others">Sign out everywhere else</button></form>{% endif %}
+  </section>
+
+  <section class="tf-card tf-card--flush" aria-labelledby="recentTitle">
+    <h2 id="recentTitle" style="padding:16px 18px 4px">Recent sign-ins</h2>
+    <div class="tf-rows">
+      {% for e in recent %}
+      <div class="tf-row"><span class="tf-row__body"><strong>{{ e.get_result_display }}</strong><small>{{ e.created_at|date:"j M Y, H:i" }}{% if e.ip_address %} · {{ e.ip_address }}{% endif %}</small></span></div>
+      {% empty %}<div class="tf-row"><span class="tf-row__body"><small>No sign-ins recorded yet.</small></span></div>{% endfor %}
+    </div>
+  </section>
+  <p class="tf-sub"><a class="tf-link" href="{% url 'password_reset' %}">Change your password</a></p>
+</div>
+{% endblock %}

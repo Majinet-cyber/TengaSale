@@ -117,6 +117,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.mfa_views.MFAEnforcementMiddleware",
     "earnings.middleware.EarningsRelockMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -664,3 +665,17 @@ CONTRACT_PDF_BASE_URL = os.environ.get("CONTRACT_PDF_BASE_URL", "")
 
 if "test" in sys.argv or "pytest" in sys.modules:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+# ── Sign-in security ──────────────────────────────────────────────────────────
+# Roles that must set up an authenticator app at their next sign-in
+# (comma-separated role codes). Empty in development; production sets "hq".
+MFA_REQUIRED_ROLES = os.environ.get("MFA_REQUIRED_ROLES", "")
+MFA_REQUIRED_FOR_SUPERUSERS = os.environ.get("MFA_REQUIRED_FOR_SUPERUSERS", "false").lower() in ("1", "true", "yes")
+# Fernet keys (newest first) for authenticator secrets; derived from SECRET_KEY when unset.
+MFA_ENCRYPTION_KEYS = os.environ.get("MFA_ENCRYPTION_KEYS", "")
+FRESH_AUTH_SECONDS = int(os.environ.get("FRESH_AUTH_SECONDS", str(15 * 60)))
+INVITE_TTL_HOURS = int(os.environ.get("INVITE_TTL_HOURS", "72"))
+LOGIN_MAX_FAILURES = int(os.environ.get("LOGIN_MAX_FAILURES", "5"))
+LOGIN_MAX_FAILURES_PER_IP = int(os.environ.get("LOGIN_MAX_FAILURES_PER_IP", "100"))
+LOGIN_FAILURE_WINDOW = int(os.environ.get("LOGIN_FAILURE_WINDOW", str(15 * 60)))

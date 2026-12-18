@@ -3,12 +3,19 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.decorators.cache import never_cache
 
+from . import invite_views, mfa_views
 from .views import UserLoginView, UserLogoutView, no_role
 
 urlpatterns = [
     path("login/", UserLoginView.as_view(), name="login"),
     path("logout/", UserLogoutView.as_view(), name="logout"),
     path("no-role/", no_role, name="no_role"),
+    path("two-step/", mfa_views.mfa_verify, name="mfa_verify"),
+    path("two-step/setup/", mfa_views.mfa_setup, name="mfa_setup"),
+    path("two-step/recovery-codes/", mfa_views.mfa_recovery_codes, name="mfa_recovery_codes"),
+    path("security/", mfa_views.security_settings, name="security_settings"),
+    path("confirm/", mfa_views.reauthenticate, name="reauthenticate"),
+    path("invite/<str:token>/", invite_views.invite_accept, name="invite_accept"),
     path(
         "password-reset/",
         never_cache(auth_views.PasswordResetView.as_view(

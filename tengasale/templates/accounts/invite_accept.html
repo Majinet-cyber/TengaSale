@@ -1,0 +1,22 @@
+{% extends "public/shell.html" %}
+{% block page_title %}Join Tenga{% endblock %}
+{% block body_class %}tp-auth-page{% endblock %}
+{% block content %}
+<section class="tp-auth" aria-labelledby="inviteTitle" data-testid="invite-accept">
+  <div class="tp-auth__head">
+    <h1 id="inviteTitle">Join Tenga</h1>
+    <p>You've been invited as <strong>{{ role_label }}</strong> ({{ invitation.email }}). Choose how you'll sign in. Next you'll protect your account with an authenticator app.</p>
+  </div>
+  <form method="post" class="tp-card tp-form" data-single-submit novalidate>
+    {% csrf_token %}
+    {% if error %}<div class="tp-notice tp-notice--error" role="alert"><p>{{ error }}</p></div>{% endif %}
+    {% for field in form %}
+      <div class="tp-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+        {% for e in field.errors %}<small class="tp-field__error" role="alert">{{ e }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="tp-button tp-button--primary tp-button--block" data-loading-text="Creating your account…" data-testid="invite-submit">Create my account</button>
+  </form>
+</section>
+{% endblock %}
