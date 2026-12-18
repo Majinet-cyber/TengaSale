@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "version": "1.10.0",
+      "date": "2026-12-18",
+      "notes": [
+        "The map now shows the whole of Africa"
+      ]
+    },
+    {
       "version": "1.9.0",
       "date": "2026-12-18",
       "notes": [
