@@ -60,16 +60,82 @@ def _public_offer(deal):
     }
 
 
+CATALOGUE_SNAPSHOT_KEY = "website:public-catalogue:last-good"
+# A last-good catalogue is only shown for a short time after a failed read, and
+# always with its check time. Prices are re-checked when an enquiry is sent.
+CATALOGUE_SNAPSHOT_MAX_AGE = 30 * 60
+
+CATALOGUE_OK = "ok"
+CATALOGUE_EMPTY = "empty"
+CATALOGUE_STALE = "stale"
+CATALOGUE_ERROR = "error"
+
+
+def _read_public_catalogue():
+    """One read of the published catalogue. A single bad row is skipped and
+    logged instead of hiding every phone."""
+    from deals.catalog import public_offers
+
+    offers = []
+    for deal in public_offers():
+        try:
+            offers.append(_public_offer(deal))
+        except Exception:
+            logger.exception("Public catalogue: skipped offer %s", getattr(deal, "pk", "?"))
+    return offers
+
+
+def _load_public_catalogue():
+    """Return (offers, state, checked_at).
+
+    Root cause of the intermittent "deals unavailable" page: persistent database
+    connections (conn_max_age=600) were reused after the database side had
+    closed them, so the first query after an idle spell raised, and the old code
+    turned *any* exception into an empty list, which the page showed as "phones
+    are being updated". Connections are now health-checked (CONN_HEALTH_CHECKS),
+    a dropped connection is retried once on a fresh connection, and a failed read
+    is reported as a failure, never as an empty catalogue."""
+    from django.db import InterfaceError, OperationalError, close_old_connections, connection
+
+    offers = None
+    for attempt in range(2):
+        try:
+            offers = _read_public_catalogue()
+            break
+        except (OperationalError, InterfaceError):
+            logger.warning("Public catalogue: database connection failed (attempt %s)", attempt + 1, exc_info=True)
+            try:
+                connection.close()
+            except Exception:
+                pass
+            close_old_connections()
+        except Exception:
+            logger.exception("Could not load the public phone catalogue")
+            break
+
+    now = timezone.now()
+    if offers is not None:
+        cache.set(CATALOGUE_SNAPSHOT_KEY, {"offers": offers, "checked_at": now.isoformat()}, CATALOGUE_SNAPSHOT_MAX_AGE)
+        return offers, (CATALOGUE_OK if offers else CATALOGUE_EMPTY), now
+
+    snapshot = cache.get(CATALOGUE_SNAPSHOT_KEY)
+    if snapshot and snapshot.get("offers"):
+        from datetime import datetime
+
+        checked_at = datetime.fromisoformat(snapshot["checked_at"])
+        if (now - checked_at).total_seconds() <= CATALOGUE_SNAPSHOT_MAX_AGE:
+            return snapshot["offers"], CATALOGUE_STALE, checked_at
+    return [], CATALOGUE_ERROR, None
+
+
 def _get_public_phone_offers():
     """Every published, sellable offer from the shared catalogue. Never invented
     plans: an empty catalogue shows an honest empty state instead."""
-    try:
-        from deals.catalog import public_offers
+    return _load_public_catalogue()[0]
 
-        return [_public_offer(deal) for deal in public_offers()]
-    except Exception:
-        logger.exception("Could not load the public phone catalogue")
-        return []
+
+def invalidate_public_catalogue_snapshot():
+    cache.delete(CATALOGUE_SNAPSHOT_KEY)
 
 
 def _hero_offer(offers):
@@ -239,7 +305,7 @@ def _landing_context(request, *, section="", support_form=None):
     if support_form is None:
         initial = {"category": initial_category} if initial_category in valid_categories else None
         support_form = WebsiteEnquiryForm(initial=initial or {})
-    offers = _get_public_phone_offers()
+    offers, catalogue_state, catalogue_checked_at = _load_public_catalogue()
     selected_id = request.GET.get("offer") or (support_form.data.get("offer") if support_form.is_bound else "")
     selected = selected_offer_summary(selected_id, request.GET.get("v")) if selected_id else None
     if selected and not support_form.is_bound:
@@ -254,6 +320,8 @@ def _landing_context(request, *, section="", support_form=None):
         "support_email": settings.TENGA_SUPPORT_EMAIL,
         "support_success": request.GET.get("support") == "sent",
         "public_phone_offers": offers,
+        "catalogue_state": catalogue_state,
+        "catalogue_checked_at": catalogue_checked_at,
         "public_brands": _public_brands(offers),
         "hero_offer": _hero_offer(offers),
         "selected_offer": selected,

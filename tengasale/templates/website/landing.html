@@ -123,8 +123,11 @@
         </div>
         {% if public_phone_offers %}
           <p class="catalogue-count" id="catalogueCount" aria-live="polite"></p>
+          {% if catalogue_state == "stale" %}<p class="catalogue-notice catalogue-notice--stale" data-testid="catalogue-stale">Prices last checked at {{ catalogue_checked_at|time:"H:i" }}. We re-confirm the price before you apply.</p>{% endif %}
+        {% elif catalogue_state == "error" %}
+          <p class="catalogue-notice" id="catalogueUnavailable" data-testid="catalogue-unavailable">We could not load the phones just now. <a href="" class="link-button">Try again</a> or <a href="#support" data-support-category="new_application">ask us what is available</a>.</p>
         {% else %}
-          <p class="catalogue-notice" id="catalogueEmpty" data-testid="catalogue-empty">Phones and prices are being updated. <a href="#support" data-support-category="new_application">Ask us what is available</a>.</p>
+          <p class="catalogue-notice" id="catalogueEmpty" data-testid="catalogue-empty">No phones are on sale right now. <a href="#support" data-support-category="new_application">Ask us what is available</a>.</p>
         {% endif %}
         {{ public_phone_offers|json_script:"publicPhoneOffers" }}
         <div class="brand-empty" id="brandEmpty" hidden data-testid="brand-empty"><p><strong id="brandEmptyTitle"></strong> <span>No phones from this brand are on sale right now.</span></p><a class="button button-ghost" href="#support" id="brandEmptyAsk" data-support-category="new_application">Ask about this brand</a></div>

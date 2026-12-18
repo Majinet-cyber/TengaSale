@@ -75,3 +75,99 @@ class PublicCatalogueTests(TestCase):
         offer = _get_public_phone_offers()[0]
         self.assertEqual(offer["image"], "")
         self.assertEqual(offer["image_note"], "Photo not yet available.")
+
+
+class CatalogueAvailabilityRegressionTests(TestCase):
+    """Regression: a transient database failure used to render the landing page
+    as "Phones and prices are being updated" (an empty catalogue)."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    def test_dropped_connection_is_retried_and_phones_still_show(self):
+        from unittest import mock
+
+        from django.db import OperationalError
+
+        from deals import catalog
+
+        deal = published_deal()
+        real = catalog.public_offers
+        calls = {"n": 0}
+
+        def flaky(limit=None):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise OperationalError("server closed the connection unexpectedly")
+            return real(limit)
+
+        with mock.patch.object(catalog, "public_offers", side_effect=flaky):
+            response = self.client.get(reverse("website_landing"))
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(response.context["catalogue_state"], "ok")
+        self.assertEqual([o["id"] for o in response.context["public_phone_offers"]], [deal.pk])
+        self.assertNotContains(response, 'data-testid="catalogue-empty"')
+
+    def test_failure_is_never_shown_as_an_empty_catalogue(self):
+        from unittest import mock
+
+        from django.db import OperationalError
+
+        published_deal()
+        with mock.patch("deals.catalog.public_offers", side_effect=OperationalError("down")):
+            response = self.client.get(reverse("website_landing"))
+        self.assertEqual(response.context["catalogue_state"], "error")
+        self.assertContains(response, 'data-testid="catalogue-unavailable"')
+        self.assertNotContains(response, 'data-testid="catalogue-empty"')
+
+    def test_recent_last_good_catalogue_is_shown_with_its_check_time(self):
+        from unittest import mock
+
+        from django.db import OperationalError
+
+        deal = published_deal()
+        self.client.get(reverse("website_landing"))  # records the last-good snapshot
+        with mock.patch("deals.catalog.public_offers", side_effect=OperationalError("down")):
+            response = self.client.get(reverse("website_landing"))
+        self.assertEqual(response.context["catalogue_state"], "stale")
+        self.assertEqual(response.context["public_phone_offers"][0]["id"], deal.pk)
+        self.assertContains(response, 'data-testid="catalogue-stale"')
+
+    def test_price_change_drops_the_snapshot(self):
+        from unittest import mock
+
+        from django.db import OperationalError
+
+        deal = published_deal()
+        self.client.get(reverse("website_landing"))
+        deal.cash_price = Decimal("500000")
+        deal.save()
+        with mock.patch("deals.catalog.public_offers", side_effect=OperationalError("down")):
+            response = self.client.get(reverse("website_landing"))
+        self.assertEqual(response.context["catalogue_state"], "error")
+
+    def test_one_broken_offer_does_not_hide_the_others(self):
+        from unittest import mock
+
+        from website import views
+
+        brand = DeviceBrand.objects.create(name="Tecno")
+        good = published_deal(brand=brand, model_name="Spark 50")
+        bad = published_deal(brand=brand, model_name="Pop 10", specs="2+64")
+        real = views._public_offer
+
+        def fragile(deal):
+            if deal.pk == bad.pk:
+                raise ValueError("corrupt row")
+            return real(deal)
+
+        with mock.patch.object(views, "_public_offer", side_effect=fragile):
+            offers = views._get_public_phone_offers()
+        self.assertEqual([o["id"] for o in offers], [good.pk])
+
+    def test_database_settings_health_check_reused_connections(self):
+        from django.conf import settings
+
+        self.assertTrue(settings.DATABASES["default"].get("CONN_HEALTH_CHECKS"))
