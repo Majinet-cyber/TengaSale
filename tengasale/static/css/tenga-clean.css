@@ -59,3 +59,105 @@ body.tc-clean .tf-topnav { background:#fff; border-bottom:1px solid var(--tc-lin
   body.tc-clean .tf { padding:20px 12px 32px; }
   body.tc-clean .tf a.tf-cta { min-height:72px; font-size:19px; }
 }
+
+/* ==========================================================================
+   Flows: the merchant's application steps and the underwriter's review.
+   Same calm column: grey panel, white cards without borders, plain labels,
+   one full-width orange action. Selectors start with body.tc-clean so they
+   win over the older sheets that these pages load after this one.
+   ========================================================================== */
+:root { --tc-orange:var(--tf-orange,#ff6a13); --tc-field:#d6d6d6; }
+
+/* Calm notice under the top bar (was a navy band) */
+body.tc-clean .tenga-top-notice { background:#fff4ec; color:var(--tc-ink); border-bottom:1px solid #fde1cc; font-weight:500; }
+body.tc-clean .tenga-top-notice :is(svg,i) { color:var(--tc-orange); }
+
+/* Page: white around, grey centred panel ---------------------------------- */
+body.tc-clean main.content:has(.application-flow-page, .ts-review-page) { background:#fff !important; }
+body.tc-clean .application-flow-page,
+body.tc-clean .ts-review-page { max-width:640px; margin-inline:auto; background:var(--tc-panel); min-height:calc(100dvh - 72px); padding:24px 16px 40px; }
+body.tc-clean .application-flow-page .application-workspace { display:block; max-width:none; }
+body.tc-clean .application-flow-page .application-workspace > * + * { margin-top:18px; }
+body.tc-clean .application-flow-page .application-workspace__context { background:transparent; border:0; box-shadow:none; padding:0; position:static; }
+body.tc-clean .application-flow-page .application-workspace__context .tenga-section-header { display:none; }
+
+/* Heading: plain text */
+body.tc-clean .application-flow-page .tenga-page-header { display:block; background:transparent; border:0; padding:0 4px; margin:0 0 18px; text-align:left; }
+body.tc-clean .application-flow-page .tenga-page-header__eyebrow { color:var(--tc-muted); font-size:13px; font-weight:500; letter-spacing:0; text-transform:none; margin:0 0 4px; }
+body.tc-clean .application-flow-page .tenga-page-header__title { color:var(--tc-ink); font-size:clamp(22px,5vw,26px); font-weight:600; margin:0; }
+
+/* Progress: "Step 2 of 7 · Phone deal" over thin orange segments ---------- */
+body.tc-clean .tf-progress { gap:10px; margin:0; }
+body.tc-clean .tf-progress__now { font-size:14px; }
+body.tc-clean .tf-progress__now strong { font-weight:600; }
+body.tc-clean .tf-progress__cloth { display:none; }
+body.tc-clean .tf-progress .tf-progress__steps { display:flex !important; gap:4px; }
+body.tc-clean .tf-progress .tf-progress__steps li { position:static !important; width:auto !important; height:4px !important; margin:0 !important; clip:auto !important; clip-path:none !important; white-space:nowrap; flex:1 1 0; padding:0; border-radius:2px; background:#dcdcdc; font-size:0; line-height:0; overflow:hidden; color:transparent; }
+body.tc-clean .tf-progress__steps li.is-done,
+body.tc-clean .tf-progress__steps li.is-current { background:var(--tc-orange); }
+
+/* Cards: white, no border, no shadow -------------------------------------- */
+body.tc-clean .application-flow-page :is(.card,.form-card,.tenga-surface:not(.application-workspace__context)),
+body.tc-clean .ts-review-page :is(.ts-review-card,.ts-risk-insight-card,.ts-review-flow,.ts-review-section,.card) {
+  background:#fff; border:0; border-radius:10px; box-shadow:none;
+}
+body.tc-clean .application-flow-page :is(.card,.form-card) { padding:20px 16px; }
+body.tc-clean .application-flow-page :is(.card,.form-card) h2,
+body.tc-clean .ts-review-page :is(.ts-review-card__title,.ts-review-flow__header h2,.ts-risk-insight-title) { color:var(--tc-ink); font-size:17px; font-weight:600; letter-spacing:0; text-transform:none; border:0; padding-bottom:0; }
+
+/* Fields: one label style, plain white boxes, orange focus ---------------- */
+body.tc-clean .application-flow-page label { color:var(--tc-ink); font-size:15px; font-weight:500; text-transform:none; letter-spacing:0; }
+body.tc-clean .application-flow-page :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea) {
+  min-height:52px; border:1px solid var(--tc-field); border-radius:8px; background:#fff; color:var(--tc-ink); font-size:16px; box-shadow:none;
+}
+body.tc-clean .application-flow-page textarea { min-height:96px; }
+body.tc-clean .application-flow-page :is(input,select,textarea):focus { border-color:var(--tc-orange); box-shadow:0 0 0 3px rgba(255,106,19,.16); outline:0; }
+body.tc-clean .application-flow-page :is(.help-text,.form-help,small,.helptext) { color:var(--tc-muted); }
+body.tc-clean .application-flow-page .required-star { color:var(--tc-orange); }
+
+/* Actions: Continue first and full width; Back and Save & exit as links ---- */
+body.tc-clean .application-flow-page .form-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:24px; padding:0; background:none; border:0; position:static; }
+body.tc-clean .application-flow-page .form-actions > :is(.ts-button-primary,button.btn:not(.btn-outline):not(.work-save-exit)) { order:-1; grid-column:1 / -1; }
+body.tc-clean .application-flow-page :is(.ts-button-primary,.form-actions .btn-primary) {
+  min-height:56px; width:100%; border:0; border-radius:8px; background:var(--tc-orange); color:var(--tf-on-orange,#141414); font-size:18px; font-weight:600; box-shadow:none;
+}
+body.tc-clean .application-flow-page .form-actions > :is(.ts-button-outline,.btn-outline,.work-save-exit) {
+  min-height:48px; width:100%; border:0; border-radius:8px; background:transparent; color:var(--tc-icon); font-size:16px; font-weight:500; box-shadow:none; justify-content:center;
+}
+body.tc-clean .application-flow-page .form-actions > :is(.ts-button-outline,.btn-outline,.work-save-exit):hover { background:rgba(0,0,0,.04); }
+
+/* Review: customer strip, back link, steps --------------------------------- */
+body.tc-clean .ts-sticky-summary { background:#fff; border-bottom:1px solid var(--tc-line); box-shadow:none; }
+body.tc-clean .ts-sticky-summary__name { color:var(--tc-ink); font-weight:600; }
+body.tc-clean .ts-sticky-summary__avatar--fallback { background:var(--tc-orange); color:var(--tf-on-orange,#141414); }
+body.tc-clean .ts-review-page .ts-back-row { margin:0 0 8px; }
+body.tc-clean .ts-review-page .ts-back-btn { color:var(--tc-icon); font-weight:500; padding-left:0; }
+body.tc-clean .ts-review-page .work-progress { color:var(--tc-ink); font-size:14px; font-weight:600; padding-inline:4px; }
+body.tc-clean .ts-review-page .step-bar { display:flex; gap:4px; padding:0; margin:10px 0 16px; list-style:none; }
+body.tc-clean .ts-review-page .step-bar .step-line { display:none; }
+body.tc-clean .ts-review-page .step-bar .step-dot { flex:1 1 0; height:4px; width:auto; min-width:0; padding:0; border:0; border-radius:2px; background:#dcdcdc; box-shadow:none; font-size:0; color:transparent; }
+body.tc-clean .ts-review-page .step-bar .step-dot > span:not(.tf-sr) { display:none; }
+body.tc-clean .ts-review-page .step-bar :is(.step-dot--active,.step-dot--done,.step-dot--complete) { background:var(--tc-orange); }
+body.tc-clean .ts-review-page .ts-app-num { color:var(--tc-muted); font-size:13px; letter-spacing:0; padding-inline:4px; }
+body.tc-clean .ts-review-page > div > * + * { margin-top:16px; }
+
+/* Review cards: plain rows, label over value ------------------------------ */
+body.tc-clean .ts-review-page .ts-review-card { padding:18px 16px; }
+body.tc-clean .ts-review-page .ts-review-row { border:0; padding:8px 0; }
+body.tc-clean .ts-review-page .ts-review-row > span:first-child { color:var(--tc-muted); font-size:13px; font-weight:400; text-transform:none; letter-spacing:0; }
+body.tc-clean .ts-review-page .ts-review-row > strong { color:var(--tc-ink); font-size:16px; font-weight:500; }
+body.tc-clean .ts-review-page .tf-evidence li { border-color:var(--tc-line); }
+
+/* Review actions: sentence case, one orange, the rest white ---------------- */
+body.tc-clean .ts-review-page :is(.action-btn-large,.ts-btn-secondary,.ts-btn-primary,.uw-action-btn) {
+  min-height:56px; border-radius:8px; text-transform:none; letter-spacing:0; font-size:17px; font-weight:600; box-shadow:none;
+}
+body.tc-clean .ts-review-page :is(.action-btn-large.primary,.ts-btn-primary) { background:var(--tc-orange); color:var(--tf-on-orange,#141414); border:0; }
+body.tc-clean .ts-review-page :is(.action-btn-large.outline,.ts-btn-secondary) { background:#fff; color:var(--tc-ink); border:1px solid var(--tc-field); }
+body.tc-clean .ts-review-page .uw-action-btn--disabled { color:#9aa0a6; background:#fafafa; border-color:var(--tc-line); }
+body.tc-clean .ts-review-page :is(textarea,input:not([type=checkbox]):not([type=radio]),select) { border:1px solid var(--tc-field); border-radius:8px; background:#fff; font-size:16px; }
+body.tc-clean .ts-review-page :is(textarea,input,select):focus { border-color:var(--tc-orange); box-shadow:0 0 0 3px rgba(255,106,19,.16); outline:0; }
+
+@media (max-width:479px) {
+  body.tc-clean .application-flow-page, body.tc-clean .ts-review-page { padding:18px 12px 32px; }
+}

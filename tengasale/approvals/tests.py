@@ -162,7 +162,7 @@ class ApprovalQueueTests(TestCase):
 
         response = self.client.get(reverse("underwriter_review_application", args=[app.id]))
 
-        for text in ["Review Application", "Customer", "CALL PRIMARY", "Continue to Identity Check",
+        for text in ["Review Application", "Customer", "Call primary number", "Continue to Identity Check",
                      "KYC Images", "Risk Insight"]:
             self.assertContains(response, text)
 
@@ -1049,7 +1049,7 @@ class KulaSellStyleReviewTests(TestCase):
 
         content = response.content.decode()
         self.assertIn("Deposit", content)
-        self.assertIn("Monthly Repayment", content)
+        self.assertIn("Monthly payment", content)
 
     def test_hub_review_kyc_missing_state_no_question_marks(self):
         """Hub review KYC section shows clean missing text, never an empty <img> tag."""

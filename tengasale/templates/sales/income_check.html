@@ -43,7 +43,7 @@
     <div class="ts-review-row"><span>Occupation</span><strong>{{ app.occupation|default:"—" }}</strong></div>
     <div class="ts-review-row"><span>Income Band</span><strong>{{ app.income_band|default:"—" }}</strong></div>
     <div class="ts-review-row"><span>Monthly Income (Stated)</span><strong>{% if monthly_income %}{{ monthly_income|mwk }}{% else %}Not captured{% endif %}</strong></div>
-    <div class="ts-review-row"><span>Monthly Repayment</span><strong>{% if monthly_payment %}{{ monthly_payment|mwk }}{% else %}Not set{% endif %}</strong></div>
+    <div class="ts-review-row"><span>Monthly payment</span><strong>{% if monthly_payment %}{{ monthly_payment|mwk }}{% else %}Not set{% endif %}</strong></div>
     <div class="ts-review-row">
       <span>Income Multiple</span>
       <strong style="font-size:18px;font-weight:900;{% if not m %}color:#7a4300;{% elif m >= 10 %}color:#16a34a;{% elif m >= 6 %}color:#f59e0b;{% else %}color:#dc2626;{% endif %}">

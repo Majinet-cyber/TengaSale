@@ -327,7 +327,7 @@ class ClaimToReviewFlowTest(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'data-testid="review-application-body"')
         self.assertContains(res, "Flow Customer")
-        self.assertContains(res, "CALL PRIMARY")
+        self.assertContains(res, "Call primary number")
         self.assertContains(res, "Continue to Identity Check")
 
     def test_review_missing_app_shows_error_card(self):
@@ -526,7 +526,7 @@ class UnderwriterButtonSizeTest(TestCase):
         review_res = self.client.get(claim_res.url)
         self.assertEqual(review_res.status_code, 200)
         self.assertContains(review_res, 'data-testid="review-application-body"')
-        self.assertContains(review_res, "CALL PRIMARY")
+        self.assertContains(review_res, "Call primary number")
         self.assertContains(review_res, "Customer Verification Call")
         self.assertContains(review_res, "Continue to Identity Check")
 
@@ -537,7 +537,7 @@ class UnderwriterButtonSizeTest(TestCase):
         res = self.client.get(reverse("sales_review_summary", args=[app.id]))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'data-review-application-body')
-        self.assertContains(res, "CALL PRIMARY")
+        self.assertContains(res, "Call primary number")
         self.assertContains(res, "Customer Verification Call")
         # Stepper must be present
         self.assertContains(res, "Continue to Identity Check")
@@ -590,8 +590,8 @@ class UnderwriterButtonSizeTest(TestCase):
                             msg_prefix="Step 1 must show Full Name field")
         self.assertContains(res, "National ID",
                             msg_prefix="Step 1 must show National ID field")
-        self.assertContains(res, "CALL PRIMARY",
-                            msg_prefix="Step 1 must show CALL PRIMARY button")
+        self.assertContains(res, "Call primary number",
+                            msg_prefix="Step 1 must show the Call primary number button")
         self.assertContains(res, "Continue to Identity Check",
                             msg_prefix="Step 1 must show Continue to Identity Check button")
 
