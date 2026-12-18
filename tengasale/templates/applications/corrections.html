@@ -17,13 +17,13 @@
   {% if corrections %}
   <section class="tf-card tf-card--flush tf-rows" aria-label="Fields to fix">
     {% for correction in corrections %}
-    <a class="tf-row" href="{{ correction.url }}"><i class="bi bi-pencil-square tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>{{ correction.label }}</strong>{% if correction.note %}<small>{{ correction.note }}</small>{% endif %}</span><span class="tf-fix">Edit</span></a>
+    <a class="tf-row" href="{{ correction.url }}"><span class="tf-row__icon">{% include "partials/icon_edit.html" with size=28 %}</span><span class="tf-row__body"><strong>{{ correction.label }}</strong>{% if correction.note %}<small>{{ correction.note }}</small>{% endif %}</span><span class="tf-fix">Edit</span></a>
     {% endfor %}
   </section>
   {% elif correction_labels %}
   <section class="tf-card tf-card--flush tf-rows" aria-label="Fields to fix">
     {% for label in correction_labels %}
-    <a class="tf-row" href="{{ edit_url }}"><i class="bi bi-pencil-square tf-row__icon" aria-hidden="true"></i><span class="tf-row__body"><strong>{{ label }}</strong></span><span class="tf-fix">Edit</span></a>
+    <a class="tf-row" href="{{ edit_url }}"><span class="tf-row__icon">{% include "partials/icon_edit.html" with size=28 %}</span><span class="tf-row__body"><strong>{{ label }}</strong></span><span class="tf-fix">Edit</span></a>
     {% endfor %}
   </section>
   {% else %}

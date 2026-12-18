@@ -1,21 +1,18 @@
-<section class="uw-card didit-review-panel">
+<section class="uw-card didit-review-panel" data-testid="didit-panel">
+  {# One plain sentence first; the technical record sits behind "Technical details". #}
+  {% with st=app.kyc_status|default:"not_started" %}
   <div class="didit-review-panel__head">
-    <h2>Didit KYC</h2>
-    <span class="didit-kyc-badge didit-kyc-badge--{{ app.kyc_status|default:'not_started' }}">
-      {% if app.kyc_provider == 'didit' %}Didit — {% endif %}{{ app.get_kyc_status_display|default:"Not Started" }}
-    </span>
+    <h2>Identity check</h2>
+    <span class="didit-kyc-badge didit-kyc-badge--{{ st }}">{{ app.get_kyc_status_display|default:"Not Started" }}</span>
   </div>
-
-  <dl class="didit-review-grid">
-    <div><dt>Provider</dt><dd>{{ app.kyc_provider|default:"manual"|capfirst }}</dd></div>
-    <div><dt>Session ID</dt><dd><code>{{ app.didit_session_id|default:"—" }}</code></dd></div>
-    <div><dt>Application ID</dt><dd>{{ app.id }}</dd></div>
-    <div><dt>Customer</dt><dd>{{ app.customer_name|default:"—" }}</dd></div>
-    <div><dt>Started</dt><dd>{{ app.didit_started_at|date:"M j, Y H:i"|default:"—" }}</dd></div>
-    <div><dt>Completed</dt><dd>{{ app.didit_completed_at|date:"M j, Y H:i"|default:"—" }}</dd></div>
-    <div><dt>Verified</dt><dd>{{ app.didit_verified_at|date:"M j, Y H:i"|default:"—" }}</dd></div>
-    <div><dt>Didit status</dt><dd>{{ app.didit_status|default:"—" }}</dd></div>
-  </dl>
+  <p class="didit-verdict didit-verdict--{% if st == 'approved' %}ok{% elif st == 'declined' %}bad{% elif st == 'not_started' or st == 'abandoned' or st == 'expired' or st == 'kyc_expired' %}none{% else %}wait{% endif %}" data-testid="didit-verdict">
+    {% if st == "approved" %}Didit verified this person{% if app.didit_verified_at %} on {{ app.didit_verified_at|date:"j M Y, H:i" }}{% endif %}. Still compare the photos below.
+    {% elif st == "declined" %}Didit could not verify this person. Check the results below before deciding.
+    {% elif st == "not_started" %}Not checked with Didit. Compare the selfie and ID photos below yourself.
+    {% elif st == "abandoned" or st == "expired" or st == "kyc_expired" %}The Didit check was not finished. Compare the photos yourself or restart the check.
+    {% else %}Waiting for Didit's answer. Use Refresh in Technical details to check again.{% endif %}
+  </p>
+  {% endwith %}
 
   {% with summary=app.didit_summary %}
   {% if summary %}
@@ -50,20 +47,31 @@
   <p class="didit-warnings"><strong>Manual override:</strong> {{ app.didit_manual_override_reason|default:"(no reason recorded)" }}</p>
   {% endif %}
 
-  <div class="form-actions" style="margin-top:14px;flex-wrap:wrap;gap:8px;">
-    {% if app.didit_verification_url %}
-    <a href="{{ app.didit_verification_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Open verification URL</a>
+  <details class="didit-tech">
+    <summary>Technical details</summary>
+    <dl class="didit-review-grid">
+      <div><dt>Provider</dt><dd>{{ app.kyc_provider|default:"manual"|capfirst }}</dd></div>
+      <div><dt>Session ID</dt><dd><code>{{ app.didit_session_id|default:"—" }}</code></dd></div>
+      <div><dt>Application ID</dt><dd>{{ app.id }}</dd></div>
+      <div><dt>Started</dt><dd>{{ app.didit_started_at|date:"M j, Y H:i"|default:"—" }}</dd></div>
+      <div><dt>Completed</dt><dd>{{ app.didit_completed_at|date:"M j, Y H:i"|default:"—" }}</dd></div>
+      <div><dt>Verified</dt><dd>{{ app.didit_verified_at|date:"M j, Y H:i"|default:"—" }}</dd></div>
+      <div><dt>Didit status</dt><dd>{{ app.didit_status|default:"—" }}</dd></div>
+    </dl>
+    <div class="form-actions didit-tech__actions">
+      {% if app.didit_verification_url %}
+      <a href="{{ app.didit_verification_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Open verification link</a>
+      {% endif %}
+      <button type="button" class="btn btn-outline" data-didit-refresh data-url="{% url 'didit_refresh_decision' app.id %}">Refresh decision</button>
+      <button type="button" class="btn btn-outline" data-didit-restart data-url="{% url 'didit_start_kyc' app.id %}">Restart check</button>
+    </div>
+    {% if app.didit_decision %}
+    <details class="didit-raw-json" style="margin-top:12px;">
+      <summary>Raw Didit decision (staff only)</summary>
+      <pre style="font-size:0.72rem;overflow:auto;max-height:280px;background:#f8fafc;padding:12px;border-radius:8px;">{{ app.didit_decision }}</pre>
+    </details>
     {% endif %}
-    <button type="button" class="btn btn-outline" data-didit-refresh data-url="{% url 'didit_refresh_decision' app.id %}">Refresh decision</button>
-    <button type="button" class="btn btn-outline" data-didit-restart data-url="{% url 'didit_start_kyc' app.id %}">Restart KYC</button>
-  </div>
-
-  {% if app.didit_decision %}
-  <details class="didit-raw-json" style="margin-top:16px;">
-    <summary>Raw Didit decision (staff only)</summary>
-    <pre style="font-size:0.72rem;overflow:auto;max-height:280px;background:#f8fafc;padding:12px;border-radius:8px;">{{ app.didit_decision }}</pre>
   </details>
-  {% endif %}
 </section>
 
 <style>
@@ -72,6 +80,14 @@
 .didit-review-grid dt { color:var(--muted,#64748b); font-weight:600; margin:0; }
 .didit-review-grid dd { margin:2px 0 0; font-weight:700; }
 .didit-review-results ul { margin:8px 0 0; padding-left:18px; font-size:0.82rem; line-height:1.5; }
+.didit-verdict { margin:10px 0 0; font-size:15px; line-height:1.45; padding:10px 12px; border-radius:8px; }
+.didit-verdict--ok { background:#eaf6ee; color:#1f6b45; }
+.didit-verdict--bad { background:#fdecec; color:#9b1c1c; }
+.didit-verdict--wait { background:#fff4ec; color:#8a4a12; }
+.didit-verdict--none { background:#f3f4f6; color:#374151; }
+.didit-tech { margin-top:14px; }
+.didit-tech > summary { cursor:pointer; color:#3d5a78; font-weight:500; min-height:40px; display:flex; align-items:center; }
+.didit-tech__actions { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; }
 .didit-warnings { font-size:0.8rem; color:#92400e; background:#fffbeb; padding:10px 12px; border-radius:8px; margin-top:12px; }
 </style>
 
