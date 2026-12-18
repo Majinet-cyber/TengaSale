@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.7.0",
+      "date": "2026-12-18",
+      "notes": [
+        "Two-step sign-in with an authenticator app, required for HQ",
+        "Staff join by invitation and choose their own password",
+        "HQ Security centre: staff, invitations, sign-in activity and audit"
+      ]
+    },
+    {
       "version": "1.6.0",
       "date": "2026-12-18",
       "notes": [
