@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.9.0",
+      "date": "2026-12-18",
+      "notes": [
+        "One clear edit icon for every edit and flag",
+        "Calmer underwriter review steps",
+        "Identity check opens with a plain verdict"
+      ]
+    },
+    {
       "version": "1.8.0",
       "date": "2026-12-18",
       "notes": [
