@@ -53,3 +53,21 @@ def validate_income_band_amount(band, amount):
 
 def client_income_band_rules():
     return {key: {"label": rule["label"], "min": str(rule["min"]) if rule.get("min") is not None else None, "max": str(rule["max"]) if rule.get("max") is not None else None, "minInclusive": rule.get("min_inclusive", True), "maxInclusive": rule.get("max_inclusive", True)} for key, rule in INCOME_BAND_RULES.items()}
+
+
+def band_for_amount(amount):
+    """The income band an exact monthly amount falls in, or "" if it is not a
+    positive whole amount. Boundaries go to the first band that accepts them,
+    so the result always passes validate_income_band_amount."""
+    for key in INCOME_BAND_RULES:
+        try:
+            validate_income_band_amount(key, amount)
+        except ValidationError:
+            continue
+        return key
+    return ""
+
+
+def band_label(key):
+    rule = INCOME_BAND_RULES.get(key)
+    return rule["label"] if rule else ""

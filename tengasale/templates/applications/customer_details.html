@@ -289,23 +289,33 @@ body.ts-oha-open {
         {% for error in form.occupation_other.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
     </div>
 
-    <div class="form-group{% if 'income_band' in app.correction_fields %} has-correction{% endif %}">
-        <label for="{{ form.income_band.id_for_label }}">Monthly income band <span class="required-star">*</span></label>
-        {{ form.income_band }}
-        {% for error in form.income_band.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-    </div>
-
-    <div class="form-group questionnaire-field--full income-validation{% if 'exact_monthly_income' in app.correction_fields %} has-correction{% endif %}" data-income-validation-group>
-        <label for="{{ form.exact_monthly_income.id_for_label }}">Exact monthly income (MWK) <span class="required-star">*</span></label>
+    <div class="form-group questionnaire-field--full income-slider{% if 'exact_monthly_income' in app.correction_fields or 'income_band' in app.correction_fields %} has-correction{% endif %}" data-income-validation-group data-testid="income-slider">
+        <label for="{{ form.exact_monthly_income.id_for_label }}">Monthly income (MWK) <span class="required-star">*</span></label>
+        <p class="income-slider__hint">Slide to the customer's monthly income, then type the exact amount if you need to.</p>
+        <input type="range" class="income-slider__range" min="0" max="1000000" step="5000" value="0" aria-label="Monthly income slider" data-income-range>
+        <div class="income-slider__scale" aria-hidden="true"><span>0</span><span>250k</span><span>500k</span><span>750k</span><span>1M+</span></div>
         <div class="income-validation__control">
             {{ form.exact_monthly_income }}
             <span class="income-validation__tick" data-income-valid-icon role="img" aria-label="Valid income" hidden>✓</span>
         </div>
+        {{ form.income_band }}
+        <p class="income-slider__band" data-income-band-label aria-live="polite"></p>
         {% for error in form.exact_monthly_income.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        {% for error in form.income_band.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
         <div class="income-validation__message" data-income-validation-message aria-live="polite" hidden></div>
     </div>
 
     <style>
+      .income-slider__hint { margin:2px 0 12px; color:#5f6670; font-size:14px; }
+      .income-slider__range { --fill:0%; width:100%; height:28px; margin:0; background:transparent; -webkit-appearance:none; appearance:none; min-height:0 !important; border:0 !important; padding:0 !important; box-shadow:none !important; }
+      .income-slider__range::-webkit-slider-runnable-track { height:6px; border-radius:3px; background:linear-gradient(to right, var(--tf-orange,#ff6a13) var(--fill), #dcdcdc var(--fill)); }
+      .income-slider__range::-moz-range-track { height:6px; border-radius:3px; background:#dcdcdc; }
+      .income-slider__range::-moz-range-progress { height:6px; border-radius:3px; background:var(--tf-orange,#ff6a13); }
+      .income-slider__range::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-11px; border-radius:50%; background:#fff; border:3px solid var(--tf-orange,#ff6a13); box-shadow:0 1px 4px rgba(0,0,0,.18); }
+      .income-slider__range::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:#fff; border:3px solid var(--tf-orange,#ff6a13); }
+      .income-slider__range:focus-visible { outline:2px solid var(--tf-orange,#ff6a13); outline-offset:4px; }
+      .income-slider__scale { display:flex; justify-content:space-between; margin:2px 0 12px; color:#8a9099; font-size:12px; }
+      .income-slider__band { margin:8px 0 0; color:#141414; font-size:15px; font-weight:500; min-height:1.2em; }
       .income-validation__control { position:relative; }
       .income-validation__control input { padding-right:42px; }
       .income-validation__tick { position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#15803d;font-size:20px;font-weight:900; }
@@ -400,58 +410,74 @@ body.ts-oha-open {
 })();
 
 (function () {
+    // Income: a slider for the rough amount, a box for the exact one. The band
+    // is worked out from the amount (the server does the same), so there is no
+    // list to pick from.
     const band = document.querySelector("[data-income-band]");
     const income = document.querySelector("[data-exact-income]");
-    if (!band || !income) return;
+    const range = document.querySelector("[data-income-range]");
+    if (!band || !income || !range) return;
     const rules = JSON.parse(income.dataset.incomeBandRules || "{}");
     const group = income.closest(".form-group");
     const messageNode = group.querySelector("[data-income-validation-message]");
     const validIcon = group.querySelector("[data-income-valid-icon]");
+    const bandLabel = group.querySelector("[data-income-band-label]");
     const form = income.form;
-    function formatMwk(value) { return Number(value).toLocaleString("en-US", {maximumFractionDigits: 0}); }
-    function ruleMessage(rule) {
-        if (rule.min === null) return "Enter an exact monthly income below MWK " + formatMwk(rule.max) + ".";
-        if (rule.max === null) return "Enter an exact monthly income above MWK " + formatMwk(rule.min) + ".";
-        return "Enter an exact monthly income between MWK " + formatMwk(rule.min) + " and MWK " + formatMwk(rule.max) + ".";
+    income.placeholder = "Exact amount, e.g. 185000";
+    function fits(rule, value) {
+        const below = rule.min !== null && (value < Number(rule.min) || (value === Number(rule.min) && !rule.minInclusive));
+        const above = rule.max !== null && (value > Number(rule.max) || (value === Number(rule.max) && !rule.maxInclusive));
+        return !below && !above;
     }
-    function syncNativeConstraints(rule) {
-        income.step = "1";
-        if (!rule) { income.min = "1"; income.removeAttribute("max"); return; }
-        income.min = rule.min === null ? "1" : String(Number(rule.min) + (rule.minInclusive ? 0 : 1));
-        if (rule.max === null) income.removeAttribute("max");
-        else income.max = String(Number(rule.max) - (rule.maxInclusive ? 0 : 1));
+    function bandFor(value) {
+        for (const key of Object.keys(rules)) { if (fits(rules[key], value)) return key; }
+        return "";
+    }
+    function paintRange() {
+        const pct = (Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min)) * 100;
+        range.style.setProperty("--fill", pct + "%");
     }
     function validate() {
-        const rule = rules[band.value];
-        syncNativeConstraints(rule);
         income.setCustomValidity("");
-        const raw = String(income.value).trim();
+        const raw = String(income.value).replace(/,/g, "").trim();
         const value = Number(raw);
         let message = "";
-        let valid = false;
-        if (rule && raw && /^\d+$/.test(raw) && Number.isSafeInteger(value) && value > 0) {
-            const below = rule.min !== null && (value < Number(rule.min) || (value === Number(rule.min) && !rule.minInclusive));
-            const above = rule.max !== null && (value > Number(rule.max) || (value === Number(rule.max) && !rule.maxInclusive));
-            if (below || above) message = ruleMessage(rule);
-            else valid = true;
-        } else if (rule && raw) {
+        let key = "";
+        if (raw && /^\d+$/.test(raw) && Number.isSafeInteger(value) && value > 0) {
+            key = bandFor(value);
+        } else if (raw) {
             message = "Enter the exact monthly income in whole Malawi kwacha.";
         }
+        band.value = key;
         income.setCustomValidity(message);
         income.setAttribute("aria-invalid", message ? "true" : "false");
-        group.classList.toggle("is-valid", valid);
+        group.classList.toggle("is-valid", Boolean(key));
         group.classList.toggle("is-invalid", Boolean(message));
-        validIcon.hidden = !valid;
-        messageNode.textContent = valid ? "Income matches the selected band." : message;
-        messageNode.className = "income-validation__message " + (valid ? "is-success" : "is-error");
-        messageNode.hidden = !valid && !message;
+        validIcon.hidden = !key;
+        bandLabel.textContent = key ? "Income band: " + rules[key].label : "";
+        messageNode.textContent = message;
+        messageNode.className = "income-validation__message is-error";
+        messageNode.hidden = !message;
         return !message;
     }
-    band.addEventListener("change", validate);
-    income.addEventListener("input", validate);
+    range.addEventListener("input", function () {
+        income.value = range.value === "0" ? "" : range.value;
+        paintRange();
+        validate();
+    });
+    income.addEventListener("input", function () {
+        const value = Number(String(income.value).replace(/,/g, ""));
+        if (Number.isFinite(value)) range.value = String(Math.min(Number(range.max), Math.max(0, value)));
+        paintRange();
+        validate();
+    });
     if (form) form.addEventListener("submit", function (event) {
         if (!validate()) { event.preventDefault(); income.focus(); }
     });
+    const start = Number(String(income.value).replace(/,/g, ""));
+    if (start > 0) range.value = String(Math.min(Number(range.max), start));
+    if (start <= 0) income.value = "";
+    paintRange();
     validate();
 })();
 </script>

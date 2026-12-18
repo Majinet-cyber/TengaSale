@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from geography.data import address_directory, normalise_address
 
 from .models import FinancingApplication
-from .income_bands import INCOME_BANDS as CANONICAL_INCOME_BANDS, client_income_band_rules, validate_income_band_amount
+from .income_bands import INCOME_BANDS as CANONICAL_INCOME_BANDS, band_for_amount, client_income_band_rules, validate_income_band_amount
 
 
 INCOME_BANDS = [
@@ -195,7 +195,10 @@ class CustomerDetailsForm(forms.ModelForm):
         label="Specify occupation",
         widget=forms.TextInput(attrs={"data-occupation-other": "true", "placeholder": "Specify occupation"}),
     )
-    income_band = forms.ChoiceField(choices=INCOME_BANDS, required=True)
+    # The band is worked out from the exact amount (set with a slider or typed),
+    # so merchants never pick it from a list. Kept as a hidden field so stored
+    # applications, reviews and corrections still see a band.
+    income_band = forms.ChoiceField(choices=INCOME_BANDS, required=False, widget=forms.HiddenInput)
     exact_monthly_income = forms.DecimalField(required=True, min_value=Decimal("1"), decimal_places=0, max_digits=12)
 
     class Meta:
@@ -254,13 +257,14 @@ class CustomerDetailsForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        band = cleaned_data.get("income_band")
         amount = cleaned_data.get("exact_monthly_income")
-        if band and amount is not None:
-            try:
+        if amount is not None:
+            band = band_for_amount(amount)
+            if band:
+                cleaned_data["income_band"] = band
                 cleaned_data["exact_monthly_income"] = validate_income_band_amount(band, amount)
-            except ValidationError as exc:
-                self.add_error("exact_monthly_income", exc)
+            else:
+                self.add_error("exact_monthly_income", "Enter the exact monthly income in whole Malawi kwacha.")
         occupation = cleaned_data.get("occupation")
         occupation_other = (cleaned_data.get("occupation_other") or "").strip()
         if occupation == "Other":

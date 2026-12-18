@@ -58,21 +58,40 @@ def valid_customer_data(**overrides):
 
 
 class IncomeBandConsistencyTests(TestCase):
-    def test_hotfix_boundaries(self):
-        cases = [
-            ("400k_600k", "400000", True), ("400k_600k", "450000", True),
-            ("400k_600k", "600000", True), ("400k_600k", "399999", False),
-            ("400k_600k", "600001", False), ("more_than_600k", "650000", True),
-            ("more_than_600k", "600001", True), ("more_than_600k", "600000", False),
-        ]
-        for band, amount, expected in cases:
-            with self.subTest(band=band, amount=amount):
-                form = CustomerDetailsForm(data=valid_customer_data(income_band=band, exact_monthly_income=amount))
-                self.assertEqual(form.is_valid(), expected)
+    """The band is worked out from the exact amount; merchants never pick it."""
 
-    def test_fractional_income_is_rejected(self):
-        form = CustomerDetailsForm(data=valid_customer_data(income_band="400k_600k", exact_monthly_income="450000.01"))
-        self.assertFalse(form.is_valid())
+    def band(self, amount, **extra):
+        form = CustomerDetailsForm(data=valid_customer_data(exact_monthly_income=amount, **extra))
+        self.assertTrue(form.is_valid(), form.errors)
+        return form.cleaned_data["income_band"]
+
+    def test_band_follows_the_amount_at_every_boundary(self):
+        cases = [
+            ("99999", "less_than_100k"), ("100000", "100k_150k"), ("150000", "100k_150k"),
+            ("150001", "150k_200k"), ("399999", "350k_400k"), ("400000", "350k_400k"),
+            ("400001", "400k_600k"), ("600000", "400k_600k"), ("600001", "more_than_600k"),
+            ("2500000", "more_than_600k"),
+        ]
+        for amount, expected in cases:
+            with self.subTest(amount=amount):
+                self.assertEqual(self.band(amount), expected)
+
+    def test_a_posted_band_cannot_contradict_the_amount(self):
+        self.assertEqual(self.band("450000", income_band="less_than_100k"), "400k_600k")
+
+    def test_band_is_optional_in_the_post(self):
+        self.assertEqual(self.band("220000", income_band=""), "200k_250k")
+
+    def test_derived_band_always_passes_band_validation(self):
+        for amount in (1, 99999, 100000, 150000, 200000, 250000, 300000, 350000, 400000, 600000, 600001):
+            with self.subTest(amount=amount):
+                band = self.band(str(amount))
+                self.assertEqual(validate_income_band_amount(band, amount), Decimal(amount))
+
+    def test_fractional_or_missing_income_is_rejected(self):
+        self.assertFalse(CustomerDetailsForm(data=valid_customer_data(exact_monthly_income="450000.01")).is_valid())
+        self.assertFalse(CustomerDetailsForm(data=valid_customer_data(exact_monthly_income="")).is_valid())
+        self.assertFalse(CustomerDetailsForm(data=valid_customer_data(exact_monthly_income="0")).is_valid())
 
     def test_widget_uses_whole_kwacha_constraints(self):
         html = str(CustomerDetailsForm()["exact_monthly_income"])
@@ -81,22 +100,17 @@ class IncomeBandConsistencyTests(TestCase):
         self.assertIn('inputmode="numeric"', html)
         self.assertNotIn('0.01', html)
 
+    def test_band_is_a_hidden_field_not_a_list(self):
+        html = str(CustomerDetailsForm()["income_band"])
+        self.assertIn('type="hidden"', html)
+        self.assertNotIn("<select", html)
+
     def test_every_configured_band_accepts_a_valid_amount(self):
         examples = {"less_than_100k": 50000, "100k_150k": 125000, "150k_200k": 175000, "200k_250k": 220000, "250k_300k": 275000, "300k_350k": 325000, "350k_400k": 375000, "400k_600k": 500000, "more_than_600k": 600001}
         self.assertEqual(set(examples), set(INCOME_BAND_RULES))
         for band, amount in examples.items():
             with self.subTest(band=band):
                 self.assertEqual(validate_income_band_amount(band, amount), Decimal(amount))
-
-    def test_upper_band_rejects_values_at_or_below_boundary(self):
-        for amount in (40000, 300000, 400000, 600000):
-            form = CustomerDetailsForm(data=valid_customer_data(income_band="more_than_600k", exact_monthly_income=str(amount)))
-            self.assertFalse(form.is_valid())
-            self.assertIn("exact_monthly_income", form.errors)
-
-    def test_correcting_amount_or_band_allows_submission(self):
-        self.assertTrue(CustomerDetailsForm(data=valid_customer_data(income_band="more_than_600k", exact_monthly_income="600001")).is_valid())
-        self.assertTrue(CustomerDetailsForm(data=valid_customer_data(income_band="350k_400k", exact_monthly_income="400000")).is_valid())
 
 
 class ApplicationTestCase(TestCase):
