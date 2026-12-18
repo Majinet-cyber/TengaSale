@@ -218,3 +218,54 @@ body.tc-clean :is(.ts-review-page,.sales-main) :is(.ts-review-section h3,.ts-rev
 body.tc-clean :is(.ts-review-page,.sales-main) .ts-review-flow__header span { color:var(--tc-muted); font-size:13px; font-weight:500; }
 body.tc-clean :is(.ts-review-page,.sales-main) .uw-card { background:#fff; border:0; border-radius:10px; box-shadow:none; padding:18px 16px; }
 body.tc-clean :is(.ts-review-page,.sales-main) .uw-card h2 { color:var(--tc-ink); font-size:17px; font-weight:600; text-transform:none; letter-spacing:0; margin:0; }
+
+/* Merchant review: one list to read to the customer, edit icon per line */
+.tc-check h2 { margin:0; font-size:17px; font-weight:600; color:var(--tc-ink,#141414); }
+.tc-check__lead { margin:4px 0 8px; color:var(--tc-muted,#5f6670); font-size:14px; }
+.tc-check__rows { list-style:none; margin:0; padding:0; }
+.tc-check__row { display:grid; grid-template-columns:minmax(0,1fr) 48px; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--tc-line,#e6e6e6); }
+.tc-check__row:last-child { border-bottom:0; }
+.tc-check__row span { display:block; color:var(--tc-muted,#5f6670); font-size:14px; }
+.tc-check__row strong { display:block; color:var(--tc-ink,#141414); font-size:17px; font-weight:500; margin-top:2px; overflow-wrap:anywhere; }
+.tc-check__row small { display:block; color:var(--tc-muted,#5f6670); font-size:13.5px; line-height:1.45; margin-top:3px; }
+.tc-check__edit { width:48px; height:48px; display:grid; place-items:center; border-radius:50%; color:#6b7078; }
+.tc-check__edit:hover { background:rgba(0,0,0,.05); color:var(--tc-ink,#141414); }
+
+/* Every step: title first, then the progress bar, then the form */
+body.tc-clean .app-shell .application-flow-page, body.tc-clean .app-shell .application-flow-page.application-flow-page--desktop-workspace { display:flex !important; flex-direction:column; }
+body.tc-clean .application-flow-page > * { order:3; }
+body.tc-clean .application-flow-page > :is(.tenga-page-header,.tenga-page-header__eyebrow,.greeting,h1) { order:1; }
+body.tc-clean .application-flow-page > .tf-progress { order:2; margin:12px 0 18px; }
+body.tc-clean .application-flow-page > .greeting { color:var(--tc-ink); font-size:clamp(22px,5vw,26px); font-weight:600; margin:0; padding-inline:4px; }
+body.tc-clean .application-flow-page > .tenga-page-header__eyebrow { color:var(--tc-muted); font-size:13px; font-weight:500; letter-spacing:0; text-transform:none; margin:0 0 4px; padding-inline:4px; }
+
+/* Big buttons inside the steps: sentence case, orange first, exit as a link */
+body.tc-clean .application-flow-page .action-btn-large { text-transform:none; letter-spacing:0; border-radius:8px; min-height:56px; font-size:17px; font-weight:600; box-shadow:none; }
+body.tc-clean .application-flow-page .action-btn-large.primary { background:var(--tc-orange); color:var(--tf-on-orange,#141414); border:0; }
+body.tc-clean .application-flow-page .action-btn-large.outline { background:#fff; color:var(--tc-ink); border:1px solid var(--tc-field); }
+body.tc-clean .application-flow-page .kyc-review-submit-row { display:grid; grid-template-columns:1fr; gap:8px; }
+body.tc-clean .application-flow-page .kyc-review-submit-row > .primary { order:-1; width:100%; }
+body.tc-clean .application-flow-page .kyc-review-submit-row > a.outline { border:0; background:transparent; color:var(--tc-icon); font-weight:500; min-height:48px; }
+
+/* "Saved" strip on finished sections: quiet, sentence case */
+body.tc-clean .section-lock-header { background:#eef7f1; border:0; border-radius:8px; }
+body.tc-clean .section-lock-label { text-transform:none; letter-spacing:0; font-size:14px; font-weight:500; color:#1f6b45; }
+body.tc-clean .application-flow-page .action-btn-large { justify-content:center; text-align:center; }
+body.tc-clean .application-flow-page .action-btn-large .btn-label { text-transform:none; letter-spacing:0; font:inherit; white-space:normal; }
+body.tc-clean .application-flow-page > .soft-back { order:0; align-self:flex-start; display:inline-flex; gap:6px; align-items:center; min-height:40px; padding:0 4px; margin:0 0 8px; background:transparent; border:0; box-shadow:none; color:var(--tc-icon); font-size:15px; font-weight:500; }
+body.tc-clean .application-flow-page .action-btn-large .btn-label { flex:0 1 auto; text-align:center; }
+body.tc-clean .application-flow-page .kyc-review-submit-row > a.outline { width:100% !important; max-width:none !important; flex:none; display:inline-flex !important; justify-content:center; align-items:center; }
+
+/* Final review: "Before you decide" */
+.tc-brief { border-left:4px solid #c9c9c9 !important; }
+.tc-brief--ok { border-left-color:#2f8f4e !important; }
+.tc-brief--check { border-left-color:var(--tf-orange,#ff6a13) !important; }
+.tc-brief--stop { border-left-color:#c62828 !important; }
+.tc-brief__eyebrow { margin:0; color:#5f6670; font-size:13px; font-weight:500; }
+.tc-brief__headline { margin:2px 0 6px; font-size:19px !important; font-weight:600; color:#141414; }
+.tc-brief--stop .tc-brief__headline { color:#a61b1b; }
+.tc-brief__label { margin:12px 0 4px; color:#5f6670; font-size:13px; font-weight:600; }
+.tc-brief__list { margin:0; padding-left:18px; color:#141414; font-size:15px; line-height:1.5; }
+.tc-brief__list--concern li::marker { color:var(--tf-orange,#ff6a13); }
+.tc-brief__list--stop { color:#a61b1b; font-weight:500; }
+.tc-brief__ok { margin:4px 0 0; color:#1f6b45; font-size:15px; }

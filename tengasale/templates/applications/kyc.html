@@ -122,7 +122,7 @@
 
         <div class="kyc-review-submit-row">
             <a class="action-btn-large outline" href="{% url 'merchant_dashboard' %}" data-save-draft><span class="btn-label">Save &amp; exit</span></a>
-            <button type="submit" class="action-btn-large primary" id="kyc-submit-btn" data-next-button {% if not kyc_complete %}disabled{% endif %}><span class="btn-label">Attach to application</span></button>
+            <button type="submit" class="action-btn-large primary" id="kyc-submit-btn" data-next-button {% if not kyc_complete %}disabled{% endif %}><span class="btn-label">Save photos and continue</span></button>
         </div>
     </section>
     <a class="work-save-exit" data-exit-photos href="{% url 'merchant_dashboard' %}" hidden>Exit to Home</a>

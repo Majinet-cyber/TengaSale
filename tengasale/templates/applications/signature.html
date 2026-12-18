@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% static 'css/tengasale.css' %}">
 
 <div class="application-flow-page application-flow-page--desktop-workspace">
-<a href="{% url 'work_details' app.id %}" class="soft-back">
+<a href="{% url 'application_review' app.id %}" class="soft-back">
     <span class="soft-back-icon">&larr;</span>
     <span>Back</span>
 </a>
@@ -58,11 +58,11 @@
         {% endif %}
         <label class="check-row" for="sig-agreement-check" style="margin-bottom:12px;">
             <input type="checkbox" id="sig-agreement-check" {% if app.agreed_to_terms %}checked{% endif %}>
-            <span>Customer confirms and agrees to the TengaSale contract terms.</span>
+            <span>Customer confirms and agrees to the Tenga contract terms.</span>
         </label>
         <button type="button" class="action-btn-large primary" id="sig-open-btn">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            <span class="btn-label">Capture Signature</span>
+            <span class="btn-label">Capture signature</span>
         </button>
     </div>
 </div>
@@ -187,7 +187,7 @@
 
     function openFullscreen() {
         if (agreement && !agreement.checked) {
-            showToast('Customer confirms and agrees to the TengaSale contract terms.');
+            showToast('Customer confirms and agrees to the Tenga contract terms.');
             return;
         }
         strokes = [];
@@ -238,7 +238,7 @@
                 return;
             }
             if (agreement && !agreement.checked) {
-                showToast('Customer confirms and agrees to the TengaSale contract terms.');
+                showToast('Customer confirms and agrees to the Tenga contract terms.');
                 return;
             }
             saveData.value = canvas.toDataURL('image/png');

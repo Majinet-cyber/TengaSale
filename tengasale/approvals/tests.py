@@ -369,7 +369,7 @@ class ApprovalQueueTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "decision")
-        self.assertContains(response, "APPROVE")
+        self.assertContains(response, 'value="approve"')
         self.assertContains(response, "Reject")
 
     def test_approval_shows_next_steps(self):
@@ -1166,7 +1166,7 @@ class KulaSellStyleReviewTests(TestCase):
 
         response = self.client.get(reverse("underwriter_final_review", args=[app.id]))
 
-        self.assertContains(response, "APPROVE")
+        self.assertContains(response, 'value="approve"')
         self.assertContains(response, "Reject")
 
     # ── Approval status flow ─────────────────────────────────────────────────

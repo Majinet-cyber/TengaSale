@@ -56,6 +56,8 @@
 
   {% include "sales/_step_bar.html" with step=step total_steps=total_steps %}
 
+  {% include "sales/_decision_brief.html" %}
+
 
   <div class="ts-score-row">
     <div class="ts-score-ring" style="--pct:{{ score }}">
@@ -286,11 +288,11 @@
       <button type="submit" name="decision" value="approve" class="ts-btn-approve"
         {% if imei_check_enabled and strict_mode and imei_status == 'mismatch' and not imei_override %}disabled title="IMEI mismatch blocks approval. Override required."{% endif %}>
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-        APPROVE
+        Approve
       </button>
       <button type="button" class="ts-btn-reject" x-on:click="showReject = true">
         <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        REJECT
+        Reject
       </button>
     </div>
     <button type="submit" name="decision" value="request_correction" class="ts-btn-secondary ts-btn-full ts-mt-8">

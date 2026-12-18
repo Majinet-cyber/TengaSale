@@ -53,5 +53,5 @@ class DifferentDealTests(TestCase):
 
     def test_page_offers_all_four_decisions(self):
         html = self.client.get(self.url).content.decode()
-        for label in ("APPROVE", "REJECT", "Request corrections", "Request a different deal"):
+        for label in ('value="approve"', "Reject", "Request corrections", "Request a different deal"):
             self.assertIn(label, html)

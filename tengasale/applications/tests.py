@@ -1066,7 +1066,7 @@ class SignaturePageTests(ApplicationTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "<canvas")
-        self.assertContains(response, "Capture Signature")
+        self.assertContains(response, "Capture signature")
         self.assertContains(response, 'aria-label="Clear signature"')
         self.assertNotContains(response, 'type="file"')
 
@@ -1094,6 +1094,32 @@ class SignaturePageTests(ApplicationTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, app.signature_image.url)
         self.assertContains(response, "Signature saved")
+
+    def test_review_is_one_check_list_with_an_edit_icon_per_line(self):
+        app = self.create_application()
+        self.prime_for_signature_flow(app)
+
+        response = self.client.get(reverse("application_review", args=[app.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-testid="review-check"')
+        self.assertContains(response, "Check with the customer")
+        for step in ("edit_customer_details", "choose_device", "kyc_capture", "location_details", "work_details"):
+            self.assertContains(response, f'href="{reverse(step, args=[app.id])}" aria-label="Edit', msg_prefix=step)
+        self.assertEqual(response.content.decode().count('class="tc-icon-edit"'), 5)
+        self.assertNotContains(response, 'class="work-tabs"')
+        self.assertNotContains(response, "Application Summary")
+
+    def test_signed_review_hides_edit_icons(self):
+        app = self.create_application()
+        self.prime_for_signature_flow(app)
+        app.signature_image.save("signature.png", ContentFile(PNG_BYTES), save=False)
+        app.save(update_fields=["signature_image"])
+
+        response = self.client.get(reverse("application_review", args=[app.id]))
+
+        self.assertContains(response, 'data-testid="review-check"')
+        self.assertNotContains(response, 'class="tc-icon-edit"')
 
     def test_submit_without_signature_fails(self):
         app = self.create_application()

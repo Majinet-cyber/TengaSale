@@ -1,0 +1,21 @@
+{# "Before you decide": everything that should give the reviewer pause, in plain words. Context: brief (sales.decision.decision_brief). #}
+<section class="ts-review-card tc-brief tc-brief--{{ brief.tone }}" aria-labelledby="briefTitle" data-testid="decision-brief">
+  <p class="tc-brief__eyebrow">Before you decide</p>
+  <h2 id="briefTitle" class="tc-brief__headline">{{ brief.headline }}</h2>
+  {% if brief.blockers %}
+  <ul class="tc-brief__list tc-brief__list--stop">{% for item in brief.blockers %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if brief.concerns %}
+  <p class="tc-brief__label">Answered "No" or a risk to weigh</p>
+  <ul class="tc-brief__list tc-brief__list--concern">{% for item in brief.concerns %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if brief.gaps %}
+  <p class="tc-brief__label">Not confirmed</p>
+  <ul class="tc-brief__list">{% for item in brief.gaps %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if brief.unanswered %}
+  <p class="tc-brief__label">Steps with no answers</p>
+  <ul class="tc-brief__list">{% for item in brief.unanswered %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if brief.tone == "ok" %}<p class="tc-brief__ok">Every check has an answer and every piece of evidence is verified. The decision is still yours.</p>{% endif %}
+</section>

@@ -1059,8 +1059,17 @@ def sales_final_review(request, app_id):
         "can_override_imei": is_hq(request.user) or request.user.is_staff,
     }
 
+    from .decision import decision_brief
+    corrections = correction_context(app)
+    brief = decision_brief(
+        app, review, total_steps=6, flagged=corrections.get("correction_count") or 0, exposure=exposure,
+        imei_blocked=bool(imei_ctx["imei_check_enabled"] and imei_ctx["strict_mode"]
+                          and imei_status == "mismatch" and not app.imei_override),
+    )
+
     return render(request, "sales/final_review.html", {
         "page_heading": "Final Review",
+        "brief": brief,
         "app": app,
         "review": review,
         "score": score,
@@ -1070,7 +1079,7 @@ def sales_final_review(request, app_id):
         "exposure": exposure,
         "fraud_check": latest_fraud_check,
         **imei_ctx,
-        **correction_context(app),
+        **corrections,
     })
 
 

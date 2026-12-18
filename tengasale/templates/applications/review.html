@@ -6,64 +6,57 @@
 
 <div class="application-flow-page application-flow-page--desktop-workspace">
 
-{% include "applications/partials/stepper.html" with current_step=6 %}
 <p class="tenga-page-header__eyebrow t-type-section-label t-type-section-label--brand">Application {{ app.application_number|default:app.id }}</p>
-<h1 class="greeting">Review &amp; Submit</h1>
+<h1 class="greeting">Review &amp; sign</h1>
+{% include "applications/partials/stepper.html" with current_step=6 %}
 
 
-<section class="work-confirm" aria-label="Check application details">
-  {% if not app.signature_image %}
-  <nav class="work-tabs" aria-label="Edit application">
-    <a href="{% url 'edit_customer_details' app.id %}">Customer</a>
-    <a href="{% url 'choose_device' app.id %}">Phone &amp; plan</a>
-    <a href="{% url 'kyc_capture' app.id %}">Photos</a>
-    <a href="{% url 'location_details' app.id %}">Address</a>
-    <a href="{% url 'work_details' app.id %}">Work</a>
-  </nav>
-  {% endif %}
+{# One list to check before signing: each row says what was captured and the edit icon goes straight to that step. #}
+<section class="card tc-check" aria-labelledby="checkTitle" data-testid="review-check">
+  <h2 id="checkTitle">Check with the customer</h2>
+  <p class="tc-check__lead">Read each line to the customer. Tap the edit icon to change anything before they sign.</p>
+  <ul class="tc-check__rows">
+    <li class="tc-check__row">
+      <div><span>Customer</span><strong>{{ app.customer_name|default:"Not captured" }}</strong><small>{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Phone not captured{% endif %}{% if app.national_id %} · ID {{ app.national_id }}{% endif %}</small></div>
+      {% if not app.signature_image %}<a class="tc-check__edit" href="{% url 'edit_customer_details' app.id %}" aria-label="Edit customer details">{% include "partials/icon_edit.html" with size=26 %}</a>{% endif %}
+    </li>
+    <li class="tc-check__row">
+      <div><span>Phone &amp; plan</span><strong>{{ app.deal|default:"Not selected" }}</strong>
+        {% with q=app.quote_snapshot %}<small>Deposit {{ app.calculated_deposit_amount|mwk }}</small>
+        {% if q.installment_count %}<small>{% if q.frequency == "daily" %}Daily{% elif q.frequency == "weekly" %}Weekly{% else %}Monthly{% endif %} payment {{ q.installment|mwk }} · {{ q.installment_count }} payments over {{ q.term_months }} months</small>
+        {% if q.final_installment != q.installment %}<small>Last payment (balance) {{ q.final_installment|mwk }}</small>{% endif %}{% else %}<small>Daily payment {{ app.calculated_daily_payment|mwk }}</small>{% endif %}
+        <small>Total to pay {{ app.calculated_total_loan|mwk }}{% if q.unlock_days %} · Initial access {{ q.unlock_days }} day{{ q.unlock_days|pluralize }}{% endif %}</small>{% endwith %}</div>
+      {% if not app.signature_image %}<a class="tc-check__edit" href="{% url 'choose_device' app.id %}" aria-label="Edit phone and plan">{% include "partials/icon_edit.html" with size=26 %}</a>{% endif %}
+    </li>
+    <li class="tc-check__row">
+      <div><span>Photos</span><strong>{% if app.customer_face_image and app.id_front_image and app.id_back_image %}Customer photo and both sides of the ID{% else %}Some photos are missing{% endif %}</strong></div>
+      {% if not app.signature_image %}<a class="tc-check__edit" href="{% url 'kyc_capture' app.id %}" aria-label="Edit photos">{% include "partials/icon_edit.html" with size=26 %}</a>{% endif %}
+    </li>
+    <li class="tc-check__row">
+      <div><span>Address</span><strong>{{ app.precise_location|default:"Not captured" }}</strong>{% if app.traditional_authority or app.district %}<small>{{ app.traditional_authority }}{% if app.traditional_authority and app.district %} · {% endif %}{{ app.district }}</small>{% endif %}</div>
+      {% if not app.signature_image %}<a class="tc-check__edit" href="{% url 'location_details' app.id %}" aria-label="Edit address">{% include "partials/icon_edit.html" with size=26 %}</a>{% endif %}
+    </li>
+    <li class="tc-check__row">
+      <div><span>Work</span><strong>{{ app.work_description|default:"Not captured" }}</strong>{% if app.exact_monthly_income %}<small>Monthly income {{ app.exact_monthly_income|mwk }}</small>{% endif %}</div>
+      {% if not app.signature_image %}<a class="tc-check__edit" href="{% url 'work_details' app.id %}" aria-label="Edit work details">{% include "partials/icon_edit.html" with size=26 %}</a>{% endif %}
+    </li>
+  </ul>
+</section>
+
+<section class="work-confirm" aria-label="Customer photos">
   <div class="work-evidence">
     {% include "includes/kyc_image_review_card.html" with label="Customer photo" image_url=app.customer_face_image|media_url card_type="selfie" status="ready" only %}
     {% include "includes/kyc_image_review_card.html" with label="ID front" image_url=app.id_front_image|media_url card_type="id_front" status="ready" only %}
     {% include "includes/kyc_image_review_card.html" with label="ID back" image_url=app.id_back_image|media_url card_type="id_back" status="ready" only %}
   </div>
-  <dl class="work-facts">
-    <div><dt>Address</dt><dd>{{ app.precise_location|default:"Not captured" }}{% if app.traditional_authority %} · {{ app.traditional_authority }}{% endif %}{% if app.district %} · {{ app.district }}{% endif %}</dd></div>
-    <div><dt>Work</dt><dd>{{ app.work_description|default:"Not captured" }}</dd></div>
-    {% with q=app.quote_snapshot %}
-      {% if q.installment_count %}
-      <div><dt>{% if q.frequency == "daily" %}Daily{% elif q.frequency == "weekly" %}Weekly{% else %}Monthly{% endif %} payment</dt><dd>{{ q.installment|mwk }}</dd></div>
-      <div><dt>Payments</dt><dd>{{ q.installment_count }} over {{ q.term_months }} months</dd></div>
-      {% if q.final_installment != q.installment %}<div><dt>Last payment (balance)</dt><dd>{{ q.final_installment|mwk }}</dd></div>{% endif %}
-      {% if q.unlock_days %}<div><dt>Initial access</dt><dd>{{ q.unlock_days }} day{{ q.unlock_days|pluralize }}</dd></div>{% endif %}
-      {% endif %}
-    {% endwith %}
-  </dl>
 </section>
 
 {% if not app.signature_image %}
 <div class="card ts-slide-up" id="review-form" style="padding:20px;">
-    {# ── Summary card ──────────────────────────────────────────── #}
-    <div style="margin-bottom:16px;">
-      <p style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#9ca3af;margin:0 0 10px;">Application Summary</p>
-      <div class="summary-card">
-          <span>Customer</span>
-          <strong>{{ app.customer_name|default:"Not captured" }}</strong>
-          <span>Phone number</span>
-          <strong>{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Not captured{% endif %}</strong>
-          <span>Device</span>
-          <strong>{{ app.deal|default:"Not selected" }}</strong>
-          <span>Total loan</span>
-          <strong style="color:#ff5a00;">{{ app.calculated_total_loan|mwk }}</strong>
-          <span>Deposit</span>
-          <strong>{{ app.calculated_deposit_amount|mwk }}</strong>
-          {% if not app.quote_snapshot.installment_count %}<span>Daily payment</span>
-          <strong>{{ app.calculated_daily_payment|mwk }}</strong>{% endif %}
-      </div>
-    </div>
     <div class="form-actions">
         <a href="{% url 'work_details' app.id %}" class="btn btn-outline ts-button-outline">← Back</a>
-        <a href="{% url 'signature' app.id %}" class="btn ts-button-primary">Continue to Signature →</a>
-        <a href="{% url 'merchant_dashboard' %}" class="work-save-exit">Exit to Home</a>
+        <a href="{% url 'signature' app.id %}" class="btn ts-button-primary">Continue to signature</a>
+        <a href="{% url 'merchant_dashboard' %}" class="work-save-exit">Save &amp; exit</a>
     </div>
 </div>
 {% else %}

@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.11.0",
+      "date": "2026-12-18",
+      "notes": [
+        "Simpler check before the customer signs",
+        "Cleaner photo, address and signature steps",
+        "Final review lists what to check before approving"
+      ]
+    },
+    {
       "version": "1.10.0",
       "date": "2026-12-18",
       "notes": [
