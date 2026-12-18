@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.6.0",
+      "date": "2026-12-18",
+      "notes": [
+        "Phones on the public site no longer disappear after a quiet spell",
+        "Cleaner merchant and underwriter screens with one icon set",
+        "Sign-in protection against repeated guessing, with a sign-in history"
+      ]
+    },
+    {
       "version": "1.5.1",
       "date": "2026-12-15",
       "notes": [
