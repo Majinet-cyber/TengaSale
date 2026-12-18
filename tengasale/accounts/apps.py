@@ -13,4 +13,5 @@ class AccountsConfig(AppConfig):
         if not hasattr(User, "userprofile"):
             User.userprofile = property(lambda user: user.profile)
 
+        import accounts.login_security  # noqa: F401
         import accounts.signals  # noqa: F401

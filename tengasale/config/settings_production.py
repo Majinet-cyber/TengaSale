@@ -55,6 +55,8 @@ CSRF_TRUSTED_ORIGINS += [
 
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
+# Render appends the real client address to X-Forwarded-For (sign-in throttling).
+TRUST_X_FORWARDED_FOR = os.environ.get("TRUST_X_FORWARDED_FOR", "true").strip().lower() in {"1", "true", "yes"}
 CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000  # 1 year
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True

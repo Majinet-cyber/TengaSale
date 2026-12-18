@@ -30,3 +30,13 @@ def _block_network():
     yield
     socket.socket.connect = _real_connect
     os.environ.update(saved)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    """Each test starts with an empty cache, so sign-in failure counters,
+    rate limits and catalogue snapshots never leak from one test to another."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield

@@ -987,3 +987,35 @@ class ExecutiveSignature(models.Model):
     def get_active(cls):
         """Return the currently active CEO/executive signature, or None."""
         return cls.objects.filter(is_active=True).first()
+
+
+class LoginEvent(models.Model):
+    """Sign-in history for the HQ security centre. Never stores passwords,
+    codes or tokens; the attempted username is kept only as typed (trimmed)."""
+
+    RESULT_SUCCESS = "success"
+    RESULT_FAILED = "failed"
+    RESULT_THROTTLED = "throttled"
+    RESULT_LOGOUT = "logout"
+    RESULT_CHOICES = [
+        (RESULT_SUCCESS, "Signed in"),
+        (RESULT_FAILED, "Wrong username or password"),
+        (RESULT_THROTTLED, "Blocked: too many attempts"),
+        (RESULT_LOGOUT, "Signed out"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="login_events"
+    )
+    username_attempted = models.CharField(max_length=150, blank=True)
+    result = models.CharField(max_length=20, choices=RESULT_CHOICES)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["result", "created_at"])]
+
+    def __str__(self):
+        return f"{self.username_attempted or self.user_id} {self.result} {self.created_at:%Y-%m-%d %H:%M}"
