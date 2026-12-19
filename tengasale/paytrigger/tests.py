@@ -294,6 +294,13 @@ def test_strong_lock_limit_notice_is_recorded_without_changing_the_phone(client)
 
 
 @override_settings(**ON)
+def test_portal_test_call_passes_but_changes_nothing(client):
+    res = client.post(reverse("webhook_paytrigger"), data='{"msg":"hello"}', content_type="application/json")
+    assert res.status_code == 200 and res.json()["code"] == 200
+    assert not PayTriggerDevice.objects.exists() and PayTriggerCallback.objects.get().verified is False
+
+
+@override_settings(**ON)
 def test_bad_json_is_refused(client):
     res = client.post(reverse("webhook_paytrigger"), data="not json", content_type="application/json")
     assert res.status_code == 400
