@@ -2,7 +2,7 @@
 {% load static humanize %}
 
 {% block page_title %}Collections · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.7.0">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.8.0">{% endblock %}
 
 {% block content %}
 <div class="tq" data-testid="collections">
@@ -22,9 +22,9 @@
   </section>
   {% if uncounted or other %}<nav class="tq-pills" aria-label="Payments"><a href="?{{ w.query }}" {% if not other %}aria-current="page"{% endif %}>Received</a><a href="?{{ w.query }}&show=other" {% if other %}aria-current="page"{% endif %}>Not counted ({{ uncounted }})</a></nav>{% endif %}
   <div class="tq-list">
-    {% for p in page %}<{% if can_open %}a href="{% url 'upya_contract' p.contract_number %}"{% else %}div{% endif %} class="tq-row">
-      <span class="tq-row__main"><strong>{{ p.contract.client_name|default:"No name" }}</strong><span>{{ p.paid_at|date:"j M Y, H:i" }} · {{ p.contract_number }}{% if p.operator %} · {{ p.operator }}{% endif %}</span></span>
-      <span class="tq-row__side"><span class="tq-amount">MWK {{ p.amount|floatformat:0|intcomma }}</span>{% if other %}<span class="tq-tag tq-tag--reversed">{{ p.status|title }}</span>{% elif p.is_down_payment %}<span class="tq-tag tq-tag--draft">Deposit</span>{% endif %}</span></{% if can_open %}a{% else %}div{% endif %}>
+    {% for p in page %}<{% if can_open and p.contract_id %}a href="{% url 'upya_contract' p.contract_number %}"{% else %}div{% endif %} class="tq-row">
+      <span class="tq-row__main"><strong>{% if p.contract_id %}{{ p.contract.client_name|default:"No name" }}{% else %}Not on a contract{% endif %}</strong><span>{{ p.paid_at|date:"j M Y, H:i" }}{% if p.contract_number %} · {{ p.contract_number }}{% endif %}{% if p.operator %} · {{ p.operator }}{% endif %}</span></span>
+      <span class="tq-row__side"><span class="tq-amount{% if not other %} tq-amount--in{% endif %}">{% if not other %}+{% endif %}{{ p.amount|floatformat:0|intcomma }}</span>{% if other %}<span class="tq-tag tq-tag--reversed">{{ p.status|title }}</span>{% elif p.is_down_payment %}<span class="tq-tag tq-tag--draft">Deposit</span>{% endif %}</span></{% if can_open and p.contract_id %}a{% else %}div{% endif %}>
     {% empty %}<p class="tq-row tq-muted">No payments in this period.</p>{% endfor %}
   </div>
   {% if page.has_other_pages %}<nav class="tq-pager" aria-label="Pages">{% if page.has_previous %}<a class="tq-btn tq-btn--quiet" href="?{{ w.query }}{% if other %}&show=other{% endif %}&page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="tq-btn tq-btn--quiet" href="?{{ w.query }}{% if other %}&show=other{% endif %}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}

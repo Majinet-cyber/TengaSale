@@ -180,7 +180,7 @@ def reconcile_with_local() -> list[dict]:
         keys = [local.provider_contract_reference, local.payg_number, local.imei_number, local.contract_number]
         match = next((upya_by_key[k.upper()] for k in keys if k and k.upper() in upya_by_key), None)
         if match is None:
-            issues.append({"local": local.contract_number, "upya": "", "issue": "Not found in Upya"})
+            issues.append({"local": local.contract_number, "upya": "", "issue": "Not found in Upya", "id": local.pk})
             continue
         local_paid = local.total_received
         if match.total_paid is not None and abs(local_paid - match.total_paid) >= Decimal("1"):

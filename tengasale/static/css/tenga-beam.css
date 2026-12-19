@@ -159,3 +159,6 @@ html[data-mode="tv"] [data-screen="cash"]:not(:has([data-chart="hour"])) [data-c
 @media (max-width:700px) { .beam-main { gap:24px; padding-top:16px; } .beam-live { white-space:nowrap; } .beam-meta { flex-wrap:wrap; gap:6px 12px; } }
 html[data-mode="tv"] .beam-main { padding:1.5vw 2.6vw; gap:1.2vw; }
 .pulse__side .tile:last-child:nth-child(odd) { grid-column:1 / -1; }
+
+.beam-feed strong.is-in { color:#4ade80; }
+html[data-theme="light"] .beam-feed strong.is-in { color:#0b7a43; }

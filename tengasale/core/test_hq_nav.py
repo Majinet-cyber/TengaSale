@@ -11,9 +11,9 @@ class HQNavTests(TestCase):
     def everything(self):
         return defaultdict(lambda: True)
 
-    def test_all_eight_sections_resolve(self):
+    def test_all_nine_sections_resolve(self):
         self.assertEqual([s["label"] for s in hq_nav.build("hq_dashboard", self.everything())],
-                         ["Overview", "Credit", "Portfolio", "Finance", "People", "Devices", "Integrations", "Settings"])
+                         ["Overview", "Tenga Beam", "Credit", "Portfolio", "Finance", "People", "Devices", "Integrations", "Settings"])
 
     def test_a_child_page_opens_its_section_only(self):
         nav = {s["key"]: s for s in hq_nav.build("hq_commission_plans", self.everything())}
@@ -25,7 +25,7 @@ class HQNavTests(TestCase):
         can = defaultdict(bool, {"payments": True})
         nav = hq_nav.build("hq_reconciliation", can)
         self.assertEqual([s["key"] for s in nav], ["finance"])
-        self.assertEqual([p["label"] for p in nav[0]["pages"]], ["Collections", "Reconciliation"])
+        self.assertEqual([p["label"] for p in nav[0]["pages"]], ["Collections", "Stock and cash"])
 
     def test_page_names_are_unique(self):
         names = [n for _k, _l, _i, pages, others in hq_nav.SECTIONS for n in [p[1] for p in pages] + list(others)]

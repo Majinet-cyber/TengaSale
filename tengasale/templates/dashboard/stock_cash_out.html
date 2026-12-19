@@ -1,0 +1,32 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}Money out · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.8.0">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="cash-out">
+  <header class="tq-head"><div><p class="tq-sub"><a href="{% url 'hq_stock_cash' %}">Stock and cash</a></p><h1>{{ row.supplier|default:row.get_purpose_display }}</h1><p class="tq-sub">{{ row.taken_on|date:"j M Y" }} · {{ row.get_purpose_display }}</p></div>
+    {% if row.cancelled_at %}<span class="tq-tag tq-tag--reversed">Cancelled</span>{% elif row.purpose == "stock" %}<span class="tq-tag tq-tag--{% if row.unexplained %}pending{% else %}paid{% endif %}">{% if row.unexplained %}{{ row.unexplained|floatformat:0|intcomma }} not explained{% else %}Reconciled{% endif %}</span>{% endif %}</header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+  {% if row.cancelled_at %}<p class="tq-msg tq-msg--warning">Cancelled {{ row.cancelled_at|date:"j M Y, H:i" }}{% if row.cancelled_by %} by {{ row.cancelled_by.get_full_name|default:row.cancelled_by.username }}{% endif %}: {{ row.cancel_reason }}. It is not counted.</p>{% endif %}
+  <div class="tq-figs">
+    <div class="tq-fig"><span>Taken out, MWK</span><strong class="is-out">−{{ row.amount|floatformat:0|intcomma }}</strong></div>
+    {% if row.purpose == "stock" %}<div class="tq-fig"><span>Phones listed</span><strong>{{ row.listed|floatformat:0|intcomma }}</strong></div>{% endif %}
+    <div class="tq-fig"><span>Put back</span><strong>{{ row.returned|floatformat:0|intcomma }}</strong></div></div>
+  <section class="tq-card"><dl class="tq-facts">
+    <div><dt>Paid to</dt><dd>{{ row.supplier|default:"Not given" }}</dd></div>
+    <div><dt>Receipt number</dt><dd>{{ row.reference|default:"Not given" }}</dd></div>
+    <div><dt>Note</dt><dd>{{ row.note|default:"None" }}</dd></div>
+    <div><dt>Recorded by</dt><dd>{{ row.created_by.get_full_name|default:row.created_by.username|default:"Not recorded" }}<br>{{ row.created_at|date:"j M Y, H:i" }}</dd></div></dl></section>
+  {% if row.purpose == "stock" %}<h2>Phones</h2>
+  <div class="tq-list">{% for line in row.lines.all %}<div class="tq-row"><span class="tq-row__main"><strong>{{ line.phone }}</strong><span>{{ line.quantity }} at {{ line.unit_cost|floatformat:0|intcomma }}</span></span><span class="tq-amount">{{ line.total|floatformat:0|intcomma }}</span></div>
+    {% empty %}<p class="tq-row tq-muted">No phones listed yet.</p>{% endfor %}</div>{% endif %}
+  {% if can_edit and not row.cancelled_at %}
+  {% if row.purpose == "stock" and row.unexplained %}<form method="post" class="tq-card" data-single-submit>{% csrf_token %}<input type="hidden" name="action" value="phones">{% include "dashboard/partials/stock_lines.html" %}<div><button class="tq-btn">Add phones</button></div></form>{% endif %}
+  <form method="post" class="tq-card tq-form" data-single-submit>{% csrf_token %}<input type="hidden" name="action" value="returned">
+    <label>Put back into the account, MWK<input name="returned" inputmode="decimal" required value="{{ row.returned|floatformat:'0u' }}"></label><button class="tq-btn tq-btn--quiet">Save</button></form>
+  <details class="tq-card tq-open"><summary>This record is wrong</summary><form method="post" class="tq-form" data-single-submit>{% csrf_token %}<input type="hidden" name="action" value="cancel">
+    <label>Why<input name="reason" maxlength="300" required></label><button class="tq-btn tq-btn--danger">Cancel record</button></form></details>{% endif %}
+</div>
+{% endblock %}

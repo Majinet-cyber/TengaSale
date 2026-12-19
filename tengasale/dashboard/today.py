@@ -77,6 +77,15 @@ def portfolio_from_upya() -> dict | None:
     }
 
 
+def latest_payments(limit: int = 6):
+    """The newest confirmed payments, with the contract each one opens."""
+    if not money_from_upya():
+        return []
+    from upya_sync import reporting
+
+    return list(reporting.payments().filter(paid_at__isnull=False).select_related("contract").order_by("-paid_at")[:limit])
+
+
 def collected(days: int = 1):
     start, end = period_bounds(days)
     row = confirmed_payments(start, end).aggregate(
@@ -157,11 +166,18 @@ def today_at_a_glance(days: int = 1):
     merchant_confirmed = FinancingApplication.objects.filter(imei_verification_reason=MERCHANT_CONFIRMED_REASON)
 
     review_count, reconcile_count = review.count(), reconcile.count()
+    reconcile_age, reconcile_url, reconcile_query = oldest_age(reconcile), "hq_reconciliation", ""
+    if money_from_upya():
+        from upya_sync import reporting
+
+        unplaced = reporting.unplaced()
+        reconcile_count, reconcile_age = unplaced.count(), oldest_age(unplaced, "paid_at")
+        reconcile_url, reconcile_query = "hq_payment_collections", "period=year&show=other"
     attention = [
         {"key": "review", "label": "Review applications", "icon": "clipboard-check", "count": review_count,
          "age": oldest_age(review), "url_name": "hq_applications", "query": "status=awaiting_review"},
         {"key": "payments", "label": "Match payments", "icon": "receipt", "count": reconcile_count,
-         "age": oldest_age(reconcile), "url_name": "hq_reconciliation", "query": ""},
+         "age": reconcile_age, "url_name": reconcile_url, "query": reconcile_query},
         {"key": "ussd", "label": "Review held USSD payments", "icon": "phone", "count": ussd_review.count(),
          "age": oldest_age(ussd_review), "url_name": "hq_communications", "query": "tab=payments"},
         {"key": "products", "label": "Check products", "icon": "tag", "count": len(products), "age": None,
@@ -187,6 +203,9 @@ def today_at_a_glance(days: int = 1):
         "collected_count": count,
         "awaiting_review": review_count,
         "to_reconcile": reconcile_count,
+        "reconcile_url": reconcile_url,
+        "reconcile_query": reconcile_query,
+        "latest": latest_payments(),
         "attention": [row for row in attention if row["count"]],
         "daily": daily_collected(7),
     }

@@ -23,7 +23,7 @@
   <section class="hqh-figures" aria-label="Key figures" data-testid="hq-today">
     <a class="hq-card hqh-figure hqh-figure--lead" href="{% url 'hq_payment_collections' %}?period={{ glance_days }}" data-testid="glance-collected">
       <span class="hqh-figure__label"><i class="bi bi-wallet2" aria-hidden="true"></i>Collected {% if glance_days == 1 %}today{% else %}in the last {{ glance_days }} days{% endif %}</span>
-      <strong class="hqh-amount"><small>MWK</small> {{ glance.collected_total|floatformat:0|intcomma }}</strong>
+      <strong class="hqh-amount{% if glance.collected_total %} is-in{% endif %}">{% if glance.collected_total %}+{% endif %}{{ glance.collected_total|floatformat:0|intcomma }} <small>MWK</small></strong>
       <span class="hqh-figure__sub">{% if glance.collected_count %}{{ glance.collected_count }} confirmed payment{{ glance.collected_count|pluralize }}{% elif glance_days == 1 %}No confirmed payments today{% else %}No confirmed payments in this period{% endif %}{% if glance.from_upya %} · from Upya{% endif %}</span>
       <i class="bi bi-arrow-up-right hqh-figure__go" aria-hidden="true"></i>
     </a>
@@ -33,10 +33,10 @@
       <span class="hqh-figure__sub">Applications in the queue</span>
       <i class="bi bi-arrow-up-right hqh-figure__go" aria-hidden="true"></i>
     </a>
-    <a class="hq-card hqh-figure" href="{% url 'hq_reconciliation' %}" data-testid="glance-reconcile">
+    <a class="hq-card hqh-figure" href="{% url glance.reconcile_url %}{% if glance.reconcile_query %}?{{ glance.reconcile_query }}{% endif %}" data-testid="glance-reconcile">
       <span class="hqh-figure__label"><i class="bi bi-credit-card-2-front" aria-hidden="true"></i>Payments to reconcile</span>
       <strong class="hqh-count">{{ glance.to_reconcile }}</strong>
-      <span class="hqh-figure__sub">Unmatched payments</span>
+      <span class="hqh-figure__sub">{% if glance.from_upya %}In Upya, not on a contract yet{% else %}Unmatched payments{% endif %}</span>
       <i class="bi bi-arrow-up-right hqh-figure__go" aria-hidden="true"></i>
     </a>
   </section>
@@ -50,6 +50,18 @@
 
   <div class="hqh-row">
    <div class="hqh-stack">
+    {% if glance.latest %}
+    <section class="hq-card hqh-panel" aria-labelledby="latest-title" data-testid="latest-payments">
+      <header class="hq-card__head"><h2 id="latest-title">Latest payments</h2><a href="{% url 'hq_payment_collections' %}?period=30">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+      <ul class="hq-list hqh-money">
+        {% for p in glance.latest %}
+        <li>{% if hq_can.portfolio %}<a href="{% url 'upya_contract' p.contract_number %}">{% else %}<div>{% endif %}
+          <span><strong>{{ p.contract.client_name|default:p.contract_number }}</strong><em>{{ p.paid_at|date:"j M, H:i" }}{% if p.contract.product_name %} · {{ p.contract.product_name }}{% endif %}{% if p.is_down_payment %} · Deposit{% endif %}</em></span>
+          <b class="is-in">+{{ p.amount|floatformat:0|intcomma }}</b>{% if hq_can.portfolio %}</a>{% else %}</div>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
     <section class="hq-card hqh-panel" aria-labelledby="attention-title" data-testid="glance-attention">
       <header class="hq-card__head"><h2 id="attention-title">Needs your attention</h2><a href="{% url 'hq_operations' %}">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
       {% if glance is None %}
@@ -58,7 +70,7 @@
       <ul class="hq-list">
         {% for row in glance.attention %}
         <li><a href="{% url row.url_name %}{% if row.query %}?{{ row.query }}{% endif %}" data-testid="attention-{{ row.key }}">
-          <span class="hq-list__icon hq-list__icon--{{ row.key }}"><i class="bi bi-{{ row.icon }}" aria-hidden="true"></i></span>
+          <span class="hq-list__icon"><i class="bi bi-{{ row.icon }}" aria-hidden="true"></i></span>
           <strong>{{ row.label }}</strong>
           {% if row.age %}<small>Oldest {{ row.age|timedelta_short }}</small>{% endif %}
           <b class="hq-pill" aria-label="{{ row.count }} waiting">{{ row.count }}</b>
@@ -73,6 +85,7 @@
   <nav class="hqh-quick" aria-label="Quick actions">
     {% if hq_can.products %}<a class="hq-card" href="{% url 'hq_products' %}" data-testid="glance-manage-products"><i class="bi bi-tag" aria-hidden="true"></i>Products and pricing</a>{% endif %}
     {% if hq_can.portfolio %}<a class="hq-card" href="{% url 'hq_portfolio' %}" data-testid="quick-customers"><i class="bi bi-people" aria-hidden="true"></i>Customer accounts</a>{% endif %}
+    {% if hq_can.payments %}<a class="hq-card" href="{% url 'hq_stock_cash' %}" data-testid="quick-stock"><i class="bi bi-box-seam" aria-hidden="true"></i>Stock and cash</a>{% endif %}
     {% if hq_can.communications %}<a class="hq-card" href="{% url 'hq_communications' %}" data-testid="quick-communications"><i class="bi bi-chat-left-text" aria-hidden="true"></i>Messages</a>{% endif %}
   </nav>
     <section class="hq-card hqh-panel" aria-labelledby="daily-title" data-testid="hq-daily-collections">

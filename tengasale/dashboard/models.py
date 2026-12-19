@@ -63,3 +63,65 @@ class BeamVisit(models.Model):
     seen_until = models.DateTimeField()
     collected = models.DecimalField(max_digits=16, decimal_places=2, default=0, help_text="All cash up to seen_until, as it stood then")
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class CashOut(models.Model):
+    """Money taken out of the collections account. Cancelled with a reason, never deleted."""
+
+    STOCK, RUNNING, PAY, OTHER = "stock", "running", "pay", "other"
+    PURPOSES = [(STOCK, "Stock (phones)"), (RUNNING, "Running costs"), (PAY, "Salaries and commissions"), (OTHER, "Other")]
+
+    taken_on = models.DateField()
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    returned = models.DecimalField(max_digits=14, decimal_places=2, default=0, help_text="Put back into the account")
+    purpose = models.CharField(max_length=10, choices=PURPOSES, default=STOCK)
+    supplier = models.CharField(max_length=120, blank=True)
+    reference = models.CharField(max_length=120, blank=True, help_text="Receipt or transfer number")
+    note = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    cancel_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-taken_on", "-pk"]
+
+    @property
+    def spent(self):
+        return self.amount - self.returned
+
+    @property
+    def listed(self):
+        return sum((line.total for line in self.lines.all()), 0)
+
+    @property
+    def unexplained(self):
+        """Stock money that no phone and no returned cash accounts for."""
+        return self.spent - self.listed
+
+
+class CashOutLine(models.Model):
+    cash_out = models.ForeignKey(CashOut, on_delete=models.CASCADE, related_name="lines")
+    phone = models.CharField(max_length=160)
+    quantity = models.PositiveIntegerField()
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["pk"]
+
+    @property
+    def total(self):
+        return self.unit_cost * self.quantity
+
+
+class CashCount(models.Model):
+    """The real balance of the account at the end of one day, typed in by a person."""
+
+    day = models.DateField(unique=True)
+    balance = models.DecimalField(max_digits=14, decimal_places=2)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-day"]

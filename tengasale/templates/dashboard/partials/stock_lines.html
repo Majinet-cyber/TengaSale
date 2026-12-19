@@ -1,0 +1,16 @@
+<fieldset class="tq-lines" data-stock-lines><legend>Phones bought <small>You can add them later</small></legend>
+  <div class="tq-line"><label>Phone<input name="phone" list="phoneNames" maxlength="160"></label><label>How many<input name="quantity" inputmode="numeric"></label><label>Price of one<input name="unit_cost" inputmode="decimal"></label></div>
+  <button type="button" class="tq-btn tq-btn--quiet" data-add-line hidden>Another phone</button>
+  <datalist id="phoneNames">{% for n in phones %}<option value="{{ n }}">{% endfor %}</datalist></fieldset>
+<script>
+(function () {
+  var box = document.currentScript.previousElementSibling, add = box.querySelector("[data-add-line]"), purpose = document.getElementById("purpose");
+  add.hidden = false;
+  add.addEventListener("click", function () {
+    var copy = box.querySelector(".tq-line").cloneNode(true);
+    copy.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+    add.before(copy); copy.querySelector("input").focus();
+  });
+  if (purpose) { var show = function () { box.hidden = purpose.value !== "stock"; }; purpose.addEventListener("change", show); show(); }
+})();
+</script>

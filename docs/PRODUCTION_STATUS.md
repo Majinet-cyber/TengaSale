@@ -89,6 +89,14 @@ Local and test commands that create sample people, contracts or locks refuse to 
 `core/test_demo_guard.py`). Contracts marked Test are excluded on the server from totals, Beam, exports and milestones
 (`upya_sync/test_reporting.py`, `test_registers.py`, `test_cash.py`, `dashboard/test_beam.py`).
 
+## Contracts Upya does not have, and stock money (1.21.0)
+
+- TS-MW-54244512 and TS-MW-16641583 were made in Tenga, never activated, never paid on and never in Upya. They are hidden by
+  `portal/migrations/0019`, not deleted: their applications read cancelled and the shop payouts are held. HQ > Integrations > Upya
+  lists them with a Put back button. `portal/retire.py` refuses a contract that has money, was active or is in Upya.
+- Customer payments come through Upya, so Overview judges payments by Upya's latest confirmed payment. PayTrigger is a separate row.
+- Finance > Stock and cash: money in is Upya's, money out and the account balance are typed in by HQ. It moves no money.
+
 ## Watching it
 
 - HQ > Integrations > Upya: last copy, errors, queue. Beam turns red when the copy is old.

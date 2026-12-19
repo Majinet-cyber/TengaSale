@@ -2,7 +2,7 @@
    Loaded last for HQ only. Replaces the retired hq-sales-pulse frame, segmented strip
    and Command Center composition. Scoped to body.hq-ws so other roles are untouched. */
 body.hq-ws {
-  --hq-bg: #fbf8f4; --hq-surface: #fff; --hq-line: #ebe6df; --hq-line-soft: #f4f0ea;
+  --hq-bg: #fff; --hq-surface: #fff; --hq-line: #ebe6df; --hq-line-soft: #f4f0ea;
   --hq-ink: #1c2230; --hq-text: #3a4356; --hq-muted: #687386; --hq-value: #10285a;
   --hq-blue: #c2410c; --hq-blue-soft: #fff0e5; --hq-orange: var(--tenga-brand-orange, #f4511e);
   --hq-orange-hover: var(--tenga-brand-orange-hover, #d94213); --hq-warn: #c2410c;
@@ -105,10 +105,8 @@ body.hq-ws .hq-list a:hover strong { color: var(--hq-blue); }
 body.hq-ws .hq-list strong { font-size: .9375rem; font-weight: 650; overflow-wrap: anywhere; }
 body.hq-ws .hq-list small { color: var(--hq-muted); font-size: .8125rem; white-space: nowrap; }
 body.hq-ws .hq-list > li > a > .bi { color: var(--hq-muted); font-size: .8rem; }
-body.hq-ws .hq-list__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--hq-radius-sm); background: var(--hq-blue-soft); color: var(--hq-blue); }
+body.hq-ws .hq-list__icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--hq-text); font-size: 1.15rem; }
 body.hq-ws .hq-list--plain .hq-list__icon { background: none; color: var(--hq-text); }
-body.hq-ws .hq-list__icon--payments { background: #fff3e6; color: #c25a00; }
-body.hq-ws .hq-list__icon--sms { background: #fdecec; color: #c0362c; }
 body.hq-ws .hq-pill { min-width: 28px; padding: 3px 8px; border-radius: 8px; background: var(--hq-line-soft); color: var(--hq-value); font-size: .8125rem; font-weight: 750; text-align: center; }
 body.hq-ws .hq-facts { display: block !important; margin: 0; padding: 0; }
 body.hq-ws .hq-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 52px; padding: 12px 0; box-sizing: border-box; }
@@ -148,7 +146,7 @@ body.hq-ws .hq-bars__axis li { transform: translateY(-50%); }
 body.hq-ws .hq-bars__axis li:last-child { transform: translateY(50%); }
 body.hq-ws .hq-bars__plot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; background: linear-gradient(var(--hq-line-soft) 1px, transparent 1px) 0 0 / 100% calc((100% - 26px) / 3) no-repeat, linear-gradient(var(--hq-line-soft) 1px, transparent 1px) 0 calc((100% - 26px) / 3) / 100% 1px no-repeat, linear-gradient(var(--hq-line-soft) 1px, transparent 1px) 0 calc((100% - 26px) * 2 / 3) / 100% 1px no-repeat; }
 body.hq-ws .hq-bars__plot li { display: grid; grid-template-rows: minmax(0, 1fr) 26px; justify-items: center; min-width: 0; }
-body.hq-ws .hq-bars__bar { align-self: end; width: min(38px, 70%); height: var(--h); min-height: 2px; border-radius: 6px 6px 0 0; background: #b9d4fb; border-bottom: 1px solid var(--hq-line); }
+body.hq-ws .hq-bars__bar { align-self: end; width: min(38px, 70%); height: var(--h); min-height: 2px; border-radius: 6px 6px 0 0; background: #cbd3de; border-bottom: 1px solid var(--hq-line); }
 body.hq-ws .hq-bars__plot li.is-today .hq-bars__bar { background: var(--hq-blue); }
 body.hq-ws .hq-bars__label { align-self: end; color: var(--hq-muted); font-size: .75rem; white-space: nowrap; }
 
@@ -403,3 +401,14 @@ body.hq-ws .hqh-stack > * { min-width: 0; }
 body.hq-ws .hq-content :is(th, dt, h2, h3, h4, [class*="label"], [class*="eyebrow"], [class*="kicker"]) { text-transform: none !important; letter-spacing: 0 !important; }
 body.hq-ws .hq-content th { font-size: .8125rem !important; font-weight: 650; color: var(--hq-text) !important; }
 body.hq-ws .hq-content > div { background: transparent !important; }
+
+/* Plain white panels, bare icons. Colour is kept for money in, money out and things that need fixing. */
+body.hq-ws .hqh-figure--lead { box-shadow: var(--hq-shadow); }
+body.hq-ws .hqh-figure--lead .hqh-figure__label { color: var(--hq-ink); }
+body.hq-ws .hqh-figure__label .bi, body.hq-ws .hqh-quick .bi { color: var(--hq-text); }
+body.hq-ws .hqh-state { padding: 0; background: none !important; }
+body.hq-ws .is-in { color: #0b7a43 !important; } body.hq-ws .is-out { color: #a4231b !important; }
+body.hq-ws .hqh-money li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 58px; }
+body.hq-ws .hqh-money span strong, body.hq-ws .hqh-money em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.hq-ws .hqh-money em { color: var(--hq-muted); font-size: .8125rem; font-style: normal; }
+body.hq-ws .hqh-money b { font-size: 1.1875rem; font-weight: 750; letter-spacing: -.01em; }

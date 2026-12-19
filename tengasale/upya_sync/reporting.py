@@ -64,6 +64,13 @@ def payments():
                                       contract__review=UpyaContract.REVIEW_REAL, contract__missing_since__isnull=True)
 
 
+def unplaced():
+    """Money Upya holds but has not put on a contract, so it is not counted yet. Payments on Test contracts are left out."""
+    return UpyaPayment.objects.filter(missing_since__isnull=True).filter(
+        Q(status="UNASSIGNED") | Q(status__in=UpyaPayment.CONFIRMED_STATUSES, contract__isnull=True)).exclude(
+        contract__review=UpyaContract.REVIEW_TEST)
+
+
 def coverage() -> dict:
     """What the totals leave out, so nobody mistakes a partial figure for the whole."""
     present = UpyaContract.objects.filter(missing_since__isnull=True)

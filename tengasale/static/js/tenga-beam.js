@@ -119,7 +119,7 @@
     var el = document.getElementById("beamFeed");
     if (!el) return;
     el.innerHTML = data.operations.payments.map(function (p) {
-      return "<li><span>" + stamp(p.at) + (p.deposit ? " · deposit" : "") + "</span><strong>MWK " + num(p.amount) + "</strong></li>";
+      return "<li><span>" + stamp(p.at) + (p.deposit ? " · deposit" : "") + "</span><strong class=\"is-in\">+" + num(p.amount) + "</strong></li>";
     }).join("") || "<li>No payments yet.</li>";
   }
 

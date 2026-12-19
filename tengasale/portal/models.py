@@ -27,7 +27,7 @@ def generate_contract_number():
     for _ in range(100):
         suffix = "".join(random.choices(string.digits, k=8))
         number = f"TS-MW-{suffix}"
-        if not PaymentContract.objects.filter(contract_number=number).exists():
+        if not PaymentContract.everything.filter(contract_number=number).exists():
             return number
     raise RuntimeError("Could not generate a unique contract number after 100 attempts.")
 
@@ -45,7 +45,7 @@ def generate_payg_number():
     for _ in range(50):
         suffix = "".join(random.choices(_PAYG_CHARS, k=7))
         number = f"E{suffix}"
-        if not PaymentContract.objects.filter(payg_number=number).exists():
+        if not PaymentContract.everything.filter(payg_number=number).exists():
             return number
     raise RuntimeError("Could not generate a unique PayG number after 50 attempts.")
 
@@ -60,8 +60,18 @@ def generate_payment_reference():
     return f"TS-PAY-{secrets.token_urlsafe(8)[:8].upper()}"
 
 
+class LiveContracts(models.Manager):
+    """Every page and total uses this, so a contract taken out because Upya does not have it shows nowhere."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(archived_at__isnull=True)
+
+
 class PaymentContract(models.Model):
     """Public-facing financing contract that customers pay against."""
+
+    objects = LiveContracts()
+    everything = models.Manager()
 
     STATUS_PENDING_ACTIVATION = "pending_activation"
     STATUS_ACTIVE = "active"
@@ -169,6 +179,10 @@ class PaymentContract(models.Model):
     last_payment_at = models.DateTimeField(null=True, blank=True)
     access_expires_at = models.DateTimeField(null=True, blank=True)
     term_months = models.PositiveIntegerField(default=12)
+
+    # Set when HQ takes out a contract that is not in Upya (see portal/retire.py)
+    archived_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    archived_before = models.JSONField(default=dict, blank=True, help_text="Application and payout status before it was taken out")
 
     # Status
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_ACTIVE)

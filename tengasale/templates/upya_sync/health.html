@@ -2,7 +2,7 @@
 {% load static ts_filters humanize %}
 
 {% block page_title %}Upya · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.7.0">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.8.0">{% endblock %}
 
 {% block content %}
 <div class="tq" data-testid="upya-health">
@@ -52,10 +52,14 @@
         <h2 id="recTitle">Where Tenga and Upya disagree</h2>
         <div class="tq-list" style="margin-top:8px" data-testid="discrepancies">
           {% for d in discrepancies %}
-          <div class="tq-row"><div class="tq-row__main"><strong>{{ d.local }}{% if d.upya %} and {{ d.upya }}{% endif %}</strong><span>{{ d.issue }}</span></div></div>
+          <div class="tq-row"><div class="tq-row__main"><strong>{{ d.local }}{% if d.upya %} and {{ d.upya }}{% endif %}</strong><span>{{ d.issue }}</span></div>
+            {% if d.id %}<form method="post" action="{% url 'upya_not_in_upya' %}" data-single-submit>{% csrf_token %}<input type="hidden" name="contract" value="{{ d.id }}"><button class="tq-btn tq-btn--quiet">Remove</button></form>{% endif %}</div>
           {% empty %}<p class="tq-row tq-muted">{% if fresh.last_success %}Every Tenga contract matches Upya.{% else %}Not compared yet. The comparison starts after the first copy.{% endif %}</p>{% endfor %}
         </div>
-        {% if discrepancies %}<p class="tq-muted">Upya's figure is the official one. Tenga never changes either side by itself.</p>{% endif %}
+        {% if discrepancies %}<p class="tq-muted">Upya is the official record. Removing a contract hides it everywhere in Tenga. It can be put back.</p>{% endif %}
+        {% if taken_out %}<details class="tq-card tq-open tq-gap" data-testid="taken-out"><summary>Removed because they are not in Upya ({{ taken_out|length }})</summary>
+          {% for c in taken_out %}<div class="tq-row"><div class="tq-row__main"><strong>{{ c.contract_number }}</strong><span>{{ c.customer_name }} · {{ c.device_model }} · removed {{ c.archived_at|date:"j M Y" }}</span></div>
+            <form method="post" action="{% url 'upya_not_in_upya' %}" data-single-submit>{% csrf_token %}<input type="hidden" name="action" value="put_back"><input type="hidden" name="contract" value="{{ c.pk }}"><button class="tq-btn tq-btn--quiet">Put back</button></form></div>{% endfor %}</details>{% endif %}
       </section>
 
       {% if deliveries %}

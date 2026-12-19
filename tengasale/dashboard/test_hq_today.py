@@ -67,9 +67,9 @@ class HQTodayTests(TestCase):
     def test_systems_never_claim_to_work_without_evidence(self):
         response = self.client.get(reverse("hq_dashboard"))
         rows = {r["key"]: r for r in response.context["systems"]}
-        self.assertEqual(set(rows), {"upya", "locking", "airtel", "credit"})
+        self.assertEqual(set(rows), {"upya", "locking", "payments", "credit"})
         self.assertFalse([k for k, r in rows.items() if r["level"] == "ok"])
-        self.assertIn("no confirmed payment yet", rows["airtel"]["text"])
+        self.assertIn("no confirmed payment yet", rows["payments"]["text"])
 
     def test_contracts_waiting_for_activation_are_not_hidden(self):
         response = self.client.get(reverse("hq_dashboard"))

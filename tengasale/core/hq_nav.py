@@ -8,6 +8,7 @@ from django.urls import reverse
 # key, label, icon, [(page label, url name, modules that may open it)], other url names in the section
 SECTIONS = [
     ("home", "Overview", "house", [("Overview", "hq_dashboard", ("dashboard",))], ()),
+    ("beam", "Tenga Beam", "broadcast", [("Tenga Beam", "hq_beam", ("beam",))], ("hq_beam_milestones",)),
     ("cases", "Credit", "layers", [
         ("Applications", "hq_applications", ("underwriting",)),
         ("Underwriters", "hq_underwriter_queue", ("underwriting",)),
@@ -23,11 +24,11 @@ SECTIONS = [
     ], ("hq_portfolio_investor_report", "hq_sales_analytics", "upya_contract")),
     ("finance", "Finance", "wallet2", [
         ("Collections", "hq_payment_collections", ("collections", "payments")),
-        ("Reconciliation", "hq_reconciliation", ("payments",)),
+        ("Stock and cash", "hq_stock_cash", ("payments",)),
         ("Commission plans", "hq_commission_plans", ("payouts",)),
         ("Commission ledger", "hq_commission_entries", ("payouts",)),
         ("Merchant payouts", "hq_merchant_payouts", ("payouts",)),
-    ], ("hq_payment_intelligence", "hq_commission_plan", "hq_commissions", "hq_commission_ledger", "hq_staff_payouts",
+    ], ("hq_stock_cash_out", "hq_reconciliation", "hq_payment_intelligence", "hq_commission_plan", "hq_commissions", "hq_commission_ledger", "hq_staff_payouts",
         "hq_emergency_payouts", "hq_payout_approvals")),
     ("people", "People", "people", [
         ("People", "hq_users", ("staff_roles",)),
@@ -36,8 +37,7 @@ SECTIONS = [
     ("devices", "Devices", "phone", [
         ("Devices", "hq_devices", ("devices",)),
         ("Products and pricing", "hq_products", ("products",)),
-        ("Tenga Beam", "hq_beam", ("beam",)),
-    ], ("hq_lock_centre", "hq_repossession_resale", "hq_product_edit", "hq_deals", "hq_beam_milestones")),
+    ], ("hq_lock_centre", "hq_repossession_resale", "hq_product_edit", "hq_deals")),
     ("integrations", "Integrations", "link-45deg", [
         ("Upya", "upya_health", ("operations",)),
         ("Contracts to Upya", "upya_outbox", ("operations",)),

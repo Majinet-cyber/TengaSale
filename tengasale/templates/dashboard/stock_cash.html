@@ -1,0 +1,60 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}Stock and cash · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.8.0">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="stock-cash">
+  <header class="tq-head"><div><h1>Stock and cash</h1><p class="tq-sub">What you took out, what it bought, and whether it is coming back</p></div></header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+
+  <section class="tq-state tq-state--{{ v.level }}" data-testid="verdict">
+    <i class="bi {% if v.level == 'ok' %}bi-graph-up-arrow{% elif v.level == 'bad' %}bi-graph-down-arrow{% elif v.level == 'warn' %}bi-hourglass-split{% else %}bi-question-circle{% endif %}" aria-hidden="true"></i>
+    <div><strong>{{ v.title }}</strong><p>{{ v.text }}</p></div></section>
+  {% if v.since %}<div class="tq-figs">
+    <div class="tq-fig"><span>Paid in since {{ v.since|date:"j M Y" }}</span><strong class="is-in">+{{ v.in|floatformat:0|intcomma }}</strong></div>
+    <div class="tq-fig"><span>Taken out</span><strong class="is-out">{% if v.out %}−{% endif %}{{ v.out|floatformat:0|intcomma }}</strong></div>
+    <div class="tq-fig"><span>Difference now</span><strong class="{% if v.gap >= 0 %}is-in{% else %}is-out{% endif %}">{% if v.gap > 0 %}+{% endif %}{{ v.gap|floatformat:0|intcomma }}</strong></div>
+    <div class="tq-fig"><span>Still owed by customers</span><strong>{{ v.owed|floatformat:0|intcomma }}</strong>{% if v.locked_debt %}<span>{{ v.locked_debt|floatformat:0|intcomma }} is on locked phones</span>{% endif %}</div></div>
+  <p class="tq-muted">All amounts in MWK. Counts only the money out recorded here, so add older purchases too.</p>{% endif %}
+
+  {% if can_edit %}<details class="tq-card tq-open" {% if form or not rows %}open{% endif %}><summary><i class="bi bi-plus-lg" aria-hidden="true"></i>Record money out</summary>
+    <form method="post" class="tq-form" data-single-submit>{% csrf_token %}
+      <label>Amount, MWK<input name="amount" inputmode="decimal" required value="{{ form.amount }}"></label>
+      <label>What for<select name="purpose" id="purpose">{% for k, label in purposes %}<option value="{{ k }}" {% if form.purpose == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Day<input type="date" name="day" required max="{{ today|date:'Y-m-d' }}" value="{% if form.day %}{{ form.day }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+      <label>Paid to<input name="supplier" maxlength="120" value="{{ form.supplier }}"></label>
+      <label>Receipt number<input name="reference" maxlength="120" value="{{ form.reference }}"></label>
+      <label>Note<input name="note" maxlength="300" value="{{ form.note }}"></label>
+      {% include "dashboard/partials/stock_lines.html" %}
+      <button class="tq-btn">Save</button></form></details>{% endif %}
+
+  <div class="tq-split"><div class="tq-stack">
+    <section><h2>Money out</h2>
+      <div class="tq-list tq-gap">{% for r in rows %}<a class="tq-row" href="{% url 'hq_stock_cash_out' r.pk %}">
+        <span class="tq-row__main"><strong>{% if r.supplier %}{{ r.supplier }}{% else %}{{ r.get_purpose_display }}{% endif %}</strong><span>{{ r.taken_on|date:"j M Y" }} · {{ r.get_purpose_display }}{% if r.reference %} · {{ r.reference }}{% endif %}</span></span>
+        <span class="tq-row__side"><span class="tq-amount {% if r.cancelled_at %}tq-amount--void{% else %}tq-amount--out{% endif %}">−{{ r.amount|floatformat:0|intcomma }}</span>
+          {% if r.cancelled_at %}<span class="tq-tag">Cancelled</span>{% elif r.purpose == "stock" and r.unexplained %}<span class="tq-tag tq-tag--pending">{{ r.unexplained|floatformat:0|intcomma }} not explained</span>{% elif r.purpose == "stock" %}<span class="tq-tag tq-tag--paid">Reconciled</span>{% endif %}</span></a>
+      {% empty %}<p class="tq-row tq-muted">Nothing recorded yet.</p>{% endfor %}</div></section>
+    {% if stock %}<section><h2>Phones bought</h2>
+      <div class="tq-list tq-gap">{% for s in stock %}<div class="tq-row"><span class="tq-row__main"><strong>{{ s.phone }}</strong><span>{{ s.bought }} bought for {{ s.cost|floatformat:0|intcomma }}{% if s.known %} · {{ s.sold }} signed for since {{ s.first|date:"j M Y" }}{% endif %}</span></span>
+        {% if not s.known %}<span class="tq-tag tq-tag--pending">Not a name in Upya</span>{% elif s.left < 0 %}<span class="tq-tag tq-tag--reversed">{{ s.sold }} sold, {{ s.bought }} recorded</span>{% else %}<span class="tq-tag">{{ s.left }} should be left</span>{% endif %}</div>{% endfor %}</div></section>{% endif %}
+  </div>
+  <aside class="tq-stack">
+    <section class="tq-card" data-testid="account"><h2>Money in the account</h2>
+      {% if account %}<dl class="tq-facts tq-facts--wide">
+        <div><dt>Should be there now</dt><dd class="tq-amount">MWK {{ account.expected|floatformat:0|intcomma }}</dd></div>
+        <div><dt>Last counted, end of {{ account.count.day|date:"j M Y" }}</dt><dd>MWK {{ account.count.balance|floatformat:0|intcomma }}</dd></div>
+        <div><dt>Since then</dt><dd><span class="tq-amount tq-amount--in">+{{ account.in|floatformat:0|intcomma }}</span> in, <span class="tq-amount tq-amount--out">{% if account.out %}−{% endif %}{{ account.out|floatformat:0|intcomma }}</span> out</dd></div></dl>
+        {% if account.before %}{% if account.difference %}<p class="tq-plain">The last count was <strong class="tq-amount--out">MWK {% if account.difference < 0 %}{{ account.short|floatformat:0|intcomma }} short{% else %}{{ account.difference|floatformat:0|intcomma }} over{% endif %}</strong>. It should have been {{ account.should|floatformat:0|intcomma }}. Fees, or money out that nobody recorded, can cause this.</p>{% else %}<p class="tq-plain">The last count agreed exactly.</p>{% endif %}{% endif %}
+      {% else %}<p class="tq-plain">Enter the real balance once. From then on Tenga works out what should be there.</p>{% endif %}
+      {% if can_edit %}<form method="post" class="tq-form" data-single-submit>{% csrf_token %}<input type="hidden" name="action" value="count">
+        <label>Balance, MWK<input name="balance" inputmode="decimal" required></label>
+        <label>At the end of<input type="date" name="day" required max="{{ today|date:'Y-m-d' }}" value="{{ today|date:'Y-m-d' }}"></label>
+        <button class="tq-btn tq-btn--quiet">Save balance</button></form>{% endif %}</section>
+    {% if months %}<section class="tq-card"><h2>By month</h2>
+      <dl class="tq-months">{% for m in months %}<div><dt>{{ m.month|date:"M Y" }}</dt><dd><span class="tq-amount tq-amount--in">+{{ m.in|floatformat:0|intcomma }}</span><span class="tq-amount tq-amount--out">{% if m.out %}−{% endif %}{{ m.out|floatformat:0|intcomma }}</span></dd></div>{% endfor %}</dl></section>{% endif %}
+  </aside></div>
+</div>
+{% endblock %}

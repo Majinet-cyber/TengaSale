@@ -6,7 +6,7 @@ from accounts.security_centre import hq_security
 from django.urls import path
 from django.views.generic import RedirectView
 
-from . import beam_views, views
+from . import beam_views, cash_views, views
 from support.whatsapp_webhook import whatsapp_send_real_test, whatsapp_ticket_reply
 
 urlpatterns = [
@@ -29,6 +29,8 @@ urlpatterns = [
     path("tengasale/hq/commission-entries/", commission_views.hq_commission_entries, name="hq_commission_entries"),
     path("account/role/", role_switch, name="role_switch"),
     path("tengasale/hq/beam/", beam_views.beam_page, name="hq_beam"),
+    path("tengasale/hq/stock-cash/", cash_views.stock_cash, name="hq_stock_cash"),
+    path("tengasale/hq/stock-cash/<int:pk>/", cash_views.cash_out, name="hq_stock_cash_out"),
     path("tengasale/hq/beam/data/", beam_views.beam_data, name="hq_beam_data"),
     path("tengasale/hq/beam/seen/", beam_views.beam_seen, name="hq_beam_seen"),
     path("tengasale/hq/beam/milestones/", beam_views.beam_milestones, name="hq_beam_milestones"),

@@ -5,6 +5,7 @@ import csv
 from datetime import date, timedelta
 
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -89,8 +90,8 @@ def collections(request):
     w = window(request.GET, timezone.localdate(now))
     start, end = w.get("narrow") or (w["start"], w["end"])
     uncounted = UpyaPayment.objects.filter(
-        paid_at__gte=start, paid_at__lt=end, missing_since__isnull=True, contract__review=UpyaContract.REVIEW_REAL).exclude(
-        status__in=UpyaPayment.CONFIRMED_STATUSES)
+        Q(contract__review=UpyaContract.REVIEW_REAL) & ~Q(status__in=UpyaPayment.CONFIRMED_STATUSES) | Q(contract__isnull=True),
+        paid_at__gte=start, paid_at__lt=end, missing_since__isnull=True)
     other = request.GET.get("show") == "other"
     rows = uncounted if other else reporting.payments().filter(paid_at__gte=start, paid_at__lt=end)
     rows = rows.select_related("contract").order_by("-paid_at", "-pk")

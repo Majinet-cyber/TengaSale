@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.21.0",
+      "date": "2026-12-19",
+      "notes": [
+        "New Stock and cash page: record money taken out, what it bought, and see if it is coming back",
+        "Payments show in green with the customer's name, and open the full contract",
+        "Tenga Beam is in the main menu, and HQ pages are plain white"
+      ]
+    },
+    {
       "version": "1.20.0",
       "date": "2026-12-19",
       "notes": [

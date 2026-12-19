@@ -133,6 +133,7 @@ ROUTE_MODULES = [
     (r"^staff_(dashboard|discipline_|document_pdf)|^hq_search ", None),  # a person's own scores, documents and home
     (r"/hq/payments/settings", M.MODULE_SETTINGS),
     (r"/hq/payments/collections|/hq/payments/airtel", (M.MODULE_COLLECTIONS, M.MODULE_PAYMENTS)),
+    (r"^hq_stock_cash", M.MODULE_PAYMENTS),
     (r"^hq_beam_investor", (M.MODULE_INVESTOR, M.MODULE_BEAM)),
     (r"^hq_beam", M.MODULE_BEAM),
     (r"^hq_portfolio_investor_report(_alias)? ", (M.MODULE_INVESTOR, M.MODULE_PORTFOLIO)),

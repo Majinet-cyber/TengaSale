@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Tenga Beam</title>
   <link rel="icon" type="image/png" href="{% static 'images/icon-32.png' %}" sizes="32x32">
-  <link rel="stylesheet" href="{% static 'css/tenga-beam.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'css/tenga-beam.css' %}?v=3">
 </head>
 <body class="beam">
   <header class="beam-top">
@@ -122,6 +122,6 @@
   </main>
 
   <script id="beamConfig" type="application/json">{"dataUrl": "{{ data_url }}", "tv": {% if tv %}true{% else %}false{% endif %}, "rotateSeconds": 20}</script>
-  <script src="{% static 'js/tenga-beam.js' %}?v=2" defer></script>
+  <script src="{% static 'js/tenga-beam.js' %}?v=3" defer></script>
 </body>
 </html>

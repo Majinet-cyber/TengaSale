@@ -27,7 +27,7 @@ class StaffNavigationTests(TestCase):
     def test_hq_bar(self):
         self.login("hq")
         html = self.client.get(reverse("hq_dashboard")).content.decode()
-        self.assertEqual(labels(html), ("HQ", ["Home", "Cases", "Portfolio", "People", "More"]))
+        self.assertEqual(labels(html), ("HQ", ["Home", "Cases", "Portfolio", "Beam", "More"]))
         # Moved destinations live in More, which every HQ page renders.
         for url in (reverse("hq_products"), reverse("device_lock:hq_lock_centre"), reverse("hq_communications")):
             self.assertIn(url, html)

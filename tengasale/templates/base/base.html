@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="{% static 'css/tenga-signal.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-type-system.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.5.6">
-    {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-workspace.css' %}?v=1.5.2" data-testid="hq-workspace-theme">{% endif %}
+    {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-workspace.css' %}?v=1.6.0" data-testid="hq-workspace-theme">{% endif %}
     {% if request.user.is_authenticated %}
     <link rel="stylesheet" href="{% static 'css/tenga-work.css' %}?v=1.2.0">
     <link rel="preload" href="{% static 'fonts/plus-jakarta-sans-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
@@ -205,9 +205,9 @@
                         <i class="bi bi-pie-chart-fill" aria-hidden="true"></i>
                         <span>Portfolio</span>
                     </a>{% endif %}
-                    {% if hq_can.staff_roles %}<a href="{% url 'hq_users' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_users' or current_url == 'hq_user_edit' or current_url == 'hq_role_assignments' %}is-active{% endif %}" {% if current_url == 'hq_users' or current_url == 'hq_user_edit' or current_url == 'hq_role_assignments' %}aria-current="page"{% endif %} data-testid="nav-people">
-                        <i class="bi bi-people-fill" aria-hidden="true"></i>
-                        <span>People</span>
+                    {% if hq_can.beam %}<a href="{% url 'hq_beam' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_beam' %}is-active{% endif %}" {% if current_url == 'hq_beam' %}aria-current="page"{% endif %} data-testid="nav-beam">
+                        <i class="bi bi-broadcast" aria-hidden="true"></i>
+                        <span>Beam</span>
                     </a>{% endif %}
                     <button type="button" class="ts-mobile-role-nav__item" data-hq-more-open aria-controls="hq-more-sheet" aria-expanded="false" data-testid="nav-more">
                         <i class="bi bi-three-dots" aria-hidden="true"></i>

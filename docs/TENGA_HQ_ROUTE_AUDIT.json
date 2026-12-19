@@ -83,6 +83,8 @@
     "hq_simulations",
     "hq_simulations_alias",
     "hq_sms_retry",
+    "hq_stock_cash",
+    "hq_stock_cash_out",
     "hq_staff_documents",
     "hq_staff_documents_alias",
     "hq_staff_payouts",

@@ -2,7 +2,7 @@
 {% load static humanize %}
 
 {% block page_title %}{{ c.contract_number }} · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.7.0">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.8.0">{% endblock %}
 
 {% block content %}
 <div class="tq" data-testid="contract">
@@ -23,7 +23,7 @@
     <div><dt>Sold by</dt><dd>{{ c.agent_name|default:"Not recorded" }}{% if application %}<br><a href="{% url 'hq_application_detail' application.pk %}">Tenga application</a>{% endif %}</dd></div></dl></section>
   <h2>Payments</h2>
   <div class="tq-list">{% for p in payments %}<div class="tq-row"><span class="tq-row__main"><strong>{{ p.paid_at|date:"j M Y, H:i" }}</strong><span>{% if p.is_down_payment %}Deposit · {% endif %}{{ p.operator|default:p.payment_type|default:"Payment" }}{% if p.transaction_id %} · {{ p.transaction_id }}{% endif %}</span></span>
-      <span class="tq-row__side"><span class="tq-amount">MWK {{ p.amount|floatformat:0|intcomma }}</span>{% if not p.counted %}<span class="tq-tag tq-tag--pending">{{ p.status|title }}, not counted</span>{% endif %}</span></div>
+      <span class="tq-row__side"><span class="tq-amount{% if p.counted %} tq-amount--in{% endif %}">{% if p.counted %}+{% endif %}{{ p.amount|floatformat:0|intcomma }}</span>{% if not p.counted %}<span class="tq-tag tq-tag--pending">{{ p.status|title }}, not counted</span>{% endif %}</span></div>
     {% empty %}<p class="tq-row tq-muted">No payments in Upya.</p>{% endfor %}</div>
   <h2>Due dates</h2>
   <div class="tq-list">{% for d in due %}<div class="tq-row"><span class="tq-row__main"><strong>{{ d.due_at|date:"j M Y" }}</strong><span>MWK {{ d.paid_amount|default:0|floatformat:0|intcomma }} paid of {{ d.amount|default:0|floatformat:0|intcomma }}</span></span>

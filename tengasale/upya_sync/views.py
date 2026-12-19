@@ -180,6 +180,8 @@ def test_connection(request):
 
 @hq_required
 def integration_health(request):
+    from portal.models import PaymentContract
+
     refresh_if_due()
     fresh = freshness()
     recent_runs = UpyaSyncRun.objects.select_related("triggered_by")[:12]
@@ -204,9 +206,33 @@ def integration_health(request):
         "runs": recent_runs,
         "deliveries": deliveries,
         "discrepancies": discrepancies,
+        "taken_out": PaymentContract.everything.filter(archived_at__isnull=False).order_by("-archived_at")[:50],
         "webhook_url": request.build_absolute_uri("/integrations/upya/webhook/"),
     }
     return render(request, "upya_sync/health.html", context)
+
+
+@hq_required(sensitive=True)
+@require_POST
+def not_in_upya(request):
+    """Take a contract Upya does not have out of Tenga, or put one back."""
+    from portal.models import PaymentContract
+    from portal.retire import CannotRetire, put_back, retire
+
+    raw = request.POST.get("contract", "")
+    contract = PaymentContract.everything.filter(pk=raw if raw.isascii() and raw.isdecimal() and len(raw) < 18 else 0).first()
+    if contract is None:
+        messages.error(request, "That contract was not found.")
+    elif request.POST.get("action") == "put_back":
+        put_back(contract, request.user)
+        messages.success(request, f"{contract.contract_number} is back in Tenga.")
+    else:
+        try:
+            retire(contract, request.user)
+            messages.success(request, f"{contract.contract_number} is out of Tenga. You can put it back below.")
+        except CannotRetire as e:
+            messages.error(request, f"{contract.contract_number}: {e}")
+    return redirect("upya_health")
 
 
 @hq_required(sensitive=True)
