@@ -460,7 +460,7 @@
           <div class="doc-recipient-block">
             <div class="label">Recipient</div>
             <div class="value">{{ cust_name }}</div>
-            <div style="font-size:11px;color:#64748b;margin-top:2px;">NID: {{ cust_nid }} &nbsp;·&nbsp; Phone: +265 {{ cust_phone }}</div>
+            <div style="font-size:11px;color:#64748b;margin-top:2px;">NID: {{ cust_nid }} &nbsp;·&nbsp; Phone: {{ cust_phone|mw_phone }}</div>
           </div>
 
           <div class="doc-details-grid">
@@ -580,7 +580,7 @@
           <h3>Financing Contract Summary</h3>
           <p><strong>Customer:</strong> {{ cust_name }}<br>
           <strong>National ID:</strong> {{ cust_nid }}<br>
-          <strong>Phone:</strong> +265 {{ cust_phone }}<br>
+          <strong>Phone:</strong> {{ cust_phone|mw_phone }}<br>
           <strong>Device:</strong> {{ device_model }}<br>
           <strong>IMEI:</strong> {{ imei }}<br>
           <strong>Contract No.:</strong> {{ contract_ref }}<br>

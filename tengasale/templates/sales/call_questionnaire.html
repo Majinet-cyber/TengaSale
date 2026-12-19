@@ -145,7 +145,7 @@
 
     <section class="call-step">
       <h2 class="call-step-title">Step 0: Recording Consent</h2>
-      <p class="call-prompt">Hi, I'm calling from TengaSale. Before we start, please note we will record this call for quality, verification, and dispute-resolution purposes.</p>
+      <p class="call-prompt">Hi, I'm calling from Tenga. Before we start, please note we will record this call for quality, verification, and dispute-resolution purposes.</p>
       <p class="call-guideline">Statement, not a question. Customer may object if they do not wish to proceed.</p>
       <label class="call-checkbox-row">
         {{ form.recording_consent_acknowledged }}
@@ -217,10 +217,10 @@
 
     <section class="call-step">
       <h2 class="call-step-title">Step 5: Understands how to pay</h2>
-      <p class="call-prompt">Tell me how you make payments to TengaSale.</p>
+      <p class="call-prompt">Tell me how you make payments to Tenga.</p>
       <p class="call-guideline">Do not immediately supply the answer if they struggle - that is the signal.</p>
       <div class="call-details">
-        <span class="fact-pill">Payment options: Pay through the TengaSale customer payment page, approved mobile money channel, or merchant-assisted payment where allowed.</span>
+        <span class="fact-pill">Payment options: Pay through the Tenga customer payment page, approved mobile money channel, or merchant-assisted payment where allowed.</span>
       </div>
       <label class="score-option score-option-danger"><input type="radio" name="payment_understanding_score" value="1" {% if questionnaire.payment_understanding_score == 1 %}checked{% endif %}><strong>1 - Could not explain payment methods; had not been trained on how to pay at all. Recommend Reject.</strong></label>
       <label class="score-option score-option-warning"><input type="radio" name="payment_understanding_score" value="2" {% if questionnaire.payment_understanding_score == 2 %}checked{% endif %}><strong>2 - Knew one payment method, had some idea of how to pay, not confident they will remember on their own.</strong></label>

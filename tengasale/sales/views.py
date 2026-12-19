@@ -56,6 +56,7 @@ from core.view_safety import safe_page
 from earnings.models import ManagerPayout, MerchantPayout, Wallet, WalletTransaction
 from earnings.security import earnings_lock_required
 from rewards.models import SpinReward, SpinWallet
+from .call_hints import call_hints
 from .evidence import evidence
 from .review_progress import next_review_stage
 
@@ -844,6 +845,7 @@ def sales_customer_call(request, app_id):
     questionnaire, _created = CustomerCallQuestionnaire.objects.get_or_create(application=app)
     return render(request, "sales/customer_call.html", {
         "page_heading": "Customer Call",
+        **call_hints(app),
         "app": app, "review": review, "step": 4, "total_steps": 6,
         "call_recordings": call_recordings,
         "questionnaire": questionnaire,
@@ -928,8 +930,16 @@ def sales_income_check(request, app_id):
             setattr(review, field, bool_from_post(request, field))
         review.save(update_fields=[*income_fields, "updated_at"])
         return redirect("sales_final_review", app_id=app.id)
+    from applications.income_bands import band_label
+    from core.templatetags.ts_filters import format_mwk, mw_phone
+    left_over = monthly_income - monthly_payment if monthly_income and monthly_payment else None
+    contact = " · ".join(x for x in (app.proof_contact_name, mw_phone(app.proof_contact_phone) if app.proof_contact_phone else "") if x)
     return render(request, "sales/income_check.html", {
         "page_heading": "Income Check",
+        "income_band_label": band_label(app.income_band) or app.income_band,
+        "left_over": left_over,
+        "income_source_hint": f"Stated: {app.occupation or 'work not recorded'}, {format_mwk(monthly_income) if monthly_income else 'income not recorded'} a month",
+        "income_contact_hint": f"Contact: {contact}" if contact else "No income contact recorded on this application",
         "app": app,
         "review": review,
         "step": 5,
@@ -1705,8 +1715,12 @@ def sales_guarantor_call(request, app_id):
         _save_call_recording(request, app, CallEvidence.STAGE_GUARANTOR_CALL)
         return redirect("sales_income_check", app_id=app.id)
     call_evidence = app.call_evidence.filter(stage=CallEvidence.STAGE_GUARANTOR_CALL).first()
+    place = ", ".join(x for x in (app.precise_location, app.traditional_authority, app.district) if x)
     return render(request, "sales/guarantor_call.html", {
         "page_heading": "Guarantor Call",
+        "kin_hint": (f"{app.next_of_kin_1_name}, {app.next_of_kin_1_relationship}" if app.next_of_kin_1_relationship
+                     else app.next_of_kin_1_name) or "No next of kin recorded on this application",
+        "place_hint": f"Application says: {place}" if place else "No address recorded on this application",
         "app": app,
         "review": review,
         "step": 5,

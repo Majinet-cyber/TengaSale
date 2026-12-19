@@ -1,5 +1,5 @@
 {% extends "base/base.html" %}
-{% load static %}
+{% load static ts_filters %}
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/tengasale.css' %}">
@@ -10,11 +10,11 @@
     <section class="uw-card">
         <h2>Customer</h2>
         <div class="review-field"><div class="review-field__copy"><span class="review-field__label">Full Name</span><strong class="review-field__value">{{ app.customer_name|default:"Not captured" }}</strong></div></div>
-        <div class="review-field"><div class="review-field__copy"><span class="review-field__label">Phone</span><strong class="review-field__value">{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Not captured{% endif %}</strong></div></div>
-        <div class="review-field"><div class="review-field__copy"><span class="review-field__label">Secondary Phone</span><strong class="review-field__value">{% if app.next_of_kin_1_phone %}+265 {{ app.next_of_kin_1_phone }}{% else %}Not captured{% endif %}</strong></div></div>
+        <div class="review-field"><div class="review-field__copy"><span class="review-field__label">Phone</span><strong class="review-field__value">{% if app.customer_phone %}{{ app.customer_phone|mw_phone }}{% else %}Not captured{% endif %}</strong></div></div>
+        <div class="review-field"><div class="review-field__copy"><span class="review-field__label">Secondary Phone</span><strong class="review-field__value">{% if app.next_of_kin_1_phone %}{{ app.next_of_kin_1_phone|mw_phone }}{% else %}Not captured{% endif %}</strong></div></div>
         <div class="uw-call-row">
-            {% if app.customer_phone %}<a class="btn" href="tel:+265{{ app.customer_phone }}">CALL PRIMARY</a>{% endif %}
-            {% if app.next_of_kin_1_phone %}<a class="btn btn-outline" href="tel:+265{{ app.next_of_kin_1_phone }}">CALL SECONDARY</a>{% endif %}
+            {% if app.customer_phone %}<a class="btn" href="tel:{{ app.customer_phone|mw_tel }}">CALL PRIMARY</a>{% endif %}
+            {% if app.next_of_kin_1_phone %}<a class="btn btn-outline" href="tel:{{ app.next_of_kin_1_phone|mw_tel }}">CALL SECONDARY</a>{% endif %}
         </div>
     </section>
 

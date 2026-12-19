@@ -269,3 +269,5 @@ body.tc-clean .application-flow-page .kyc-review-submit-row > a.outline { width:
 .tc-brief__list--concern li::marker { color:var(--tf-orange,#ff6a13); }
 .tc-brief__list--stop { color:#a61b1b; font-weight:500; }
 .tc-brief__ok { margin:4px 0 0; color:#1f6b45; font-size:15px; }
+body.tc-clean .ts-yn-group .ts-yn-hint { color:#141414 !important; font-weight:600 !important; font-size:15px !important; font-style:normal !important; margin-top:4px; }
+body.tc-clean .tc-plain { margin:10px 0 0; padding:10px 12px; background:#f6f6f6; border-radius:10px; font-size:15px; color:#141414; line-height:1.45; }

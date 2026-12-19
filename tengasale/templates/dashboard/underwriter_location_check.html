@@ -1,5 +1,5 @@
 {% extends "base/base.html" %}
-{% load static %}
+{% load static ts_filters %}
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/tengasale.css' %}">
@@ -45,7 +45,7 @@
         {% include "dashboard/partials/review_field.html" with field_name="next_of_kin_1_relationship" section="Location" label="Relationship" value=app.next_of_kin_1_relationship correction=corrections.next_of_kin_1_relationship %}
         <div class="uw-call-row">
             {% if app.next_of_kin_1_phone %}
-                <a class="btn" href="tel:+265{{ app.next_of_kin_1_phone }}">CALL NEIGHBOUR</a>
+                <a class="btn" href="tel:{{ app.next_of_kin_1_phone|mw_tel }}">CALL NEIGHBOUR</a>
             {% else %}
                 <span class="btn btn-outline disabled">NO NEIGHBOUR PHONE</span>
             {% endif %}

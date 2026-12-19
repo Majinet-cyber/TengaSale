@@ -1,5 +1,5 @@
 {% extends "base/base.html" %}
-{% load static %}
+{% load static ts_filters %}
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/tengasale.css' %}">
@@ -45,12 +45,12 @@
         {% include "dashboard/partials/review_field.html" with field_name="next_of_kin_2_relationship" section="Contacts" label="Relationship" value=app.next_of_kin_2_relationship correction=corrections.next_of_kin_2_relationship %}
         <div class="uw-call-row">
             {% if app.proof_contact_phone %}
-                <a class="btn" href="tel:+265{{ app.proof_contact_phone }}">CALL EMPLOYER</a>
+                <a class="btn" href="tel:{{ app.proof_contact_phone|mw_tel }}">CALL EMPLOYER</a>
             {% else %}
                 <span class="btn btn-outline disabled">NO EMPLOYER PHONE</span>
             {% endif %}
             {% if app.next_of_kin_2_phone %}
-                <a class="btn btn-outline" href="tel:+265{{ app.next_of_kin_2_phone }}">CALL GUARANTOR</a>
+                <a class="btn btn-outline" href="tel:{{ app.next_of_kin_2_phone|mw_tel }}">CALL GUARANTOR</a>
             {% endif %}
         </div>
     </section>

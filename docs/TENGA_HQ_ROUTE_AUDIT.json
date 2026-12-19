@@ -8,6 +8,8 @@
     "hq_audit_trail",
     "hq_auto_approval",
     "hq_auto_approval_alias",
+    "hq_beam",
+    "hq_beam_data",
     "hq_call_recording_qc",
     "hq_call_recording_qc_action",
     "hq_call_recording_qc_alias",

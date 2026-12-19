@@ -45,7 +45,7 @@
   <h2>Customer</h2>
   <dl class="tf-card tf-facts">
     <div><dt>National ID</dt><dd class="tf-mono">{{ app.national_id|default:"Not captured" }}</dd></div>
-    <div><dt>Phone</dt><dd>{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Phone</dt><dd>{% if app.customer_phone %}{{ app.customer_phone|mw_phone }}{% else %}Not captured{% endif %}</dd></div>
     <div><dt>Occupation</dt><dd>{{ app.occupation|default:"Not captured" }}</dd></div>
     <div><dt>Income band</dt><dd>{{ app.income_band|default:"Not captured" }}</dd></div>
     <div><dt>Monthly income</dt><dd>{% if app.exact_monthly_income %}{{ app.exact_monthly_income|mwk }}{% else %}Not captured{% endif %}</dd></div>
@@ -66,10 +66,10 @@
 
   <h2>Next of kin and proof of income</h2>
   <dl class="tf-card tf-facts">
-    <div><dt>Next of kin 1</dt><dd>{% if app.next_of_kin_1_name %}{{ app.next_of_kin_1_name }}{% if app.next_of_kin_1_relationship %} ({{ app.next_of_kin_1_relationship }}){% endif %}{% if app.next_of_kin_1_phone %}<br>+265 {{ app.next_of_kin_1_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
-    <div><dt>Next of kin 2</dt><dd>{% if app.next_of_kin_2_name %}{{ app.next_of_kin_2_name }}{% if app.next_of_kin_2_relationship %} ({{ app.next_of_kin_2_relationship }}){% endif %}{% if app.next_of_kin_2_phone %}<br>+265 {{ app.next_of_kin_2_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Next of kin 1</dt><dd>{% if app.next_of_kin_1_name %}{{ app.next_of_kin_1_name }}{% if app.next_of_kin_1_relationship %} ({{ app.next_of_kin_1_relationship }}){% endif %}{% if app.next_of_kin_1_phone %}<br>{{ app.next_of_kin_1_phone|mw_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Next of kin 2</dt><dd>{% if app.next_of_kin_2_name %}{{ app.next_of_kin_2_name }}{% if app.next_of_kin_2_relationship %} ({{ app.next_of_kin_2_relationship }}){% endif %}{% if app.next_of_kin_2_phone %}<br>{{ app.next_of_kin_2_phone|mw_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
     <div><dt>Proof of income</dt><dd>{{ app.proof_of_income_type|default:"Not captured" }}</dd></div>
-    <div><dt>Proof contact</dt><dd>{% if app.proof_contact_name %}{{ app.proof_contact_name }}{% if app.proof_contact_phone %}<br>+265 {{ app.proof_contact_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
+    <div><dt>Proof contact</dt><dd>{% if app.proof_contact_name %}{{ app.proof_contact_name }}{% if app.proof_contact_phone %}<br>{{ app.proof_contact_phone|mw_phone }}{% endif %}{% else %}Not captured{% endif %}</dd></div>
   </dl>
 
   <h2>Review</h2>

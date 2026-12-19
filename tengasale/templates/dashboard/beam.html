@@ -1,0 +1,128 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-mode="{% if tv %}tv{% else %}desk{% endif %}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Tenga Beam</title>
+  <link rel="icon" type="image/png" href="{% static 'images/icon-32.png' %}" sizes="32x32">
+  <link rel="stylesheet" href="{% static 'css/tenga-beam.css' %}?v=1">
+</head>
+<body class="beam">
+  <header class="beam-top">
+    <div class="beam-brand"><span class="beam-dot" aria-hidden="true"></span>Tenga <strong>Beam</strong></div>
+    <div class="beam-meta">
+      <span id="beamDate"></span>
+      <span class="beam-country" title="Only Malawi is live">Malawi · MWK</span>
+      <span class="beam-live" id="beamLive" data-state="wait" role="status" aria-live="polite">Connecting…</span>
+    </div>
+    <nav class="beam-controls" aria-label="Beam controls">
+      <div class="beam-tabs" role="tablist" aria-label="Screens">
+        {% for key, label in screens %}<button type="button" role="tab" data-screen="{{ key }}" aria-selected="false">{{ label }}</button>{% endfor %}
+      </div>
+      <button type="button" class="beam-btn" id="beamPause" hidden>Pause</button>
+      <button type="button" class="beam-btn" id="beamTheme">Light</button>
+      {% if tv %}<a class="beam-btn" href="?">Desk view</a>{% else %}<a class="beam-btn" href="?mode=tv">TV mode</a>{% endif %}
+      <a class="beam-btn beam-btn--quiet" href="{% url 'hq_dashboard' %}">HQ</a>
+    </nav>
+  </header>
+  <div class="beam-rotation" id="beamRotation" hidden><span></span></div>
+
+  <main class="beam-main" id="beamMain">
+    <section class="beam-screen" data-screen="overview" aria-label="Executive overview">
+      <h2>Executive overview</h2>
+      <div class="beam-grid beam-grid--hero">
+        <div class="tile tile--hero" data-metric="finance.cash_today" data-label="Cash collected today"></div>
+        <div class="tile tile--hero" data-metric="finance.outstanding" data-label="Outstanding balance"></div>
+        <div class="tile tile--hero" data-metric="risk.par_30" data-label="PAR 30" data-bad="5"></div>
+        <div class="tile tile--hero" data-metric="contracts.active_contracts" data-label="Active contracts"></div>
+      </div>
+      <div class="beam-grid">
+        <div class="tile" data-metric="contracts.applications_today" data-label="Applications today"></div>
+        <div class="tile" data-metric="contracts.awaiting_review" data-label="Waiting for review"></div>
+        <div class="tile" data-metric="contracts.activated_today" data-label="Activated today"></div>
+        <div class="tile" data-metric="finance.collection_efficiency" data-label="Collection efficiency today"></div>
+      </div>
+      <div class="beam-chart" data-chart="hourly" aria-label="Applications and activations by hour today"></div>
+    </section>
+
+    <section class="beam-screen" data-screen="cash" aria-label="Collections and cash">
+      <h2>Collections and cash</h2>
+      <div class="beam-grid">
+        <div class="tile tile--hero" data-metric="finance.cash_today" data-label="Cash collected today"></div>
+        <div class="tile" data-metric="finance.repayments_today" data-label="Repayments today"></div>
+        <div class="tile" data-metric="finance.deposits_today" data-label="Deposits today"></div>
+        <div class="tile" data-metric="finance.expected_today" data-label="Expected today"></div>
+        <div class="tile" data-metric="finance.collection_efficiency" data-label="Collection efficiency"></div>
+        <div class="tile" data-metric="finance.cash_week" data-label="Last 7 days"></div>
+        <div class="tile" data-metric="finance.cash_month" data-label="This month"></div>
+        <div class="tile" data-metric="finance.capital_deployed" data-label="Phones financed (cash price)"></div>
+        <div class="tile" data-metric="finance.commissions_month" data-label="Commissions this month"></div>
+      </div>
+      <p class="beam-note">Collections are customer money received. They are not profit.</p>
+    </section>
+
+    <section class="beam-screen" data-screen="contracts" aria-label="Contracts and underwriting">
+      <h2>Contracts and underwriting</h2>
+      <div class="beam-grid">
+        <div class="tile" data-metric="contracts.applications_today" data-label="Applications today"></div>
+        <div class="tile" data-metric="contracts.awaiting_review" data-label="Waiting for review"></div>
+        <div class="tile" data-metric="contracts.in_review" data-label="Being reviewed"></div>
+        <div class="tile" data-metric="contracts.approved_today" data-label="Approved today"></div>
+        <div class="tile" data-metric="contracts.rejected_today" data-label="Rejected today"></div>
+        <div class="tile" data-metric="contracts.activated_today" data-label="Activated today"></div>
+        <div class="tile" data-metric="contracts.approval_rate_30d" data-label="Approval rate, 30 days"></div>
+        <div class="tile" data-metric="contracts.turnaround_30d" data-label="Median review time, 30 days"></div>
+        <div class="tile" data-metric="contracts.average_contract_value" data-label="Average contract, 30 days"></div>
+        <div class="tile" data-metric="contracts.completed_contracts" data-label="Contracts fully paid"></div>
+      </div>
+      <div class="beam-chart" data-chart="hourly" aria-label="Applications and activations by hour today"></div>
+    </section>
+
+    <section class="beam-screen" data-screen="risk" aria-label="Portfolio and risk">
+      <h2>Portfolio and risk</h2>
+      <div class="beam-grid">
+        <div class="tile tile--hero" data-metric="risk.par_7" data-label="PAR 7" data-bad="10"></div>
+        <div class="tile tile--hero" data-metric="risk.par_30" data-label="PAR 30" data-bad="5"></div>
+        <div class="tile tile--hero" data-metric="risk.par_90" data-label="PAR 90" data-bad="2"></div>
+        <div class="tile" data-metric="risk.overdue_balance" data-label="Overdue balance"></div>
+        <div class="tile" data-metric="risk.defaulted" data-label="Defaulted contracts"></div>
+        <div class="tile" data-metric="risk.locked_devices" data-label="Phones locked"></div>
+      </div>
+      <div class="beam-table-wrap">
+        <table class="beam-table" id="beamDistricts">
+          <caption>Outstanding balance by district (top 8)</caption>
+          <thead><tr><th scope="col">District</th><th scope="col">Contracts</th><th scope="col">Outstanding</th><th scope="col">PAR 30</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="beam-screen" data-screen="operations" aria-label="Operations and health">
+      <h2>Operations and health</h2>
+      <div class="beam-grid">
+        <div class="tile" data-metric="operations.oldest_waiting" data-label="Oldest application waiting"></div>
+        <div class="tile" data-metric="operations.payments_stuck" data-label="Payments stuck over 30 min" data-bad="1"></div>
+        <div class="tile" data-metric="operations.upya_attention" data-label="Upya transfers needing attention" data-bad="1"></div>
+        <div class="tile" data-metric="operations.sms_failed_24h" data-label="Texts failed, 24 hours" data-bad="1"></div>
+        <div class="tile" data-metric="operations.failed_sign_ins_1h" data-label="Failed sign-ins, last hour" data-bad="10"></div>
+        <div class="tile tile--text" id="beamLastPayment"><span class="tile__label">Last confirmed payment</span><span class="tile__value">—</span></div>
+      </div>
+      <div class="beam-unavailable">
+        <h3>Not tracked yet</h3>
+        <ul>{% for label, reason in not_available %}<li><strong>{{ label }}</strong> {{ reason }}</li>{% endfor %}</ul>
+      </div>
+    </section>
+
+    {% if not tv %}
+    <details class="beam-how">
+      <summary>How every figure is worked out</summary>
+      <dl>{% for key, how in definitions.items %}<dt>{{ key }}</dt><dd>{{ how }}</dd>{% endfor %}</dl>
+    </details>
+    {% endif %}
+  </main>
+
+  <script id="beamConfig" type="application/json">{"dataUrl": "{% url 'hq_beam_data' %}", "tv": {% if tv %}true{% else %}false{% endif %}, "rotateSeconds": 20}</script>
+  <script src="{% static 'js/tenga-beam.js' %}?v=1" defer></script>
+</body>
+</html>

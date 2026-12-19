@@ -1196,15 +1196,15 @@ class ApplicationDetailDataTests(ApplicationTestCase):
         self.assertEqual(response.status_code, 200)
         for value in [
             "Mary Banda",
-            "+265 991111111",
+            "+265991111111",
             "Family",
             "Peter Phiri",
-            "+265 992222222",
+            "+265992222222",
             "Friend",
             "Runs a grocery stall",
             "MoMo",
             "Airtel Agent",
-            "+265 993333333",
+            "+265993333333",
             "Customer signature",
             "Yes",
         ]:

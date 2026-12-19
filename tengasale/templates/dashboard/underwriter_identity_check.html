@@ -29,7 +29,7 @@
             <div class="review-field__copy">
                 <span class="review-field__label">Phone</span>
                 {% if app.customer_phone %}
-                    <a href="tel:+265{{ app.customer_phone }}" style="color:var(--orange);font-weight:700;text-decoration:none;">+265 {{ app.customer_phone }}</a>
+                    <a href="tel:{{ app.customer_phone|mw_tel }}" style="color:var(--orange);font-weight:700;text-decoration:none;">{{ app.customer_phone|mw_phone }}</a>
                 {% else %}
                     <strong class="review-field__value">Not captured</strong>
                 {% endif %}

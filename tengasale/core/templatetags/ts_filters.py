@@ -280,3 +280,36 @@ def mwk_axis(value):
             text = f"{value / size:.1f}".rstrip("0").rstrip(".")
             return f"{text}{suffix}"
     return f"{value:.0f}"
+
+
+def _mw_local9(value):
+    """The 9-digit Malawi number (990870616) from any stored form, or "" if it is not one."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if digits.startswith("265") and len(digits) == 12:
+        digits = digits[3:]
+    elif digits.startswith("0") and len(digits) == 10:
+        digits = digits[1:]
+    return digits if len(digits) == 9 else ""
+
+
+@register.filter(name="mw_phone")
+def mw_phone(value):
+    """Display a Malawi number as +265990870616. Anything unrecognised is shown as stored."""
+    local = _mw_local9(value)
+    if local:
+        return f"+265{local}"
+    return str(value or "").strip() or "Not captured"
+
+
+@register.filter(name="mw_tel")
+def mw_tel(value):
+    """Dialable form for tel: links: +265990870616 (empty if not a Malawi number)."""
+    local = _mw_local9(value)
+    return f"+265{local}" if local else ""
+
+
+@register.filter(name="mw_wa")
+def mw_wa(value):
+    """WhatsApp wa.me form: 265990870616 (empty if not a Malawi number)."""
+    local = _mw_local9(value)
+    return f"265{local}" if local else ""

@@ -46,7 +46,7 @@
     <h2 class="readonly-detail-section-title">Customer & Application</h2>
     <div class="readonly-detail-row"><span>Customer</span><strong>{{ app.customer_name|default:"Not captured" }}</strong></div>
     <div class="readonly-detail-row"><span>National ID</span><strong>{{ app.national_id|default:"Not captured" }}</strong></div>
-    <div class="readonly-detail-row"><span>Phone</span><strong>{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Not captured{% endif %}</strong></div>
+    <div class="readonly-detail-row"><span>Phone</span><strong>{% if app.customer_phone %}{{ app.customer_phone|mw_phone }}{% else %}Not captured{% endif %}</strong></div>
     <div class="readonly-detail-row"><span>Submitted by</span><strong>{{ app.created_by.get_full_name|default:app.created_by.username }}</strong></div>
     <div class="readonly-detail-row"><span>Submitted at</span><strong>{{ app.submitted_at|date:"Y/m/d, H:i"|default:"Not submitted" }}</strong></div>
     <div class="readonly-detail-row"><span>Underwriter</span><strong>{% if app.reviewed_by %}{{ app.reviewed_by.get_full_name|default:app.reviewed_by.username }}{% elif app.claimed_by %}{{ app.claimed_by.get_full_name|default:app.claimed_by.username }}{% else %}Not assigned{% endif %}</strong></div>

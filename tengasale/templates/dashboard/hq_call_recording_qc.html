@@ -98,7 +98,7 @@
       </div>
 
       <div class="qc-facts">
-        <div class="qc-fact"><span>Customer Phone</span><strong>+265 {{ recording.application.customer_phone }}</strong></div>
+        <div class="qc-fact"><span>Customer Phone</span><strong>{{ recording.application.customer_phone|mw_phone }}</strong></div>
         <div class="qc-fact"><span>National ID</span><strong>{{ recording.application.national_id|default:"Not captured" }}</strong></div>
         <div class="qc-fact"><span>Device</span><strong>{{ recording.application.deal|default:"No deal" }}</strong></div>
         <div class="qc-fact"><span>Deposit</span><strong>{{ recording.application.calculated_deposit_amount|mwk }}</strong></div>

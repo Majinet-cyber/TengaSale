@@ -17,7 +17,7 @@
   <p class="tc-check__lead">Read each line to the customer. Tap the edit icon to change anything before they sign.</p>
   <ul class="tc-check__rows">
     <li class="tc-check__row">
-      <div><span>Customer</span><strong>{{ app.customer_name|default:"Not captured" }}</strong><small>{% if app.customer_phone %}+265 {{ app.customer_phone }}{% else %}Phone not captured{% endif %}{% if app.national_id %} · ID {{ app.national_id }}{% endif %}</small></div>
+      <div><span>Customer</span><strong>{{ app.customer_name|default:"Not captured" }}</strong><small>{% if app.customer_phone %}{{ app.customer_phone|mw_phone }}{% else %}Phone not captured{% endif %}{% if app.national_id %} · ID {{ app.national_id }}{% endif %}</small></div>
       {% if not app.signature_image %}<a class="tc-check__edit" href="{% url 'edit_customer_details' app.id %}" aria-label="Edit customer details">{% include "partials/icon_edit.html" with size=26 %}</a>{% endif %}
     </li>
     <li class="tc-check__row">

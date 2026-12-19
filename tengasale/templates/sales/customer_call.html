@@ -9,7 +9,7 @@
 
   {% include "sales/_step_bar.html" with step=step total_steps=total_steps %}
 
-  <p class="ts-section-desc">Call the customer and verify they understand their TengaSale financing obligations.</p>
+  <p class="ts-section-desc">Call the customer and check they understand their Tenga plan. Read each figure below to them.</p>
 
   {# ── Customer Details Card ───────────────────────────────────── #}
   <div class="ts-review-card ts-mb-8">
@@ -18,7 +18,7 @@
       Customer Details
     </div>
     <div class="ts-review-row"><span>Name</span><strong>{{ app.customer_name }}</strong></div>
-    <div class="ts-review-row"><span>Phone</span><strong>+265 {{ app.customer_phone }}</strong></div>
+    <div class="ts-review-row"><span>Phone</span><strong>{{ app.customer_phone|mw_phone }}</strong></div>
     {% if app.deal %}
     <div class="ts-review-row"><span>Deposit</span><strong class="ts-money">{% if app.calculated_deposit_amount %}{{ app.calculated_deposit_amount|mwk }}{% else %}Not set{% endif %}</strong></div>
     <div class="ts-review-row"><span>Monthly</span><strong class="ts-money">{% if app.calculated_monthly_payment %}{{ app.calculated_monthly_payment|mwk }}{% else %}Not set{% endif %}</strong></div>
@@ -29,28 +29,28 @@
   {# ── Call Actions ─────────────────────────────────────────────── #}
   <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;">
     {% if app.customer_phone %}
-    <a href="tel:+265{{ app.customer_phone }}" class="action-btn-large primary">
+    <a href="tel:{{ app.customer_phone|mw_tel }}" class="action-btn-large primary">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.62 3.45 2 2 0 0 1 3.59 1.27h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.96a16 16 0 0 0 6 6l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16z"/>
       </svg>
-      <span class="btn-label">Call Customer — +265 {{ app.customer_phone }}</span>
+      <span class="btn-label">Call customer · {{ app.customer_phone|mw_phone }}</span>
     </a>
-    <a href="https://wa.me/265{{ app.customer_phone }}" class="action-btn-large whatsapp" target="_blank" rel="noopener">
+    <a href="https://wa.me/{{ app.customer_phone|mw_wa }}" class="action-btn-large whatsapp" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
         <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.33 4.96L2.05 22l5.25-1.38a9.93 9.93 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.86 9.86 0 0 0 12.04 2Z"/>
       </svg>
-      <span class="btn-label">WhatsApp Customer</span>
+      <span class="btn-label">WhatsApp customer</span>
     </a>
     {% endif %}
   </div>
 
   {# ── Call Script ──────────────────────────────────────────────── #}
   <div class="ts-call-script ts-mb-8">
-    <div class="ts-call-script__label">Suggested Introduction Script</div>
+    <div class="ts-call-script__label">Suggested introduction</div>
     <p class="ts-call-script__text">
-      "Hi {{ app.customer_name }}, I am {{ request.user.get_full_name|default:request.user.username }} calling from TengaSale.
+      "Hi {{ app.customer_name }}, I am {% if request.user.first_name %}{{ request.user.first_name }} {% endif %}calling from Tenga.
       Before we start, please note this call may be recorded for quality and compliance verification.
-      I am reviewing your phone-financing application and would like to confirm that you understand your TengaSale contract."
+      I am reviewing your phone-financing application and would like to confirm that you understand your Tenga contract."
     </p>
   </div>
 
@@ -75,7 +75,7 @@
     <div class="ts-call-section-grid ts-mt-8">
       <div class="ts-call-section-card">
         <strong>Primary Phone</strong>
-        <p>+265 {{ app.customer_phone|default:"Not captured" }}</p>
+        <p>{{ app.customer_phone|mw_phone }}</p>
       </div>
       <div class="ts-call-section-card">
         <strong>Consent</strong>
@@ -139,15 +139,15 @@
     <div class="ts-review-card">
       <div class="ts-review-card__title">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        Call Checklist
+        On the call
       </div>
       {% include "sales/_yes_no.html" with field_name="customer_spoken" label="Did you speak to the customer?" current_value=review.customer_spoken %}
-      {% include "sales/_yes_no.html" with field_name="customer_intro_done" label="Did you introduce TengaSale and explain the financing?" current_value=review.customer_intro_done %}
+      {% include "sales/_yes_no.html" with field_name="customer_intro_done" label="Did you introduce Tenga and explain the plan?" current_value=review.customer_intro_done %}
       {% include "sales/_yes_no.html" with field_name="customer_confirmed_application" label="Did the customer confirm they applied for themselves?" current_value=review.customer_confirmed_application %}
-      {% include "sales/_yes_no.html" with field_name="customer_confirmed_device" label="Did the customer confirm the chosen device?" current_value=review.customer_confirmed_device %}
-      {% include "sales/_yes_no.html" with field_name="customer_confirmed_deposit" label="Did the customer understand and confirm the deposit amount?" current_value=review.customer_confirmed_deposit %}
-      {% include "sales/_yes_no.html" with field_name="customer_confirmed_repayment" label="Did the customer understand the daily/monthly repayment?" current_value=review.customer_confirmed_repayment %}
-      {% include "sales/_yes_no.html" with field_name="customer_understands_direct_payment" label="Did the customer understand payments must be made directly to TengaSale?" current_value=review.customer_understands_direct_payment %}
+      {% include "sales/_yes_no.html" with field_name="customer_confirmed_device" label="Did the customer confirm the chosen phone?" hint=device_hint current_value=review.customer_confirmed_device %}
+      {% include "sales/_yes_no.html" with field_name="customer_confirmed_deposit" label="Did the customer confirm the deposit?" hint=deposit_hint current_value=review.customer_confirmed_deposit %}
+      {% include "sales/_yes_no.html" with field_name="customer_confirmed_repayment" label="Did the customer understand the payments?" hint=payment_hint current_value=review.customer_confirmed_repayment %}
+      {% include "sales/_yes_no.html" with field_name="customer_understands_direct_payment" label="Did the customer understand payments go directly to Tenga?" hint="Never ask for their mobile-money PIN." current_value=review.customer_understands_direct_payment %}
       {% include "sales/_yes_no.html" with field_name="customer_understands_nonpayment" label="Did the customer understand the device may lock if payments are missed?" current_value=review.customer_understands_nonpayment %}
     </div>
 

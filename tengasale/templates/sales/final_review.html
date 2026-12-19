@@ -78,7 +78,7 @@
   <div class="ts-review-card ts-mb-8">
     <div class="ts-review-card__title">Customer</div>
     <div class="ts-review-row"><span>Name</span><strong>{{ app.customer_name }}</strong></div>
-    <div class="ts-review-row"><span>Phone</span><strong>+265 {{ app.customer_phone }}</strong></div>
+    <div class="ts-review-row"><span>Phone</span><strong>{{ app.customer_phone|mw_phone }}</strong></div>
     <div class="ts-review-row"><span>National ID</span><strong>{{ app.national_id }}</strong></div>
     <div class="ts-review-row"><span>District</span><strong>{{ app.district }}</strong></div>
     {% if app.gender %}<div class="ts-review-row"><span>Gender</span><strong>{{ app.get_gender_display }}</strong></div>{% endif %}

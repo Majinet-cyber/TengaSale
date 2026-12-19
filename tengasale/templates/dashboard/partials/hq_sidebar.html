@@ -8,6 +8,7 @@
       <li><a href="{% url 'hq_payment_collections' %}" {% if hq_section == 'collections' %}aria-current="page"{% endif %} data-testid="rail-collections"><i class="bi bi-credit-card-2-front" aria-hidden="true"></i><span>Collections</span></a></li>
       <li><a href="{% url 'hq_portfolio' %}" {% if hq_section == 'portfolio' %}aria-current="page"{% endif %} data-testid="rail-portfolio"><i class="bi bi-stack" aria-hidden="true"></i><span>Portfolio</span></a></li>
       <li><a href="{% url 'hq_devices' %}" {% if hq_section == 'devices' %}aria-current="page"{% endif %} data-testid="rail-devices"><i class="bi bi-phone" aria-hidden="true"></i><span>Devices</span></a></li>
+      <li><a href="{% url 'hq_beam' %}" data-testid="rail-beam"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Tenga Beam</span></a></li>
     </ul>
     <p class="hq-rail__group" id="hq-rail-manage">Manage</p>
     <ul aria-labelledby="hq-rail-manage">

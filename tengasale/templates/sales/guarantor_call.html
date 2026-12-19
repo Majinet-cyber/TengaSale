@@ -1,5 +1,5 @@
 {% extends "sales/base.html" %}
-{% load static %}
+{% load static ts_filters %}
 
 {% block page_title %}Guarantor Call — {{ app.application_number }}{% endblock %}
 
@@ -25,20 +25,20 @@
       Guarantor / Contact Details
     </div>
     <div class="ts-review-row"><span>Name</span><strong>{{ app.next_of_kin_1_name|default:"Not provided" }}</strong></div>
-    <div class="ts-review-row"><span>Phone</span><strong>{% if app.next_of_kin_1_phone %}+265 {{ app.next_of_kin_1_phone }}{% else %}—{% endif %}</strong></div>
+    <div class="ts-review-row"><span>Phone</span><strong>{% if app.next_of_kin_1_phone %}{{ app.next_of_kin_1_phone|mw_phone }}{% else %}—{% endif %}</strong></div>
     <div class="ts-review-row"><span>Relationship</span><strong>{{ app.next_of_kin_1_relationship|default:"—" }}</strong></div>
   </div>
 
   {# ── Call Actions ─────────────────────────────────────────────── #}
   {% if app.next_of_kin_1_phone %}
   <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;">
-    <a href="tel:+265{{ app.next_of_kin_1_phone }}" class="action-btn-large primary">
+    <a href="tel:{{ app.next_of_kin_1_phone|mw_tel }}" class="action-btn-large primary">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.62 3.45 2 2 0 0 1 3.59 1.27h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.96a16 16 0 0 0 6 6l.96-.96a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16z"/>
       </svg>
-      <span class="btn-label">Call — {{ app.next_of_kin_1_name|default:"Guarantor" }} &middot; +265 {{ app.next_of_kin_1_phone }}</span>
+      <span class="btn-label">Call — {{ app.next_of_kin_1_name|default:"Guarantor" }} &middot; {{ app.next_of_kin_1_phone|mw_phone }}</span>
     </a>
-    <a href="https://wa.me/265{{ app.next_of_kin_1_phone }}" class="action-btn-large whatsapp" target="_blank" rel="noopener">
+    <a href="https://wa.me/{{ app.next_of_kin_1_phone|mw_wa }}" class="action-btn-large whatsapp" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
         <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.33 4.96L2.05 22l5.25-1.38a9.93 9.93 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.86 9.86 0 0 0 12.04 2Z"/>
       </svg>
@@ -63,10 +63,10 @@
       <p class="ts-check-note">
         Before asking questions, inform the contact: <em>"This call may be recorded for quality and compliance purposes."</em>
       </p>
-      {% include "sales/_yes_no.html" with field_name="location_neighbour_spoken" label="Did you speak with the guarantor / contact?" current_value=review.location_neighbour_spoken %}
-      {% include "sales/_yes_no.html" with field_name="location_confirmed" label="Did the guarantor confirm they know the customer personally?" current_value=review.location_confirmed %}
-      {% include "sales/_yes_no.html" with field_name="location_traceable" label="Did the guarantor confirm the customer's residence or workplace?" current_value=review.location_traceable %}
-      {% include "sales/_yes_no.html" with field_name="guarantor_notified_recording" label="Was the guarantor notified that this call may be recorded for quality and compliance?" current_value=None %}
+      {% include "sales/_yes_no.html" with field_name="location_neighbour_spoken" label="Did you speak with the next of kin?" hint=kin_hint current_value=review.location_neighbour_spoken %}
+      {% include "sales/_yes_no.html" with field_name="location_confirmed" label="Do they know the customer personally?" current_value=review.location_confirmed %}
+      {% include "sales/_yes_no.html" with field_name="location_traceable" label="Did they confirm where the customer lives or works?" hint=place_hint current_value=review.location_traceable %}
+      {% include "sales/_yes_no.html" with field_name="guarantor_notified_recording" label="Did you tell them this call may be recorded?" current_value=None %}
     </div>
 
     {# ── Strength Assessment ───────────────────────────────────── #}
