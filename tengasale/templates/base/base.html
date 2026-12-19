@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="{% static 'css/tenga-card-system.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-signal.css' %}?v=2.0.0">
     <link rel="stylesheet" href="{% static 'css/tenga-type-system.css' %}?v=2.0.0">
-    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.5.5">
+    <link rel="stylesheet" href="{% static 'css/tenga-design-system.css' %}?v=2.5.6">
     {% if current_tengasale_role == "hq" %}<link rel="stylesheet" href="{% static 'css/hq-workspace.css' %}?v=1.4.1" data-testid="hq-workspace-theme">{% endif %}
     {% if request.user.is_authenticated %}
     <link rel="stylesheet" href="{% static 'css/tenga-work.css' %}?v=1.2.0">
@@ -192,19 +192,23 @@
                     </a>
                 </nav>
             {% elif current_tengasale_role == "hq" %}
-                <nav class="ts-mobile-role-nav ts-mobile-role-nav--hq ts-mobile-role-nav--four" aria-label="HQ mobile navigation">
-                    <a href="{% url 'hq_dashboard' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_dashboard' %}is-active{% endif %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %} data-testid="nav-home">
+                <nav class="ts-mobile-role-nav ts-mobile-role-nav--hq ts-mobile-role-nav--hq5" aria-label="HQ mobile navigation">
+                    {% if hq_can.dashboard %}<a href="{% url 'hq_dashboard' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_dashboard' %}is-active{% endif %}" {% if current_url == 'hq_dashboard' %}aria-current="page"{% endif %} data-testid="nav-home">
                         <i class="bi bi-house-door-fill" aria-hidden="true"></i>
                         <span>Home</span>
-                    </a>
-                    <a href="{% url 'hq_products' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_products' or current_url == 'hq_product_edit' or current_url == 'hq_deals' %}is-active{% endif %}" {% if current_url == 'hq_products' or current_url == 'hq_product_edit' or current_url == 'hq_deals' %}aria-current="page"{% endif %} data-testid="nav-products">
-                        <i class="bi bi-phone-fill" aria-hidden="true"></i>
-                        <span>Products</span>
-                    </a>
-                    <a href="{% url 'hq_applications' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_applications' or current_url == 'hq_underwriter_queue' %}is-active{% endif %}" {% if current_url == 'hq_applications' or current_url == 'hq_underwriter_queue' %}aria-current="page"{% endif %} data-testid="nav-cases">
+                    </a>{% endif %}
+                    {% if hq_can.underwriting or hq_can.applications %}<a href="{% url 'hq_applications' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_applications' or current_url == 'hq_underwriter_queue' %}is-active{% endif %}" {% if current_url == 'hq_applications' or current_url == 'hq_underwriter_queue' %}aria-current="page"{% endif %} data-testid="nav-cases">
                         <i class="bi bi-files" aria-hidden="true"></i>
                         <span>Cases</span>
-                    </a>
+                    </a>{% endif %}
+                    {% if hq_can.portfolio %}<a href="{% url 'hq_portfolio' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_portfolio' %}is-active{% endif %}" {% if current_url == 'hq_portfolio' %}aria-current="page"{% endif %} data-testid="nav-portfolio">
+                        <i class="bi bi-pie-chart-fill" aria-hidden="true"></i>
+                        <span>Portfolio</span>
+                    </a>{% endif %}
+                    {% if hq_can.staff_roles %}<a href="{% url 'hq_users' %}" class="ts-mobile-role-nav__item {% if current_url == 'hq_users' or current_url == 'hq_user_edit' or current_url == 'hq_role_assignments' %}is-active{% endif %}" {% if current_url == 'hq_users' or current_url == 'hq_user_edit' or current_url == 'hq_role_assignments' %}aria-current="page"{% endif %} data-testid="nav-people">
+                        <i class="bi bi-people-fill" aria-hidden="true"></i>
+                        <span>People</span>
+                    </a>{% endif %}
                     <button type="button" class="ts-mobile-role-nav__item" data-hq-more-open aria-controls="hq-more-sheet" aria-expanded="false" data-testid="nav-more">
                         <i class="bi bi-three-dots" aria-hidden="true"></i>
                         <span>More</span>

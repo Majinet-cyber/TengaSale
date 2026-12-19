@@ -130,7 +130,7 @@ CATALOGUE = [
 # Matched against "<namespaced view name> <path>", first match wins, e.g.
 # "payments:settings /hq/payments/settings/". None = open to all staff (the view checks its own access).
 ROUTE_MODULES = [
-    (r"^staff_(dashboard|discipline_|document_pdf)", None),  # a person's own scores, documents and home
+    (r"^staff_(dashboard|discipline_|document_pdf)|^hq_search ", None),  # a person's own scores, documents and home
     (r"/hq/payments/settings", M.MODULE_SETTINGS),
     (r"/hq/payments/collections|/hq/payments/airtel", (M.MODULE_COLLECTIONS, M.MODULE_PAYMENTS)),
     (r"^hq_beam", M.MODULE_BEAM),

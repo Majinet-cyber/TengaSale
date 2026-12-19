@@ -27,9 +27,9 @@ class StaffNavigationTests(TestCase):
     def test_hq_bar(self):
         self.login("hq")
         html = self.client.get(reverse("hq_dashboard")).content.decode()
-        self.assertEqual(labels(html), ("HQ", ["Home", "Products", "Cases", "More"]))
+        self.assertEqual(labels(html), ("HQ", ["Home", "Cases", "Portfolio", "People", "More"]))
         # Moved destinations live in More, which every HQ page renders.
-        for url in (reverse("hq_portfolio"), reverse("device_lock:hq_lock_centre"), reverse("hq_communications")):
+        for url in (reverse("hq_products"), reverse("device_lock:hq_lock_centre"), reverse("hq_communications")):
             self.assertIn(url, html)
 
     def test_merchant_bar(self):
@@ -48,9 +48,9 @@ class StaffNavigationTests(TestCase):
 
     def test_active_item_is_marked_for_screen_readers(self):
         self.login("hq")
-        html = self.client.get(reverse("hq_products")).content.decode()
+        html = self.client.get(reverse("hq_portfolio")).content.decode()
         nav = NAV.search(html).group(2)
-        self.assertRegex(nav, r'aria-current="page" data-testid="nav-products"')
+        self.assertRegex(nav, r'aria-current="page" data-testid="nav-portfolio"')
 
     def test_hidden_destinations_are_still_enforced_on_the_server(self):
         self.login("merchant")

@@ -544,8 +544,10 @@ class HomePageTests(TestCase):
                  'data-testid="glance-reconcile"', "Needs your attention", "Quick actions",
                  "Daily collections", 'data-testid="hq-portfolio-summary"']
         self.assertEqual([html.index(m) for m in order], sorted(html.index(m) for m in order))
-        self.assertContains(response, 'data-testid="home-add-user"')
-        self.assertContains(response, "?add=1#add-user")
+        # Add user lives in People, not on Home or the top bar (HQ Control Centre directive §4).
+        self.assertNotContains(response, 'data-testid="home-add-user"')
+        self.assertNotContains(response, 'data-testid="topbar-add-user"')
+        self.assertContains(response, 'data-testid="topbar-search"')
         # The retired Command Center composition must not come back to Home.
         for gone in ("Command Center", "hq-command-home", "Action Center", "Operating Health",
                      "Portfolio Overview", "hq-portfolio-hero", "Here&rsquo;s what", "chart.umd"):

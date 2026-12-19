@@ -94,7 +94,8 @@
     "hq_volts_engine",
     "hq_volts_engine_alias",
     "hq_whatsapp_bot",
-    "hq_role_assignments"
+    "hq_role_assignments",
+    "hq_search"
   ],
   "hq_template_destinations": [
     "admin:index",

@@ -1,0 +1,42 @@
+{% extends "base/base.html" %}
+{% block page_title %}Search · Tenga HQ{% endblock %}
+{% block extra_head %}<style>
+.hqx{display:grid;gap:16px;max-width:760px}
+.hqx form.hqx-box{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:8px;background:#fff;border:1px solid #d9dde3;border-radius:12px;padding:6px 6px 6px 14px;align-items:center}
+.hqx-box:focus-within{border-color:#ff6a13;box-shadow:0 0 0 3px rgba(255,106,19,.15)}
+.hqx-box i{color:#5f6670}
+.hqx-box input{flex:1;min-height:44px;border:0;font:inherit;font-size:16px;outline:0;background:transparent;min-width:0}
+.hqx-box button{flex:0 0 auto;width:auto!important;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:#ff6a13;color:#fff;font-weight:600}
+.hqx h2{font-size:13px;color:#5f6670;font-weight:600;margin:4px 0 6px}
+.hqx-list{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px;overflow:hidden}
+.hqx-list a{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid #eef1f5;color:#101827;text-decoration:none;min-height:44px;align-items:center}
+.hqx-list li:last-child a{border-bottom:0}
+.hqx-list a:hover,.hqx-list a:focus-visible{background:#fff7f0}
+.hqx-main{display:grid;gap:2px;min-width:0}
+.hqx-main strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hqx-main span{font-size:13px;color:#5f6670;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hqx-ref{font-size:13px;color:#42536b;font-variant-numeric:tabular-nums;flex-shrink:0}
+.hqx-note{color:#5f6670;font-size:14px}
+</style>{% endblock %}
+{% block content %}
+<div class="hqx" data-testid="hq-search">
+  <header class="hq-page-head"><div><h1>Search</h1><p class="hq-page-head__sub">Contracts, applications, devices and people.</p></div></header>
+  <form method="get" class="hqx-box" role="search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <label for="hqxq" class="visually-hidden">Search HQ</label>
+    <input id="hqxq" type="search" name="q" value="{{ query }}" placeholder="Name, phone, IMEI or reference" autocomplete="off" autofocus>
+    <button type="submit">Search</button>
+  </form>
+  {% if too_short %}<p class="hqx-note">Type at least 2 characters.</p>
+  {% elif query and not groups %}<p class="hqx-note" data-testid="search-empty">Nothing found for “{{ query }}”.</p>
+  {% elif not query %}<p class="hqx-note">Phone numbers can be typed with or without 0 or +265.</p>{% endif %}
+  {% for label, rows in groups %}
+  <section aria-label="{{ label }}">
+    <h2>{{ label }}{% if rows|length == limit %} · first {{ limit }}{% endif %}</h2>
+    <ul class="hqx-list">
+      {% for r in rows %}<li><a href="{{ r.url }}"><span class="hqx-main"><strong>{{ r.title }}</strong>{% if r.meta %}<span>{{ r.meta }}</span>{% endif %}</span><span class="hqx-ref">{{ r.ref }}</span></a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

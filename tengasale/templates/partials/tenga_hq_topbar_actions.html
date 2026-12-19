@@ -1,8 +1,8 @@
-{# HQ top bar: country, notifications, Add user, then one account menu holding support, profile and secure logout. #}
+{# HQ top bar: country, search, notifications, then one account menu holding support, profile and secure logout. #}
 <div class="tenga-topbar__actions hq-topbar__actions">
 <span class="hq-topbar__country">{% include "includes/flag_pill.html" %}<span class="hq-topbar__country-name" aria-hidden="true" data-label="Malawi"></span></span>
+<a href="{% url 'hq_search' %}" class="tenga-icon-action" aria-label="Search HQ" title="Search" data-testid="topbar-search"><i class="bi bi-search" aria-hidden="true"></i></a>
 <a href="{% url 'notifications_list' %}" class="tenga-icon-action notification-button" aria-label="Notifications ({{ unread_notification_count|default:0 }} unread)" title="Notifications" data-testid="topbar-notifications"><i class="bi bi-bell" aria-hidden="true"></i>{% if unread_notification_count %}<span class="tenga-notification-count notification-count notification-count--live">{{ unread_notification_count }}</span>{% endif %}</a>
-<a class="hq-add-user" aria-label="Add user" href="{% url 'hq_users' %}?add=1#add-user" data-testid="topbar-add-user"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>Add user</span></a>
 <details class="hq-account" data-testid="topbar-account-menu">
 <summary aria-label="Account menu for {{ request.user.get_full_name|default:request.user.username }}"><span class="hq-account__avatar" aria-hidden="true">{% if request.user.first_name %}{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}{% else %}{{ request.user.username|slice:":2"|upper }}{% endif %}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
 <div class="hq-account__menu">

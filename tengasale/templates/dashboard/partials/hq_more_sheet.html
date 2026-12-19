@@ -11,7 +11,9 @@
     <div class="hq-more-sheet__body">
       <div class="hq-tool-groups hq-tool-groups--primary">
         <section class="hq-tool-group"><h3>Workspace</h3>
+          <a href="{% url 'hq_search' %}" data-testid="more-search">Search</a>
           <a href="{% url 'hq_payment_collections' %}" data-testid="more-collections">Collections</a>
+          <a href="{% url 'hq_products' %}" data-testid="more-products">Products and pricing</a>
           <a href="{% url 'hq_portfolio' %}" data-testid="more-portfolio">Portfolio</a>
           <a href="{% url 'hq_devices' %}" data-testid="more-devices">Devices</a>
           <a href="{% url 'device_lock:hq_lock_centre' %}" data-testid="more-locks">Device locking</a>
@@ -19,6 +21,7 @@
         </section>
         <section class="hq-tool-group"><h3>Manage</h3>
           <a href="{% url 'hq_users' %}" data-testid="more-people">People</a>
+          <a href="{% url 'hq_role_assignments' %}" data-testid="more-roles">Roles</a>
           <a href="{% url 'hq_security' %}" data-testid="more-security">Security</a>
           <a href="{% url 'hq_communications' %}" data-testid="more-communications">Communications</a>
           <a href="{% url 'hq_reports' %}" data-testid="more-reports">Reports</a>

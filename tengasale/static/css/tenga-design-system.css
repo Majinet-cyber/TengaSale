@@ -646,3 +646,8 @@ button.is-loading .ts-btn-label { white-space: normal; }
   .tenga-topbar:not(.hq-topbar) .tenga-country-indicator { display:none; }
   .tenga-topbar__title { white-space:normal; text-overflow:clip; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.2; }
 }
+@media (max-width: 767.98px) {
+  .ts-mobile-role-nav.ts-mobile-role-nav--hq5 { grid-auto-flow: column !important; grid-auto-columns: minmax(0, 1fr) !important; grid-template-columns: none !important; }
+  .ts-mobile-role-nav--hq5 .ts-mobile-role-nav__item { min-height: 56px; min-width: 0; }
+  .ts-mobile-role-nav--hq5 .ts-mobile-role-nav__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+}

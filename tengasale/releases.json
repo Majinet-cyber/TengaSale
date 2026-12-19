@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.14.0",
+      "date": "2026-12-19",
+      "notes": [
+        "HQ phone bar: Home, Cases, Portfolio, People, More, showing only what your role opens",
+        "HQ search: contracts, applications, devices and people from one box, phone numbers masked",
+        "Add user now lives in People instead of every HQ screen"
+      ]
+    },
+    {
       "version": "1.13.0",
       "date": "2026-12-19",
       "notes": [
