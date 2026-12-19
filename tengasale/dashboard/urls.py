@@ -1,3 +1,4 @@
+from commissions import views as commission_views
 from dashboard import search_views
 from accounts.role_views import hq_role_assignments, role_switch
 from accounts.security_centre import hq_security
@@ -22,6 +23,9 @@ urlpatterns = [
     path("tengasale/hq/security/", hq_security, name="hq_security"),
     path("tengasale/hq/roles/", hq_role_assignments, name="hq_role_assignments"),
     path("tengasale/hq/search/", search_views.hq_search, name="hq_search"),
+    path("tengasale/hq/commission-plans/", commission_views.hq_commission_plans, name="hq_commission_plans"),
+    path("tengasale/hq/commission-plans/<int:plan_id>/", commission_views.hq_commission_plan, name="hq_commission_plan"),
+    path("tengasale/hq/commission-entries/", commission_views.hq_commission_entries, name="hq_commission_entries"),
     path("account/role/", role_switch, name="role_switch"),
     path("tengasale/hq/beam/", beam_views.beam_page, name="hq_beam"),
     path("tengasale/hq/beam/data/", beam_views.beam_data, name="hq_beam_data"),

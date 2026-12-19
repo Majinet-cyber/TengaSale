@@ -34,6 +34,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 from django.utils import timezone
 
+from core.models import AuditLog
 from portal.models import PaymentContract, PaymentTransaction, generate_contract_number, generate_payg_number
 
 
@@ -645,6 +646,14 @@ class WebhookEndpointTest(TestCase):
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertTrue(data["ok"])
+
+    def test_paytrigger_callback_records_names_only_and_changes_nothing(self):
+        self.client.post("/pay/webhooks/paytrigger/", data='{"imei": "synthetic-value"}',
+                         content_type="application/json", headers={"X-Test-Sign": "synthetic-signature"})
+        detail = AuditLog.objects.filter(object_type="Webhook", object_id="paytrigger").latest("pk").detail
+        self.assertIn("X-Test-Sign", detail["header_names"])
+        self.assertFalse(detail["verified"])
+        self.assertNotIn("synthetic-", str(detail))
 
     def test_webhook_with_empty_body(self):
         res = self.client.post(

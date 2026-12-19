@@ -1,0 +1,98 @@
+{% extends "base/base.html" %}
+{% load static ts_filters %}
+{% block page_title %}{{ plan.name }} · Commission plans{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.0.3">{% endblock %}
+{% block content %}
+<div class="tq" data-testid="hq-commission-plan">
+  <header class="tq-head">
+    <div><p class="tq-muted"><a href="{% url 'hq_commission_plans' %}">Commission plans</a></p>
+      <h1>{{ plan.name }} <span class="tq-tag tq-tag--{{ plan.status }}">{{ plan.get_status_display }}</span></h1>
+      <p class="tq-sub">Version {{ plan.version }} · {{ plan.get_beneficiary_type_display }}{% if plan.beneficiary %} · only {{ plan.beneficiary.get_full_name|default:plan.beneficiary.username }}{% endif %} · applies from {{ plan.effective_from|date:"j M Y" }}{% if plan.effective_to %} to {{ plan.effective_to|date:"j M Y" }}{% endif %}</p></div>
+    <div class="tq-actions">
+      {% if plan.is_editable %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="publish"><button class="tq-btn" type="submit" data-testid="publish-plan" {% if not rules %}disabled{% endif %}>Publish</button></form>
+      {% else %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="new_version"><button class="tq-btn tq-btn--quiet" type="submit" data-testid="new-version">Change it (new version)</button></form>
+      {% endif %}
+    </div>
+  </header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+  {% if plan.is_editable %}<p class="tq-msg tq-msg--warning">Draft: nobody earns under it until it is published. Once published it replaces the standard commission for applications approved from its start date. Publishing needs a second person unless you are a security administrator.</p>
+  {% elif plan.status == "published" %}<p class="tq-msg">Published{% if plan.published_by %} by {{ plan.published_by.username }}{% endif %} {{ plan.published_at|date:"j M Y H:i" }}. {{ entry_count }} entr{{ entry_count|pluralize:"y,ies" }} recorded under it. Changes are made as a new version; past earnings keep these terms.</p>{% endif %}
+
+  <section class="tq-card" aria-labelledby="rulesTitle">
+    <h2 id="rulesTitle">What it pays</h2>
+    {% for rule, words, payable in rules %}
+      <div class="tq-row" style="padding:8px 0">
+        <div class="tq-row__main"><strong style="white-space:normal">{{ words|capfirst }}</strong><span>{{ payable }}</span></div>
+        {% if plan.is_editable %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_rule"><input type="hidden" name="rule" value="{{ rule.pk }}"><button class="tq-btn tq-btn--danger" type="submit" aria-label="Remove rule">Remove</button></form>{% endif %}
+      </div>
+    {% empty %}<p class="tq-muted">No rules yet.</p>{% endfor %}
+
+    {% if plan.is_editable %}
+    <details {% if not rules %}open{% endif %}><summary class="tq-btn tq-btn--quiet" style="display:inline-flex">Add a rule</summary>
+      <form method="post" class="tq-form" style="margin-top:12px" data-testid="add-rule">{% csrf_token %}<input type="hidden" name="action" value="add_rule">
+        <label>Earned when<select name="event">{% for c, l in events %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select></label>
+        <label>How much<select name="method">{% for c, l in methods %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select></label>
+        <label>Fixed amount, MWK<input name="fixed_amount" inputmode="decimal" placeholder="e.g. 5000"></label>
+        <label>Percentage<input name="percent" inputmode="decimal" placeholder="e.g. 2.5"></label>
+        <label>Percentage of <small>required for a percentage</small><select name="basis"><option value="">Choose…</option>{% for c, l in bases %}<option value="{{ c }}">{{ l }}</option>{% endfor %}</select></label>
+        <label>Milestone, % of contract paid <small>for milestone rules</small><input name="milestone_percent" inputmode="decimal" placeholder="e.g. 25"></label>
+        <label>Only devices containing <small>optional</small><input name="product_contains" placeholder="e.g. Galaxy A15"></label>
+        <label>Deposit from % <small>optional</small><input name="deposit_min_percent" inputmode="decimal"></label>
+        <label>Deposit up to % <small>optional</small><input name="deposit_max_percent" inputmode="decimal"></label>
+        <label>Waiting days before earned<input name="vesting_days" inputmode="numeric" value="0"></label>
+        <label>Payable once customer paid % <small>optional</small><input name="payable_min_paid_percent" inputmode="decimal" placeholder="e.g. 20"></label>
+        <button class="tq-btn" type="submit">Add rule</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+
+  <section class="tq-card" aria-labelledby="simTitle">
+    <h2 id="simTitle">Try it on a contract</h2>
+    <p class="tq-muted">What would someone earn under this plan for one contract, and when? Nothing is recorded.</p>
+    <form method="get" class="tq-form" data-testid="preview-form">
+      <label>Device selling price, MWK<input name="price" inputmode="decimal" required value="{{ q.price }}"></label>
+      <label>Deposit, MWK<input name="deposit" inputmode="decimal" value="{{ q.deposit }}"></label>
+      <label>Total contract value, MWK<input name="total" inputmode="decimal" required value="{{ q.total }}"></label>
+      <label>Device name <small>optional</small><input name="product" value="{{ q.product }}"></label>
+      <button class="tq-btn tq-btn--quiet" type="submit">Calculate</button>
+    </form>
+    {% if preview is not None %}
+    <ul class="tq-list" data-testid="preview-result" style="border:1px solid #eef1f5">
+      {% for line in preview %}
+      <li class="tq-row"><div class="tq-row__main"><strong style="white-space:normal">{{ line.rule|capfirst }}</strong>
+        <span>{% if line.applies %}Earned {{ line.earned_on|date:"j M Y" }} if made today. {{ line.payable_when }}{% else %}Does not apply to this contract.{% endif %}</span></div>
+        <span class="tq-amount">{% if line.applies %}{{ line.amount|mwk }}{% else %}—{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  {% if plan.is_editable %}
+  <section class="tq-card" aria-labelledby="setTitle">
+    <h2 id="setTitle">Plan details</h2>
+    <form method="post" class="tq-form">{% csrf_token %}<input type="hidden" name="action" value="settings">
+      <label>Name<input name="name" value="{{ plan.name }}" maxlength="120"></label>
+      <label>Applies from<input type="date" name="effective_from" value="{{ plan.effective_from|date:'Y-m-d' }}"></label>
+      <label>Until <small>optional</small><input type="date" name="effective_to" value="{{ plan.effective_to|date:'Y-m-d' }}"></label>
+      <label>Payouts<select name="payout_schedule">{% for c, l in schedules %}<option value="{{ c }}" {% if plan.payout_schedule == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+      <label>Payout day <small>day of month, or 1–7 for weekly</small><input name="payout_day" inputmode="numeric" value="{{ plan.payout_day }}"></label>
+      <label>Notes <small>HQ only</small><input name="notes" value="{{ plan.notes }}"></label>
+      <button class="tq-btn tq-btn--quiet" type="submit">Save details</button>
+    </form>
+    {% if not entry_count %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_draft"><button class="tq-btn tq-btn--danger" type="submit">Delete draft</button></form>{% endif %}
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="verTitle">
+    <h2 id="verTitle">Versions</h2>
+    <div class="tq-list" style="margin-top:8px">
+      {% for v in versions %}<a class="tq-row" href="{% url 'hq_commission_plan' v.pk %}" {% if v.pk == plan.pk %}aria-current="page"{% endif %}>
+        <div class="tq-row__main"><strong>Version {{ v.version }}</strong><span>from {{ v.effective_from|date:"j M Y" }}{% if v.effective_to %} to {{ v.effective_to|date:"j M Y" }}{% endif %}</span></div>
+        <span class="tq-tag tq-tag--{{ v.status }}">{{ v.get_status_display }}</span></a>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -13,6 +13,8 @@
   <p class="tf-sub">{% if next_payout %}Next payout: {{ next_payout.net_amount|mwk }} after tax, {{ next_payout.get_status_display|lower }}, for {{ next_payout.period_start|date:"j M" }} to {{ next_payout.period_end|date:"j M Y" }}.{% else %}No payout is scheduled yet.{% endif %}</p>
 </section>
 
+<p class="tf-sub"><a href="{% url 'how_you_earn' %}" data-testid="how-you-earn-link">How you earn</a></p>
+
 <nav class="tf-tabs" aria-label="Earnings sections">
   {% for item in earnings_tabs %}<a href="{{ item.href }}" {% if item.key == active_tab %}aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
 </nav>

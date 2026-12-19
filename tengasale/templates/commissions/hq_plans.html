@@ -1,0 +1,46 @@
+{% extends "base/base.html" %}
+{% load static ts_filters %}
+{% block page_title %}Commission plans · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.0.3">{% endblock %}
+{% block content %}
+<div class="tq" data-testid="hq-commission-plans">
+  <header class="tq-head">
+    <div><h1>Commission plans</h1><p class="tq-sub">What merchants and underwriters earn. A plan applies only after it is published.</p></div>
+    <a class="tq-btn tq-btn--quiet" href="{% url 'hq_commission_entries' %}">Commission ledger</a>
+  </header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+
+  <div class="tq-figs">
+    <div class="tq-fig"><span>Owed but not yet paid</span><strong>{{ liability|mwk }}</strong></div>
+    <div class="tq-fig tq-fig--accent"><span>Payable now</span><strong>{{ payable|mwk }}</strong></div>
+  </div>
+
+  {% for label, items in groups %}
+  <section aria-label="{{ label }}">
+    <h2>{{ label }}</h2>
+    <div class="tq-list" style="margin-top:8px">
+      {% for p in items %}
+      <a class="tq-row" href="{% url 'hq_commission_plan' p.pk %}">
+        <div class="tq-row__main"><strong>{{ p.name }}</strong>
+          <span>Version {{ p.version }} · {% if p.beneficiary %}Only {{ p.beneficiary.get_full_name|default:p.beneficiary.username }}{% else %}Everyone{% endif %} · {{ p.rules.all|length }} rule{{ p.rules.all|length|pluralize }}</span></div>
+        <div class="tq-row__side"><span class="tq-tag tq-tag--{{ p.status }}">{{ p.get_status_display }}</span>
+          <span class="tq-muted">from {{ p.effective_from|date:"j M Y" }}</span></div>
+      </a>
+      {% empty %}
+      <p class="tq-row tq-muted">No plans. People in this group see "No commission plan yet".</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <section class="tq-card" aria-labelledby="newTitle">
+    <h2 id="newTitle">New plan</h2>
+    <form method="post" class="tq-form" data-testid="new-plan">{% csrf_token %}
+      <label>Name<input name="name" required maxlength="120" placeholder="e.g. Merchant standard 2027"></label>
+      <label>For<select name="beneficiary_type" required>{% for code, l in types %}<option value="{{ code }}">{{ l }}</option>{% endfor %}</select></label>
+      <label>One person only <small>optional</small><select name="beneficiary"><option value="">Everyone in the group</option>{% for u in people %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
+      <button class="tq-btn" type="submit">Create draft</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

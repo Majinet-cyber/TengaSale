@@ -305,3 +305,6 @@ class MerchantContractPayout(models.Model):
 
     def __str__(self):
         return f"Merchant payout | Contract {self.contract_id} | Total {self.total_payable} | {self.status}"
+
+
+from .plan_models import CommissionEntry, CommissionEntryChange, CommissionPlan, CommissionRule  # noqa: E402,F401

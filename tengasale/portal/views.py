@@ -1274,6 +1274,9 @@ def _webhook_handler(request, provider_name):
                 "method": request.method,
                 "content_type": request.content_type,
                 "payload_keys": list(payload.keys()) if isinstance(payload, dict) else [],
+                # Names only, never values: shows how a provider signs its calls.
+                "header_names": sorted(request.headers.keys())[:40],
+                "verified": False,
             },
             request,
         )

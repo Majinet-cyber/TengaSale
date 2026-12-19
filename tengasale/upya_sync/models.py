@@ -224,3 +224,23 @@ class UpyaOutboxItem(models.Model):
 
     def __str__(self):
         return f"{self.operation} {self.operation_key} [{self.status}]"
+
+
+class UpyaConnectionCheck(models.Model):
+    """What Upya actually answered when Tenga asked it to count each kind of record.
+
+    This is the only evidence the app may use to say Upya is connected.
+    Only counts and safe error codes are kept; no customer data.
+    """
+
+    checked_at = models.DateTimeField(default=timezone.now, db_index=True)
+    trigger = models.CharField(max_length=20, blank=True, help_text="deploy, manual, command")
+    checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    ok = models.BooleanField(default=False, help_text="Every required collection answered")
+    results = models.JSONField(default=dict, blank=True, help_text="{collection: {ok, count, code, message}}")
+
+    class Meta:
+        ordering = ["-checked_at"]
+
+    def __str__(self):
+        return f"{self.checked_at:%Y-%m-%d %H:%M} {'ok' if self.ok else 'not verified'}"

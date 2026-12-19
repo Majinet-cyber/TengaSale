@@ -1,7 +1,9 @@
 """
-PayTrigger device lock provider placeholder.
+PayTrigger (Transsion: Tecno, Infinix, itel) device lock provider.
 
-Fill in the implementation when PayTrigger API credentials are available.
+Deliberately refuses every action. PayTrigger publishes no open API reference,
+so request addresses, fields and signing must come from the account's own
+documentation, never from guesses. See docs/PAYTRIGGER_CONNECTION.md.
 """
 
 from django.conf import settings
@@ -9,13 +11,12 @@ from services.device_lock.base import DeviceLockProvider, normalised_result
 
 PROVIDER_NAME = "paytrigger"
 _NOT_CONFIGURED_MSG = (
-    "PayTrigger provider is not yet configured. "
-    "Set DEVICE_LOCK_API_KEY and DEVICE_LOCK_API_BASE_URL in settings."
+    "PayTrigger is not connected. Set PAYTRIGGER_API_KEY and PAYTRIGGER_BASE_URL in the server settings."
 )
 
 
 def _is_configured():
-    return bool(getattr(settings, "DEVICE_LOCK_API_KEY", ""))
+    return bool(getattr(settings, "PAYTRIGGER_API_KEY", "") and getattr(settings, "PAYTRIGGER_BASE_URL", ""))
 
 
 class PayTriggerProvider(DeviceLockProvider):

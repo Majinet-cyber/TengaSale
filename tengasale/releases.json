@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.15.0",
+      "date": "2026-12-19",
+      "notes": [
+        "Commission plans: HQ sets what merchants and underwriters earn, with a ledger that is never edited",
+        "How you earn: everyone sees their own rules, amounts and statement",
+        "Tenga now checks the Upya connection for real and records the answer"
+      ]
+    },
+    {
       "version": "1.14.0",
       "date": "2026-12-19",
       "notes": [

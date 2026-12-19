@@ -1,0 +1,65 @@
+{% extends "base/base.html" %}
+{% load static ts_filters %}
+{% block page_title %}Commission ledger · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.0.3">{% endblock %}
+{% block content %}
+<div class="tq" data-testid="hq-commission-entries">
+  <header class="tq-head">
+    <div><p class="tq-muted"><a href="{% url 'hq_commission_plans' %}">Commission plans</a></p><h1>Commission ledger</h1>
+      <p class="tq-sub">Every amount owed to merchants and underwriters under published plans. Entries are never edited: corrections are new entries.</p></div>
+  </header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+
+  <form method="get" class="tq-actions">
+    <nav class="tq-filters" aria-label="Filter by status">
+      <a href="?who={{ who }}" {% if not status %}aria-current="true"{% endif %}>All</a>
+      {% for code, label in statuses %}<a href="?status={{ code }}&who={{ who }}" {% if status == code %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    <label class="visually-hidden" for="who">Person</label>
+    <select id="who" name="who" onchange="this.form.submit()" style="max-width:240px"><option value="">Everyone</option>{% for u in earners %}<option value="{{ u.pk }}" {% if who == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select>
+    <input type="hidden" name="status" value="{{ status }}">
+  </form>
+
+  <div class="tq-list">
+    {% for row in rows %}{% with e=row.e %}
+    <details class="tq-item">
+      <summary><div class="tq-row">
+        <div class="tq-row__main"><strong>{{ e.beneficiary.get_full_name|default:e.beneficiary.username }}</strong>
+          <span>{{ e.event_at|date:"j M Y" }} · {{ e.get_kind_display }}{% if e.contract %} · {{ e.contract.contract_number }}{% endif %}{% if e.plan %} · {{ e.plan.name }} v{{ e.plan_version }}{% endif %}</span></div>
+        <div class="tq-row__side"><span class="tq-amount {% if e.amount < 0 %}tq-amount--neg{% endif %}">{{ e.amount|mwk }}</span>
+          <span class="tq-tag tq-tag--{{ e.status }}">{{ e.get_status_display }}</span></div>
+      </div></summary>
+      <div class="tq-item__body">
+        <p class="tq-plain">{{ row.why }}</p>
+        {% if e.terms.rule %}<p class="tq-muted">Terms used: {{ e.terms.rule }}</p>{% endif %}
+        {% if e.reason %}<p class="tq-muted">Reason: {{ e.reason }}{% if e.supporting_reference %} · ref {{ e.supporting_reference }}{% endif %}{% if e.created_by %} · by {{ e.created_by.username }}{% endif %}</p>{% endif %}
+        {% for c in e.changes.all %}<p class="tq-muted">{{ c.changed_at|date:"j M Y H:i" }}: {{ c.from_status }} → {{ c.to_status }}{% if c.reason %} ({{ c.reason }}){% endif %}{% if c.reference %} · ref {{ c.reference }}{% endif %}{% if c.changed_by %} · {{ c.changed_by.username }}{% endif %}</p>{% endfor %}
+        <form method="post" class="tq-form">{% csrf_token %}<input type="hidden" name="entry" value="{{ e.pk }}">
+          <label>Reason<input name="reason" maxlength="255" placeholder="Required to hold, reverse or adjust"></label>
+          <label>Reference <small>payment or supporting</small><input name="reference" maxlength="120"></label>
+          <div class="tq-actions">
+            {% if e.status == "payable" %}<button class="tq-btn" name="action" value="paid" type="submit">Mark paid</button>{% endif %}
+            {% if e.status == "pending" or e.status == "earned" or e.status == "payable" %}<button class="tq-btn tq-btn--quiet" name="action" value="hold" type="submit">Hold</button>{% endif %}
+            {% if e.status == "on_hold" %}<button class="tq-btn tq-btn--quiet" name="action" value="release" type="submit">Release hold</button>{% endif %}
+            {% if e.kind == "earning" and e.status != "reversed" %}<button class="tq-btn tq-btn--danger" name="action" value="reverse" type="submit">Reverse</button>{% endif %}
+          </div>
+        </form>
+        <form method="post" class="tq-form">{% csrf_token %}<input type="hidden" name="entry" value="{{ e.pk }}"><input type="hidden" name="action" value="adjust">
+          <label>Adjust by, MWK <small>negative to reduce</small><input name="amount" inputmode="decimal" required></label>
+          <label>Reason<input name="reason" required maxlength="255"></label>
+          <label>Supporting reference<input name="reference" maxlength="120"></label>
+          <button class="tq-btn tq-btn--quiet" type="submit">Record adjustment</button>
+        </form>
+      </div>
+    </details>
+    {% endwith %}{% empty %}
+    <p class="tq-row tq-muted" data-testid="ledger-empty">No commission entries{% if status %} with this status{% endif %}. Entries appear when a published plan's event happens, such as a contract being activated.</p>
+    {% endfor %}
+  </div>
+  {% if page.has_other_pages %}<nav class="tq-actions" aria-label="Pages">
+    {% if page.has_previous %}<a class="tq-btn tq-btn--quiet" href="?status={{ status }}&who={{ who }}&page={{ page.previous_page_number }}">Newer</a>{% endif %}
+    <span class="tq-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="tq-btn tq-btn--quiet" href="?status={{ status }}&who={{ who }}&page={{ page.next_page_number }}">Older</a>{% endif %}
+  </nav>{% endif %}
+</div>
+{% endblock %}

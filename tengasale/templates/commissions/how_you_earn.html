@@ -1,0 +1,77 @@
+{% extends "base/base.html" %}
+{% load static ts_filters %}
+{% block page_title %}How you earn · Tenga{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.0.3">{% endblock %}
+{% block content %}
+<div class="tq tq--page" data-testid="how-you-earn">
+  <header class="tq-head">
+    <div><h1>How you earn</h1><p class="tq-sub">Your commission plan in plain words, and every amount it has earned you.</p></div>
+    {% if has_entries %}<a class="tq-btn tq-btn--quiet" href="{% url 'how_you_earn_statement' %}" data-testid="statement-download"><i class="bi bi-download" aria-hidden="true"></i>Statement</a>{% endif %}
+  </header>
+
+  <section class="tq-card" aria-labelledby="planTitle" data-testid="earn-plan">
+    {% if plan %}
+      <h2 id="planTitle">{{ plan.name }}</h2>
+      {% for rule, words, payable in rules %}
+        <p class="tq-plain">You earn {{ words }} {{ payable }}</p>
+      {% endfor %}
+      <p class="tq-muted">This applies to applications approved from {{ plan.effective_from|date:"j M Y" }}. Amounts are before any withholding tax.</p>
+      <p class="tq-muted">
+        {% if next_payout %}Next payout: {{ next_payout|date:"j F Y" }}.{% else %}Payouts are made when HQ runs them.{% endif %}{% if plan.effective_to %} This plan ends {{ plan.effective_to|date:"j M Y" }}.{% endif %}
+      </p>
+    {% else %}
+      <h2 id="planTitle">No commission plan yet</h2>
+      <p class="tq-plain" data-testid="no-plan">HQ has not published a commission plan for you. When they do, it will be explained here. What you have earned so far is on your Earnings page.</p>
+    {% endif %}
+  </section>
+
+  <section aria-label="Your totals">
+    <div class="tq-figs">
+      <div class="tq-fig"><span>Pending</span><strong>{{ totals.pending|mwk }}</strong></div>
+      <div class="tq-fig"><span>Earned</span><strong>{{ totals.earned|mwk }}</strong></div>
+      <div class="tq-fig tq-fig--accent"><span>Payable</span><strong data-testid="total-payable">{{ totals.payable|mwk }}</strong></div>
+      <div class="tq-fig"><span>Paid</span><strong>{{ totals.paid|mwk }}</strong></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="histTitle">
+    <div class="tq-head"><h2 id="histTitle">History</h2></div>
+    <nav class="tq-filters" aria-label="Filter by status">
+      <a href="?" {% if not status %}aria-current="true"{% endif %}>All</a>
+      {% for code, label in statuses %}<a href="?status={{ code }}" {% if status == code %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    <div class="tq-list" style="margin-top:10px">
+      {% for row in rows %}{% with e=row.e %}
+      <details class="tq-item">
+        <summary><div class="tq-row">
+          <div class="tq-row__main"><strong>{{ e.contract.device_model|default:e.get_kind_display }}</strong>
+            <span>{{ e.event_at|date:"j M Y" }}{% if e.contract %} · {{ e.contract.contract_number }}{% endif %}</span></div>
+          <div class="tq-row__side"><span class="tq-amount {% if e.amount < 0 %}tq-amount--neg{% endif %}">{{ e.amount|mwk }}</span>
+            <span class="tq-tag tq-tag--{{ e.status }}">{{ e.get_status_display }}</span></div>
+        </div></summary>
+        <div class="tq-item__body">
+          <p class="tq-plain">{{ row.why }}</p>
+          {% if e.terms.rule %}<p class="tq-muted">Plan: {{ e.terms.plan }} (version {{ e.plan_version }}) · {{ e.terms.rule }}</p>{% endif %}
+          {% if e.base_amount %}<p class="tq-muted">Calculated on {{ e.base_amount|mwk }}.</p>{% endif %}
+        </div>
+      </details>
+      {% endwith %}{% empty %}
+      <p class="tq-row tq-muted" data-testid="no-entries">{% if status %}Nothing with this status.{% else %}No commission recorded yet.{% endif %}</p>
+      {% endfor %}
+    </div>
+    {% if page.has_other_pages %}<nav class="tq-actions" style="margin-top:10px" aria-label="Pages">
+      {% if page.has_previous %}<a class="tq-btn tq-btn--quiet" href="?status={{ status }}&page={{ page.previous_page_number }}">Newer</a>{% endif %}
+      <span class="tq-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="tq-btn tq-btn--quiet" href="?status={{ status }}&page={{ page.next_page_number }}">Older</a>{% endif %}
+    </nav>{% endif %}
+  </section>
+
+  {% if past_plans %}
+  <section class="tq-card" aria-labelledby="pastTitle">
+    <h2 id="pastTitle">Earlier plans</h2>
+    <p class="tq-muted">Amounts earned under earlier plans keep their original terms. Each entry above shows the plan and version it used.</p>
+    {% for p in past_plans %}<p class="tq-plain">{{ p.name }} (version {{ p.version }}, {{ p.get_status_display|lower }})</p>{% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

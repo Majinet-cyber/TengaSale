@@ -4591,16 +4591,11 @@ def hq_fraud_checks(request):
         escalated_at__isnull=False,
     ).count()
 
-    # Telemetry provider status from settings
-    paytrigger_configured = bool(
-        getattr(settings, "PAYTRIGGER_API_KEY", None)
-        or getattr(settings, "ENABLE_PAYTRIGGER", False)
-    )
-    upya_configured = bool(
-        getattr(settings, "UPYA_API_KEY", None)
-        or getattr(settings, "ENABLE_UPYA", False)
-    )
-    telemetry_connected = paytrigger_configured or upya_configured
+    # A saved key proves nothing. Telemetry counts as connected only once a
+    # provider has really sent a device signal.
+    telemetry_connected = DeviceConnectivitySignal.objects.filter(
+        provider__in=[DeviceConnectivitySignal.PROVIDER_PAYTRIGGER, DeviceConnectivitySignal.PROVIDER_UPYA],
+    ).exists()
 
     open_fraud_reviews = (
         third_party_flags_count + imei_mismatch_count + imei_possible_count

@@ -39,6 +39,13 @@ MERCHANT_COMMISSION_RATE = Decimal("0.01")
 WHT_RATE = Decimal("0.20")
 
 
+def _plan_pays(user, beneficiary_type, application) -> bool:
+    """A published commission plan governs this application, so this older scheme must not pay as well."""
+    from .engine import plan_covers_application
+
+    return application is not None and plan_covers_application(user, beneficiary_type, application)
+
+
 def _round(value: Decimal) -> Decimal:
     """Round to nearest whole MWK."""
     return Decimal(value or 0).quantize(ZEROPLACE, rounding=ROUND_HALF_UP)
@@ -109,6 +116,9 @@ def create_commission_for_payment(payment, underwriter=None) -> Optional[Commiss
 
     if underwriter is None:
         logger.warning("create_commission_for_payment: no underwriter found for payment %s", payment.pk)
+        return None
+
+    if _plan_pays(underwriter, "underwriter", getattr(payment.payment_contract, "source_application", None)):
         return None
 
     paid_at = getattr(payment, "paid_at", None) or getattr(payment, "created_at", None)
@@ -186,6 +196,10 @@ def create_daily_arrears_deduction(contract, missed_date: date, underwriter=None
         logger.warning("create_daily_arrears_deduction: no underwriter for contract %s", contract.pk)
         return None
 
+    # A commission plan replaces the repayment share this deduction belongs to.
+    if _plan_pays(underwriter, "underwriter", contract.source_application):
+        return None
+
     try:
         entry = CommissionLedger.objects.create(
             user=underwriter,
@@ -253,6 +267,9 @@ def create_merchant_payout_for_contract(contract, merchant_user=None, created_by
 
     merchant_commission = _round(financed_amount * MERCHANT_COMMISSION_RATE)
     total_payable = _money(cash_price)
+    commission_rate = MERCHANT_COMMISSION_RATE
+    if _plan_pays(merchant_user, "merchant", getattr(contract, "source_application", None)):
+        merchant_commission, commission_rate = Decimal("0"), Decimal("0")  # the published plan pays it
 
     if merchant_user is None:
         logger.warning("create_merchant_payout_for_contract: no merchant_user provided for contract %s", contract.pk)
@@ -264,7 +281,7 @@ def create_merchant_payout_for_contract(contract, merchant_user=None, created_by
         cash_price=cash_price,
         deposit_amount=deposit_amount,
         financed_amount=financed_amount,
-        merchant_commission_rate=MERCHANT_COMMISSION_RATE,
+        merchant_commission_rate=commission_rate,
         merchant_commission_amount=merchant_commission,
         total_payable=total_payable,
         status=MerchantContractPayout.STATUS_PENDING,
@@ -452,20 +469,22 @@ def process_application_approval(application, approved_by):
         }
 
     merchant_amount = calculate_commission_amount(sale_amount, settings.merchant_commission_percent)
-    merchant_commission, _ = Commission.objects.get_or_create(
-        application=application,
-        user=application.created_by,
-        role=Commission.ROLE_MERCHANT,
-        defaults={
-            "commission_percent": settings.merchant_commission_percent,
-            "sale_amount": sale_amount,
-            "amount": merchant_amount,
-            "status": Commission.STATUS_PENDING,
-        },
-    )
+    merchant_commission = None
+    if not _plan_pays(application.created_by, "merchant", application):
+        merchant_commission, _ = Commission.objects.get_or_create(
+            application=application,
+            user=application.created_by,
+            role=Commission.ROLE_MERCHANT,
+            defaults={
+                "commission_percent": settings.merchant_commission_percent,
+                "sale_amount": sale_amount,
+                "amount": merchant_amount,
+                "status": Commission.STATUS_PENDING,
+            },
+        )
 
     manager_commission = None
-    if approved_by:
+    if approved_by and not _plan_pays(approved_by, "underwriter", application):
         manager_amount = calculate_commission_amount(sale_amount, settings.manager_commission_percent)
         manager_commission, _ = Commission.objects.get_or_create(
             application=application,
@@ -511,17 +530,19 @@ def process_contract_completion(application):
         return {"sale_amount": sale_amount, "merchant_commission": None, "spin_granted": False}
 
     merchant_amount = calculate_commission_amount(sale_amount, settings.merchant_commission_percent)
-    merchant_commission, _ = Commission.objects.get_or_create(
-        application=application,
-        user=application.created_by,
-        role=Commission.ROLE_MERCHANT,
-        defaults={
-            "commission_percent": settings.merchant_commission_percent,
-            "sale_amount": sale_amount,
-            "amount": merchant_amount,
-            "status": Commission.STATUS_PENDING,
-        },
-    )
+    merchant_commission = None
+    if not _plan_pays(application.created_by, "merchant", application):
+        merchant_commission, _ = Commission.objects.get_or_create(
+            application=application,
+            user=application.created_by,
+            role=Commission.ROLE_MERCHANT,
+            defaults={
+                "commission_percent": settings.merchant_commission_percent,
+                "sale_amount": sale_amount,
+                "amount": merchant_amount,
+                "status": Commission.STATUS_PENDING,
+            },
+        )
 
     spin_granted = False
     if settings.spin_enabled:
