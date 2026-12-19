@@ -18,6 +18,7 @@ SECTIONS = [
     ("portfolio", "Portfolio", "bar-chart", [
         ("Contracts", "hq_portfolio", ("portfolio",)),
         ("From Upya", "upya_portfolio", ("portfolio",)),
+        ("Review contracts", "upya_review", ("portfolio",)),
         ("Reports", "hq_reports", ("analytics",)),
     ], ("hq_portfolio_investor_report", "hq_sales_analytics")),
     ("finance", "Finance", "wallet2", [

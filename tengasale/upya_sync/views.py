@@ -240,6 +240,34 @@ def portfolio(request):
     })
 
 
+@hq_required(sensitive=True)
+def review_contracts(request):
+    """HQ says which Upya contracts are real business and which were tests. Only real ones are counted anywhere."""
+    from django.db.models import Max, Q
+
+    from . import reporting
+
+    if request.method == "POST":
+        mark, ids = request.POST.get("mark"), request.POST.getlist("contract")
+        chosen = UpyaContract.objects.filter(pk__in=[i for i in ids if i.isdigit()])
+        numbers = list(chosen.values_list("contract_number", flat=True))
+        if mark in (UpyaContract.REVIEW_REAL, UpyaContract.REVIEW_TEST) and numbers:
+            chosen.update(review=mark, reviewed_by=request.user, reviewed_at=timezone.now())
+            AuditLog.objects.create(user=request.user, action="upya_contracts_reviewed", object_type="UpyaContract",
+                                    object_id="", detail={"marked": mark, "contracts": numbers})
+            reporting.take_snapshot()
+            messages.success(request, f"{len(numbers)} marked {mark.title()}.")
+        else:
+            messages.error(request, "Select at least one contract.")
+        return redirect(f"{request.path}?show={request.POST.get('show', 'waiting')}")
+
+    show = request.GET.get("show") if request.GET.get("show") in ("real", "test") else "waiting"
+    rows = UpyaContract.objects.filter(review="" if show == "waiting" else show, missing_since__isnull=True).annotate(
+        last_paid=Max("payments__paid_at", filter=Q(payments__status__in=UpyaPayment.CONFIRMED_STATUSES)))
+    return render(request, "upya_sync/review.html", {
+        "page_heading": "Review Upya contracts", "rows": rows, "show": show, "cover": reporting.coverage()})
+
+
 # ── HQ: contracts sent to Upya ───────────────────────────────────────────────
 
 def _go_live_steps(check) -> list[dict]:

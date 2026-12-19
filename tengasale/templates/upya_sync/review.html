@@ -1,0 +1,35 @@
+{% extends "base/base.html" %}
+{% load static ts_filters humanize %}
+
+{% block page_title %}Review contracts · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.5.0">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="upya-review">
+  <header class="tq-head"><div><h1>Review Upya contracts</h1><p class="tq-sub">Only contracts marked Real count in Tenga's figures. Nothing changes in Upya.</p></div></header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+  <nav class="tq-filters" aria-label="Filter">
+    <a href="?show=waiting" {% if show == "waiting" %}aria-current="page"{% endif %}>To review ({{ cover.waiting }})</a>
+    <a href="?show=real" {% if show == "real" %}aria-current="page"{% endif %}>Real ({{ cover.real }})</a>
+    <a href="?show=test" {% if show == "test" %}aria-current="page"{% endif %}>Test ({{ cover.test }})</a></nav>
+
+  <form method="post" data-testid="review-form">{% csrf_token %}<input type="hidden" name="show" value="{{ show }}">
+    {% if rows %}
+    <div class="tq-reviewbar"><label><input type="checkbox" id="pickAll"> Select all</label>
+      <span class="tq-actions"><button class="tq-btn" name="mark" value="real">Mark Real</button><button class="tq-btn tq-btn--quiet" name="mark" value="test">Mark Test</button></span></div>
+    {% endif %}
+    <div class="tq-list">
+      {% for c in rows %}
+      <label class="tq-row tq-pick"><input type="checkbox" name="contract" value="{{ c.pk }}">
+        <span class="tq-row__main"><strong>{{ c.client_name|default:"No name" }}</strong>
+          <span>{{ c.contract_number }} · {{ c.product_name|default:"No phone" }}{% if c.deal_name %} · {{ c.deal_name }}{% endif %}{% if c.agent_name %} · sold by {{ c.agent_name }}{% endif %}</span>
+          <span>{% if c.signing_date %}Signed {{ c.signing_date|date:"j M Y" }}{% else %}Not signed{% endif %} · paid MWK {{ c.total_paid|default:0|floatformat:0|intcomma }} of {{ c.total_cost|default:0|floatformat:0|intcomma }}{% if c.last_paid %} · last payment {{ c.last_paid|date:"j M Y" }}{% else %} · no payments{% endif %}</span></span>
+        <span class="tq-row__side"><span class="tq-tag">{% if c.onboarding_status and c.onboarding_status != "Signed" %}{{ c.onboarding_status }}{% if c.onboarding_status == "Approved" %}, not signed{% endif %}{% elif c.status == "PAIDOFF" %}Paid off{% else %}{{ c.status|default:"No status"|title }}{% endif %}</span></span></label>
+      {% empty %}<p class="tq-row tq-muted">{% if not cover.all %}No contracts have been copied from Upya yet.{% elif show == "waiting" %}Every contract has been reviewed.{% else %}None.{% endif %}</p>{% endfor %}
+    </div>
+  </form>
+</div>
+<script>
+(function(){var all=document.getElementById('pickAll');if(all)all.addEventListener('change',function(){document.querySelectorAll('input[name="contract"]').forEach(function(b){b.checked=all.checked});});})();
+</script>
+{% endblock %}

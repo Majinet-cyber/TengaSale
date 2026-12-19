@@ -22,11 +22,11 @@ from decimal import Decimal
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
-from .models import UpyaAsset, UpyaContract, UpyaPayment
+from . import reporting
+from .models import UpyaAsset, UpyaContract
 
 ZERO = Decimal("0")
 OPEN = ("ENABLED", "LOCKED")
-CONFIRMED = UpyaPayment.CONFIRMED_STATUSES
 
 
 @dataclass
@@ -58,14 +58,14 @@ def _local_day_start(now):
 
 
 def collections_between(start, end) -> Decimal:
-    return _sum(UpyaPayment.objects.filter(status__in=CONFIRMED, paid_at__gte=start, paid_at__lt=end), "amount")
+    return reporting.collected_between(start, end)["total"]
 
 
 def expected_collections(days: int, now=None) -> Decimal:
     """Derived: if every open customer pays at least their minimum daily payment,
     capped at what they still owe. Not a promise; a ceiling for planning."""
     total = ZERO
-    for c in UpyaContract.objects.filter(status__in=OPEN).only("min_payment", "frequency_days", "recurrent_payment", "remaining_debt"):
+    for c in reporting.contracts().filter(status__in=OPEN).only("min_payment", "frequency_days", "recurrent_payment", "remaining_debt"):
         daily = c.min_payment
         if not daily and c.recurrent_payment and c.frequency_days:
             daily = c.recurrent_payment / Decimal(c.frequency_days)
@@ -80,7 +80,7 @@ def build_portfolio(now=None) -> Portfolio:
     today = _local_day_start(now)
     week = today - timedelta(days=timezone.localtime(now).weekday())
     month = today.replace(day=1)
-    contracts = UpyaContract.objects.all()
+    contracts = reporting.contracts()
     open_qs = contracts.filter(status__in=OPEN)
     locked_qs = contracts.filter(status="LOCKED")
     p = Portfolio(as_of=now)
@@ -94,7 +94,7 @@ def build_portfolio(now=None) -> Portfolio:
 
     m["portfolio_value"] = Metric("Contract value", _sum(contracts.exclude(status="CANCELLED"), "total_cost"), "upya",
                                   "Sum of Upya totalCost over all non-cancelled contracts: what customers agreed to pay in total.")
-    m["collected_total"] = Metric("Collected to date", _sum(contracts.exclude(status="CANCELLED"), "total_paid"), "upya",
+    m["collected_total"] = Metric("Paid on contracts", _sum(contracts.exclude(status="CANCELLED"), "total_paid"), "upya",
                                   "Sum of Upya totalPaid: money actually received, including deposits.")
     m["outstanding"] = Metric("Outstanding", _sum(open_qs, "remaining_debt"), "upya",
                               "Sum of Upya remainingDebt on ENABLED and LOCKED contracts: still owed, not yet received.")
@@ -148,8 +148,15 @@ def build_portfolio(now=None) -> Portfolio:
     attention += list(contracts.filter(status="ENABLED", next_status_update__lte=soon).order_by("next_status_update")[:10])
     p.attention = attention[:15]
 
-    if not contracts.exists():
+    cover = reporting.coverage()
+    if not cover["all"]:
         p.limitations.append("No Upya data has been synchronised yet.")
+    elif cover["waiting"]:
+        p.limitations.append(f"{cover['waiting']} of {cover['all']} Upya contracts are not in these figures: nobody has marked them Real or Test.")
+    if cover["unmatched_payments"]:
+        p.limitations.append(f"{cover['unmatched_payments']} confirmed Upya payments have no contract, so they are not counted.")
+    for d in reporting.differences():
+        p.limitations.append(f"{d['contract'].contract_number}: Upya's total paid is MWK {d['upya_total']:,.0f}, but its confirmed payments add up to MWK {d['payments']:,.0f}.")
     if not capital:
         p.limitations.append("Upya has no device cost (costOfGoods) on these contracts, so capital recovery cannot be shown.")
     if not UpyaAsset.objects.exists():

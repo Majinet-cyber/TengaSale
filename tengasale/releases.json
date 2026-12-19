@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.18.0",
+      "date": "2026-12-19",
+      "notes": [
+        "HQ figures come from Upya every 10 minutes",
+        "Mark each Upya contract Real or Test",
+        "Unsigned contracts no longer count as locked phones"
+      ]
+    },
+    {
       "version": "1.17.0",
       "date": "2026-12-19",
       "notes": [

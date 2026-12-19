@@ -84,11 +84,12 @@ def _lock_confirmed(contract, demo, manual=False) -> tuple[bool, str]:
         profile = DeviceLockProfile.objects.filter(contract=contract).first()
     except Exception:
         profile = None
-    from upya_sync.linking import attached_unit
+    from upya_sync.linking import attached_unit, mirror_for
 
     unit = attached_unit(contract.application, contract.imei_number or contract.application.imei_number)
-    # "lockable" only describes the phone type; a scheduled locking date shows Upya really controls this unit.
-    if unit and unit.status.upper() == "DEPLOYED" and unit.lockable and unit.next_locking_date:
+    # "lockable" only describes the phone type. Upya controls this unit once its contract has a date when access ends.
+    mirror = mirror_for(contract.application)
+    if unit and unit.status.upper() == "DEPLOYED" and unit.lockable and mirror and mirror.next_status_update:
         return True, f"Upya (read {unit.synced_at:%d %b %H:%M})"
     if profile and profile.lock_status in (
         DeviceLockProfile.STATUS_ENROLLED, DeviceLockProfile.STATUS_ACTIVE,

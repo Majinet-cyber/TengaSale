@@ -135,7 +135,7 @@ ROUTE_MODULES = [
     (r"/hq/payments/collections|/hq/payments/airtel", (M.MODULE_COLLECTIONS, M.MODULE_PAYMENTS)),
     (r"^hq_beam", M.MODULE_BEAM),
     (r"^hq_portfolio_investor_report(_alias)? ", (M.MODULE_INVESTOR, M.MODULE_PORTFOLIO)),
-    (r"^hq_portfolio|^upya_portfolio", M.MODULE_PORTFOLIO),
+    (r"^hq_portfolio|^upya_(portfolio|review)", M.MODULE_PORTFOLIO),
     (r"^hq_(dashboard|shortcut|alias) |^hq ", M.MODULE_DASHBOARD),
     (r"underwriter_(queue|performance)|auto_approval|^hq_applications|call_recording|^hq_qc", M.MODULE_UNDERWRITING),
     (r"fraud", M.MODULE_FRAUD),

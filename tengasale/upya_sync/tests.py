@@ -217,6 +217,7 @@ def test_concurrent_sync_is_refused_but_abandoned_runs_are_closed():
 def _seed(rows):
     for r in rows:
         services.upsert_contract(r)
+    UpyaContract.objects.update(review="real")
 
 
 def test_portfolio_metrics_reconcile_exactly_with_upya_fields():

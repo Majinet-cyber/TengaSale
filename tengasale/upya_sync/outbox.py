@@ -253,6 +253,11 @@ def process(item, writer) -> str:
 
                 if type(writer).__name__ == "UpyaOnboardingWriter":
                     refresh_application(app, force=True)
+                    from .models import UpyaContract
+
+                    # Tenga made this one from an approved application, so it needs no separate review.
+                    UpyaContract.objects.filter(contract_number=number, review="").update(
+                        review=UpyaContract.REVIEW_REAL, reviewed_at=timezone.now())
             except Exception:
                 logger.exception("upya_readback_failed application=%s", app.pk)
         except UpyaAmbiguous as exc:

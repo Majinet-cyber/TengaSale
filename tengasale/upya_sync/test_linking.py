@@ -133,9 +133,8 @@ class LiveContractTests(_Base):
         self.app.upya_contract_number = "A12345678"
         self.app.save(update_fields=["upya_contract_number"])
         self.remote = {"contractNumber": "A12345678", "status": "LOCKED", "totalPaid": 0, "totalCost": 1000,
-                       "paygNumber": "PG-SYN-1", "pricingSchedule": {"upfrontPayment": 100}}
-        self.unit = {"serialNumber": IMEI, "status": "DEPLOYED", "lockable": True,
-                     "nextLockingDate": "2027-01-10T00:00:00Z", "contract": {"contractNumber": "A12345678"}}
+                       "paygNumber": "PG-SYN-1", "nextStatusUpdate": "2027-01-10T00:00:00Z", "pricingSchedule": {"upfrontPayment": 100}}
+        self.unit = {"serialNumber": IMEI, "status": "DEPLOYED", "lockable": True, "contract": {"contractNumber": "A12345678"}}
 
     def read(self, **kw):
         return linking.refresh_application(self.app, client=ReadOnlyUpya({**self.remote, **kw}, self.unit), force=True)
@@ -164,8 +163,7 @@ class LiveContractTests(_Base):
         self.assertEqual(UpyaAsset.objects.get().contract_number, "A99999999")
 
     def test_a_lockable_phone_type_alone_is_not_device_control(self):
-        del self.unit["nextLockingDate"]
-        self.read(status="ENABLED", totalPaid=100)
+        self.read(status="ENABLED", totalPaid=100, nextStatusUpdate=None)
         self.assertFalse(linking.complete_if_ready(self.app))
 
     def test_outage_is_reported_and_changes_nothing(self):

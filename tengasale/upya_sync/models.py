@@ -17,6 +17,8 @@ class UpyaContract(models.Model):
     upya_id = models.CharField(max_length=40, blank=True, db_index=True, help_text="Upya _id")
     contract_type = models.CharField(max_length=20, blank=True, help_text="Upya type (PAYG, INSTALMENTS, …)")
     status = models.CharField(max_length=20, blank=True, db_index=True, help_text="Upya status")
+    onboarding_status = models.CharField(max_length=20, blank=True, db_index=True,
+                                         help_text="Upya onboardingStatus. An unsigned contract still has status LOCKED")
     client_number = models.CharField(max_length=60, blank=True, db_index=True)
     client_name = models.CharField(max_length=180, blank=True)
     client_mobile = models.CharField(max_length=40, blank=True, db_index=True)
@@ -56,6 +58,14 @@ class UpyaContract(models.Model):
     raw = models.JSONField(default=dict, blank=True)
     synced_at = models.DateTimeField(default=timezone.now)
 
+    # Tenga-owned. Upya holds test contracts too and nothing in its data marks them, so HQ decides. The sync never writes these.
+    REVIEW_REAL, REVIEW_TEST = "real", "test"
+    review = models.CharField(max_length=6, blank=True, default="", db_index=True,
+                              choices=[("", "Not reviewed"), (REVIEW_REAL, "Real"), (REVIEW_TEST, "Test")])
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    missing_since = models.DateTimeField(null=True, blank=True, help_text="Set when a full copy no longer finds it in Upya")
+
     class Meta:
         ordering = ["-signing_date", "contract_number"]
         indexes = [models.Index(fields=["status", "next_status_update"])]
@@ -91,6 +101,7 @@ class UpyaPayment(models.Model):
     is_down_payment = models.BooleanField(default=False)
     raw = models.JSONField(default=dict, blank=True)
     synced_at = models.DateTimeField(default=timezone.now)
+    missing_since = models.DateTimeField(null=True, blank=True, help_text="Set when a full copy no longer finds it in Upya")
 
     CONFIRMED_STATUSES = ("ACCEPTED", "ASSIGNED")
 
@@ -224,6 +235,56 @@ class UpyaOutboxItem(models.Model):
 
     def __str__(self):
         return f"{self.operation} {self.operation_key} [{self.status}]"
+
+
+class UpyaRecord(models.Model):
+    """Copy of the smaller Upya lists: customers, products and agents. Only what Tenga needs to match records."""
+
+    kind = models.CharField(max_length=20, db_index=True)
+    number = models.CharField(max_length=80, help_text="Upya's own number or reference")
+    name = models.CharField(max_length=180, blank=True)
+    status = models.CharField(max_length=30, blank=True)
+    external_id = models.CharField(max_length=80, blank=True, db_index=True, help_text="Upya externalId")
+    details = models.JSONField(default=dict, blank=True)
+    synced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["kind", "name"]
+        constraints = [models.UniqueConstraint(fields=["kind", "number"], name="upya_record_once")]
+
+
+class UpyaSchedule(models.Model):
+    """One due date of one contract, exactly as Upya calculated it."""
+
+    upya_id = models.CharField(max_length=40, unique=True)
+    contract_number = models.CharField(max_length=60, blank=True, db_index=True)
+    rank = models.IntegerField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    paid_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    missing_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    paid = models.BooleanField(null=True)
+    paid_on = models.DateTimeField(null=True, blank=True)
+    late = models.BooleanField(null=True)
+    cancelled = models.BooleanField(default=False)
+    synced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["contract_number", "rank"]
+
+
+class PortfolioSnapshot(models.Model):
+    """The portfolio at the close of one Malawi day. History starts when this started; it is never filled in backwards."""
+
+    day = models.DateField()
+    version = models.PositiveSmallIntegerField(help_text="reporting.METRICS_VERSION the values were made with")
+    taken_at = models.DateTimeField()
+    values = models.JSONField(default=dict)
+    coverage = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["-day"]
+        constraints = [models.UniqueConstraint(fields=["day", "version"], name="portfolio_snapshot_once_a_day")]
 
 
 class UpyaDeal(models.Model):

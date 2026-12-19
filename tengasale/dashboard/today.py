@@ -40,36 +40,39 @@ def period_bounds(days: int):
 def money_from_upya() -> bool:
     """True once Upya's contracts were really copied. From then on Upya is the only money source here:
     adding Tenga's own ledger to it would count the same payment twice."""
-    from upya_sync.services import freshness
+    from upya_sync.models import UpyaContract
+    from upya_sync.services import last_success
 
-    fresh = freshness()
-    return fresh["last_success"] is not None and fresh["has_data"]
+    return last_success() is not None and UpyaContract.objects.exists()
 
 
 def confirmed_payments(start, end):
     if money_from_upya():
-        from upya_sync.models import UpyaPayment
+        from upya_sync import reporting
 
-        return UpyaPayment.objects.filter(status__in=UpyaPayment.CONFIRMED_STATUSES, paid_at__gte=start, paid_at__lt=end)
+        return reporting.payments().filter(paid_at__gte=start, paid_at__lt=end)
     from portal.models import PaymentTransaction
 
     return PaymentTransaction.objects.filter(status="paid", paid_at__gte=start, paid_at__lt=end)
+
+
+def upya_contracts_to_review() -> int:
+    from upya_sync.models import UpyaContract
+
+    return UpyaContract.objects.filter(review="", missing_since__isnull=True).count()
 
 
 def portfolio_from_upya() -> dict | None:
     """The overview's portfolio card from Upya's own figures, or None while there is no Upya copy."""
     if not money_from_upya():
         return None
-    from upya_sync.models import UpyaContract
+    from upya_sync import reporting
     from upya_sync.services import freshness
 
-    open_contracts = UpyaContract.objects.filter(status__in=["ENABLED", "LOCKED"])
-    fresh = freshness()
+    now, fresh = reporting.portfolio_now(), freshness()
     return {
-        "outstanding": open_contracts.aggregate(t=Sum("remaining_debt"))["t"] or Decimal("0"),
-        "enabled": open_contracts.filter(status="ENABLED").count(),
-        "locked": open_contracts.filter(status="LOCKED").count(),
-        "paid_off": UpyaContract.objects.filter(status="PAIDOFF").count(),
+        "outstanding": now["outstanding"], "enabled": now["open_contracts"] - now["locked_contracts"],
+        "locked": now["locked_contracts"], "paid_off": now["paid_off"], "pipeline": now["pipeline"], "coverage": reporting.coverage(),
         "as_of": fresh["last_success"].finished_at, "is_stale": fresh["is_stale"],
     }
 
@@ -163,6 +166,8 @@ def today_at_a_glance(days: int = 1):
          "age": oldest_age(ussd_review), "url_name": "hq_communications", "query": "tab=payments"},
         {"key": "products", "label": "Check products", "icon": "tag", "count": len(products), "age": None,
          "url_name": "hq_products", "query": "status=attention"},
+        {"key": "contracts", "label": "Mark Upya contracts Real or Test", "icon": "ui-checks",
+         "count": upya_contracts_to_review(), "age": None, "url_name": "upya_review", "query": ""},
         {"key": "transfers", "label": "Fix Upya transfers", "icon": "arrow-left-right", "count": transfers.count(),
          "age": oldest_age(transfers), "url_name": "upya_outbox", "query": "status=attention"},
         {"key": "match", "label": "Phones waiting to be matched", "icon": "upc-scan", "count": awaiting_match.count(),

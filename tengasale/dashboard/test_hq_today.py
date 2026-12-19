@@ -86,6 +86,10 @@ class HQTodayTests(TestCase):
         self.assertIsNone(portfolio_from_upya())
         self.assertNotEqual(collected(1), (Decimal("55"), 1))
         UpyaSyncRun.objects.create(mode="full", trigger="test", status=UpyaSyncRun.STATUS_SUCCESS, finished_at=timezone.now())
+        self.assertEqual(collected(1), (Decimal("0"), 0))  # copied but nobody has said it is real
+        self.assertContains(self.client.get(reverse("hq_dashboard")), 'data-testid="portfolio-unreviewed"')
+        UpyaContract.objects.update(review="real")
+        UpyaPayment.objects.update(contract=UpyaContract.objects.get())
         self.assertEqual(collected(1), (Decimal("55"), 1))
         self.assertEqual((portfolio_from_upya()["outstanding"], portfolio_from_upya()["locked"]), (Decimal("900"), 1))
         page = self.client.get(reverse("hq_dashboard"))

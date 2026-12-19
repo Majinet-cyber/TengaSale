@@ -107,12 +107,15 @@
     </section>
     <section class="hq-card hqh-panel" aria-labelledby="portfolio-title" data-testid="hq-portfolio-summary">
       <header class="hq-card__head"><h2 id="portfolio-title">Portfolio</h2><a href="{% if upya_portfolio %}{% url 'upya_portfolio' %}{% else %}{% url 'hq_portfolio' %}{% endif %}">View portfolio <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
-      {% if upya_portfolio %}
+      {% if upya_portfolio and not upya_portfolio.coverage.real %}
+      <p class="hqh-quiet" data-testid="portfolio-unreviewed">{{ upya_portfolio.coverage.waiting }} contracts copied from Upya. <a href="{% url 'upya_review' %}">Mark which are real</a> to see the portfolio.</p>
+      {% elif upya_portfolio %}
       <dl class="hq-facts" data-testid="portfolio-upya">
         <div><dt>Still owed by customers</dt><dd>MWK {{ upya_portfolio.outstanding|floatformat:0|intcomma }}</dd></div>
         <div><dt>Phones on</dt><dd>{{ upya_portfolio.enabled }}</dd></div>
         <div><dt>Phones locked</dt><dd class="{% if upya_portfolio.locked %}is-warn{% endif %}">{{ upya_portfolio.locked }}</dd></div>
         <div><dt>Paid off</dt><dd>{{ upya_portfolio.paid_off }}</dd></div>
+        <div><dt>Approved, not signed</dt><dd>{{ upya_portfolio.pipeline }}</dd></div>
         <div><dt>Read from Upya</dt><dd class="{% if upya_portfolio.is_stale %}is-warn{% endif %}">{{ upya_portfolio.as_of|date:"j M, H:i" }}</dd></div>
       </dl>
       {% else %}
