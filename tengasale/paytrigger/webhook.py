@@ -22,6 +22,7 @@ from .signing import verify
 
 logger = logging.getLogger("tengasale.paytrigger")
 MAX_BODY = 64 * 1024
+DEVICE_FIELDS = ("imei", "deviceTag", "orderNum", "notifyType", "state", "serverState", "mobileStatus")
 
 
 def handle(request, audit=None):
@@ -54,6 +55,10 @@ def handle(request, audit=None):
     except Exception:
         logger.exception("paytrigger_callback_failed")
         return JsonResponse({"code": 500, "message": "Server Error", "ok": False}, status=500)
+    if not verified and not any(body.get(k) for k in DEVICE_FIELDS):
+        # PayTrigger's "Test callback URL" sends an unsigned {"msg": "hello"}. It names no phone,
+        # so it can change nothing: answer 200 so the address passes the portal's test.
+        return JsonResponse({"code": 200, "message": "Success", "ok": True})
     if not verified:
         logger.warning("paytrigger_callback_unverified id=%s", callback.pk)
         return JsonResponse({"code": 40000, "message": "Sign error", "ok": False}, status=401)
