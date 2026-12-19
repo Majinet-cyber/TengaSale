@@ -4720,6 +4720,9 @@ def hq_payment_intelligence(request):
     No fake AI or predictions.
     """
     from portal.models import PaymentContract, PaymentTransaction
+    from portal.services import refresh_days_late_once_a_day
+
+    refresh_days_late_once_a_day()
 
     # ── Overall portfolio KPIs ─────────────────────────────────────────────
     all_contracts = PaymentContract.objects.exclude(status="cancelled")

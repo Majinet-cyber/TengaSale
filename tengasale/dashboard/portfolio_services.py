@@ -20,8 +20,8 @@ def _percent(numerator, denominator):
 
 
 def days_in_arrears(contract):
-    if getattr(contract, "analytics_days_late", 0):
-        return int(contract.analytics_days_late)
+    """Days past the due date, worked out now. Never the per-payment snapshot,
+    which does not move for a customer who has stopped paying."""
     due_date = contract.due_date
     if due_date and due_date < timezone.localdate() and contract.remaining_amount > 0:
         return (timezone.localdate() - due_date).days

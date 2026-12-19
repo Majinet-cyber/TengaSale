@@ -1,3 +1,4 @@
+from accounts.role_views import hq_role_assignments, role_switch
 from accounts.security_centre import hq_security
 from django.urls import path
 from django.views.generic import RedirectView
@@ -18,6 +19,8 @@ urlpatterns = [
     path("tengasale/hq/", views.hq_dashboard, name="hq_dashboard"),
     path("tengasale/hq/users/", views.hq_users, name="hq_users"),
     path("tengasale/hq/security/", hq_security, name="hq_security"),
+    path("tengasale/hq/roles/", hq_role_assignments, name="hq_role_assignments"),
+    path("account/role/", role_switch, name="role_switch"),
     path("tengasale/hq/beam/", beam_views.beam_page, name="hq_beam"),
     path("tengasale/hq/beam/data/", beam_views.beam_data, name="hq_beam_data"),
     path("tengasale/hq/users/<int:user_id>/", views.hq_user_edit, name="hq_user_edit"),

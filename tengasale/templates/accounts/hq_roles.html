@@ -1,0 +1,116 @@
+{% extends "base/base.html" %}
+{% load ts_filters %}
+{% block page_title %}Roles · Tenga HQ{% endblock %}
+{% block extra_head %}<style>
+.hqr{display:grid;gap:18px}
+.hqr-tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;background:#eef1f5;color:#3b4758;margin:0 4px 4px 0}
+.hqr-tag--ro{background:#e9eff7;color:#22406b}
+.hqr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;background:#fff;border-radius:12px;padding:16px}
+.hqr-form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.hqr-form input,.hqr-form select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #c9d1dc;border-radius:8px;font:inherit;background:#fff}
+.hqr-form button,.hqr-revoke button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#ff6a13;color:#fff;font-weight:600;cursor:pointer}
+.hqr-revoke{display:flex;gap:6px;flex-wrap:wrap}
+.hqr-revoke input{min-height:40px;padding:6px 10px;border:1px solid #c9d1dc;border-radius:8px;font:inherit}
+.hqr-revoke button{background:#fff;color:#a4231b;border:1px solid #f1c1bc;min-height:40px}
+.hqr-muted{color:#5f6670;font-size:13px}
+.hqr-list{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px;overflow:hidden}
+.hqr-row{padding:12px 14px;border-bottom:1px solid #eef1f5;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.hqr-row:last-child{border-bottom:0}
+.hqr-row__main{display:grid;gap:2px;min-width:0;flex:1 1 220px}
+.hqr-row__role{font-size:14px;color:#22406b;font-weight:600}
+.hqr-row__side{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.hqr-held{font-size:13px;color:#5f6670;font-variant-numeric:tabular-nums}
+.hqr-count{font-size:13px;color:#5f6670;font-weight:500;margin-left:4px}
+.hqr-role{width:100%}
+.hqr-role summary{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;cursor:pointer;list-style:none;min-height:44px}
+.hqr-role summary::-webkit-details-marker{display:none}
+.hqr-role__body{padding-top:8px}
+.hqr-role__body p{margin:0 0 6px}
+.hqr-row__act summary{cursor:pointer;color:#a4231b;font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center;list-style:none}
+.hqr-row__act summary::-webkit-details-marker{display:none}
+.hqr-row__act[open]{flex-basis:100%}
+
+.hqr-msg{padding:10px 14px;border-radius:10px;background:#e9eff7}.hqr-msg--error{background:#fdecea}.hqr-msg--success{background:#e5f4ed}
+.hqr h2{font-size:17px;margin:6px 0 0}
+</style>{% endblock %}
+{% block content %}
+<div class="hqr" data-testid="hq-roles">
+  <header class="hq-page-head">
+    <div><h1>Roles</h1><p class="hq-page-head__sub">Each job role opens only the HQ pages it needs. Pages are checked on the server, not just hidden.</p></div>
+  </header>
+  {% for m in messages %}<p class="hqr-msg hqr-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+
+  {% if can_change %}
+  <section aria-labelledby="grantTitle">
+    <h2 id="grantTitle">Give someone a role</h2>
+    <form method="post" class="hqr-form" data-testid="grant-role">
+      {% csrf_token %}<input type="hidden" name="action" value="grant">
+      <label>Person<select name="user" required><option value="">Choose…</option>{% for p in people %}{% if p.pk != request.user.pk %}<option value="{{ p.pk }}">{{ p.get_full_name|default:p.username }} ({{ p.username }})</option>{% endif %}{% endfor %}</select></label>
+      <label>Role<select name="staff_role" required><option value="">Choose…</option>{% for r in catalogue %}<option value="{{ r.pk }}">{{ r.name }}{% if r.read_only %} (view only){% endif %}</option>{% endfor %}</select></label>
+      <label>Region <span class="hqr-muted">optional</span><input name="region" placeholder="e.g. Central"></label>
+      <label>District <span class="hqr-muted">optional</span><input name="district" placeholder="e.g. Lilongwe"></label>
+      <label>One merchant only <span class="hqr-muted">optional</span><select name="merchant"><option value="">All merchants</option>{% for m in merchants %}<option value="{{ m.pk }}">{{ m.get_full_name|default:m.username }}</option>{% endfor %}</select></label>
+      <label>Approval limit, MWK <span class="hqr-muted">optional</span><input name="approval_limit" inputmode="numeric" placeholder="No limit"></label>
+      <label>Ends on <span class="hqr-muted">for a temporary delegation</span><input type="date" name="ends_at"></label>
+      <label>Reason<input name="reason" required maxlength="255" placeholder="e.g. Joined as accountant"></label>
+      <button type="submit">Give role</button>
+    </form>
+    <p class="hqr-muted">Only security administrators can give or remove roles, never on their own account. Every change is recorded.</p>
+  </section>
+  {% else %}
+  <p class="hqr-msg">You can see roles here. Only a security administrator can give or remove them.</p>
+  {% endif %}
+
+  <section aria-labelledby="holdersTitle">
+    <h2 id="holdersTitle">Who holds a role now <span class="hqr-count">{{ assignments|length }}</span></h2>
+    <ul class="hqr-list">
+    {% for a in assignments %}
+      <li class="hqr-row">
+        <div class="hqr-row__main">
+          <strong>{{ a.user.get_full_name|default:a.user.username }}</strong>
+          <span class="hqr-row__role">{{ a.staff_role.name }}</span>
+          <span class="hqr-muted">{{ a.scope_label }} · {% if a.approval_limit is not None %}Limit {{ a.approval_limit|mwk }}{% else %}No limit{% endif %} · {% if a.ends_at %}Until {{ a.ends_at|date:"j M Y" }}{% else %}Open-ended{% endif %}{% if a.granted_by %} · Given by {{ a.granted_by.username }}{% endif %}</span>
+        </div>
+        {% if can_change and a.user_id != request.user.pk %}
+        <details class="hqr-row__act"><summary>Remove</summary>
+          <form method="post" class="hqr-revoke">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="assignment" value="{{ a.pk }}"><input name="reason" required placeholder="Reason" aria-label="Reason for removing {{ a.staff_role.name }}"><button type="submit">Remove role</button></form>
+        </details>
+        {% endif %}
+      </li>
+    {% empty %}
+      <li class="hqr-row hqr-muted">Nobody holds a job role yet. Accounts without one keep today's access.</li>
+    {% endfor %}
+    </ul>
+  </section>
+
+  <section aria-labelledby="catalogueTitle">
+    <h2 id="catalogueTitle">Role catalogue <span class="hqr-count">{{ rows|length }}</span></h2>
+    <ul class="hqr-list">
+    {% for row in rows %}
+      <li class="hqr-row">
+        <details class="hqr-role">
+          <summary>
+            <span class="hqr-row__main"><strong>{{ row.role.name }}</strong>
+              <span class="hqr-muted">{{ row.role.responsibilities|default:row.role.description|truncatechars:90 }}</span></span>
+            <span class="hqr-row__side">{% if row.role.read_only %}<span class="hqr-tag hqr-tag--ro">View only</span>{% endif %}<span class="hqr-held">{{ row.holders|length }} held</span></span>
+          </summary>
+          <div class="hqr-role__body">
+            <p class="hqr-muted">Pages they can open</p>
+            {% for m in row.modules %}<span class="hqr-tag">{{ m }}</span>{% empty %}<span class="hqr-muted">Their own workspace only</span>{% endfor %}
+          </div>
+        </details>
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+
+  {% if recent_revoked %}
+  <section aria-labelledby="revokedTitle">
+    <h2 id="revokedTitle">Recently removed</h2>
+    <ul class="hqr-list">
+      {% for a in recent_revoked %}<li class="hqr-row"><div class="hqr-row__main"><strong>{{ a.user.username }}</strong><span class="hqr-muted">{{ a.staff_role.name }} · removed {{ a.revoked_at|date:"j M Y H:i" }}{% if a.revoked_by %} by {{ a.revoked_by.username }}{% endif %}</span></div></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

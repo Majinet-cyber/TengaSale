@@ -181,6 +181,22 @@ def run_fraud_check(application, checked_by=None) -> "risk.models.FraudCheck":
 
 
 def can_approve_application(application, requesting_user=None) -> Dict[str, Any]:
+    """Risk checks, then the approver's own approval limit (accounts.roles)."""
+    result = _can_approve_application_risk(application, requesting_user=requesting_user)
+    if result.get("can_approve") and requesting_user is not None:
+        from accounts.roles import approval_limit, within_approval_limit
+
+        total = getattr(application, "calculated_total_loan", None) or 0
+        if not within_approval_limit(requesting_user, total):
+            from core.templatetags.ts_filters import format_mwk
+
+            result = {**result, "can_approve": False, "requires_hq": True,
+                      "blocked_reason": (f"This contract ({format_mwk(total)}) is above your approval limit of "
+                                         f"{format_mwk(approval_limit(requesting_user))}. Ask a manager to approve it.")}
+    return result
+
+
+def _can_approve_application_risk(application, requesting_user=None) -> Dict[str, Any]:
     """
     Check whether an application can be approved.
 

@@ -1705,3 +1705,33 @@ def finalize_paid_transaction_commission(tx):
 
     underwriter = resolve_underwriter_for_contract(tx.payment_contract)
     return create_commission_for_payment(tx, underwriter=underwriter)
+
+
+DAYS_LATE_OPEN_STATUSES = ("active", "overdue", "locked")
+
+
+def refresh_days_late(today=None) -> int:
+    """Recompute analytics_days_late for every contract from its due date.
+
+    The per-payment snapshot never moves for a customer who has stopped paying,
+    which made them look current. This brings every row up to date in one
+    UPDATE per distinct overdue due date (plus one to zero the rest), so it is
+    cheap at any portfolio size. Returns the number of open late contracts.
+    """
+    from portal.models import PaymentContract
+
+    today = today or timezone.localdate()
+    late = PaymentContract.objects.filter(status__in=DAYS_LATE_OPEN_STATUSES, due_date__lt=today)
+    PaymentContract.objects.exclude(pk__in=late.values("pk")).exclude(analytics_days_late=0).update(analytics_days_late=0)
+    count = 0
+    for due in late.order_by().values_list("due_date", flat=True).distinct():
+        count += late.filter(due_date=due).update(analytics_days_late=(today - due).days)
+    return count
+
+
+def refresh_days_late_once_a_day() -> None:
+    """Run refresh_days_late at most once per local day per process (HQ pages call this)."""
+    from django.core.cache import cache
+
+    if cache.add(f"days-late-refreshed:{timezone.localdate().isoformat()}", True, 60 * 60 * 26):
+        refresh_days_late()

@@ -39,6 +39,15 @@ MODULE_DISCIPLINE = "discipline"
 MODULE_KPIS = "kpis"
 MODULE_PAYOUTS = "payouts"
 MODULE_STAFF_DOCUMENTS = "staff_documents"
+MODULE_BEAM = "beam"
+MODULE_PORTFOLIO = "portfolio"
+MODULE_INVESTOR = "investor_portfolio"
+MODULE_SECURITY = "security"
+MODULE_PRODUCTS = "products"
+MODULE_DEVICES = "devices"
+MODULE_COMMUNICATIONS = "communications"
+MODULE_FRAUD = "fraud"
+MODULE_OPERATIONS = "operations"
 
 ALL_HQ_MODULES = [
     MODULE_DASHBOARD,
@@ -62,9 +71,27 @@ ALL_HQ_MODULES = [
     MODULE_KPIS,
     MODULE_PAYOUTS,
     MODULE_STAFF_DOCUMENTS,
+    MODULE_BEAM,
+    MODULE_PORTFOLIO,
+    MODULE_INVESTOR,
+    MODULE_SECURITY,
+    MODULE_PRODUCTS,
+    MODULE_DEVICES,
+    MODULE_COMMUNICATIONS,
+    MODULE_FRAUD,
+    MODULE_OPERATIONS,
 ]
 
 MODULE_LABELS = {
+    MODULE_BEAM: "Tenga Beam",
+    MODULE_PORTFOLIO: "Portfolio",
+    MODULE_INVESTOR: "Investor portfolio view",
+    MODULE_SECURITY: "Security",
+    MODULE_PRODUCTS: "Products & pricing",
+    MODULE_DEVICES: "Devices & locking",
+    MODULE_COMMUNICATIONS: "Communications",
+    MODULE_FRAUD: "Fraud checks",
+    MODULE_OPERATIONS: "Operations",
     MODULE_DASHBOARD: "Dashboard",
     MODULE_APPLICATIONS: "Applications",
     MODULE_CONTRACTS: "Contracts",
@@ -129,10 +156,17 @@ def user_allowed_modules(user):
     profile = _profile(user)
     if is_ceo_or_super_admin(user):
         return set(ALL_HQ_MODULES)
+    from .roles import active_assignments
+
+    assigned = set()
+    for assignment in active_assignments(user):
+        assigned |= set(assignment.staff_role.module_permissions or [])
     if not profile:
-        return set()
+        return assigned
     if profile.staff_role and profile.staff_role.module_permissions:
-        return set(profile.staff_role.module_permissions)
+        return set(profile.staff_role.module_permissions) | assigned
+    if assigned:
+        return assigned
     if profile.role == UserProfile.ROLE_MERCHANT_ADMIN:
         return {MODULE_MERCHANT_ADMIN, MODULE_MERCHANTS}
     if profile.role == UserProfile.ROLE_UNDERWRITER:

@@ -11,7 +11,7 @@
     </div>
     <h1 class="role-forbidden-title">Area not available</h1>
     <p class="role-forbidden-desc">
-        That area is not available for your role.
+        {{ reason|default:"That area is not available for your role." }}
         {% if request.user.is_authenticated %}
         You are logged in as <strong>{{ request.user.username }}</strong>.
         {% endif %}

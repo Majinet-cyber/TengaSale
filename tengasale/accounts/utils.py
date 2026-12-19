@@ -120,7 +120,9 @@ def role_redirect_url(user):
     except ObjectDoesNotExist:
         pass
     if role == "hq":
-        return reverse("hq_dashboard")
+        from .roles import landing_url_name
+
+        return reverse(landing_url_name(user) or "hq_dashboard")
     if role == "underwriter":
         return reverse("underwriter_dashboard")
     if role == "merchant":

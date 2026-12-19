@@ -74,12 +74,65 @@ class StaffRole(models.Model):
     module_permissions = models.JSONField(default=list, blank=True)
     description = models.TextField(blank=True)
     active = models.BooleanField(default=True)
+    workspace = models.CharField(
+        max_length=40, blank=True, default="",
+        help_text="Where people in this role land after signing in (accounts.roles.WORKSPACES).")
+    read_only = models.BooleanField(
+        default=False, help_text="People in this role can look but never change anything in HQ.")
+    responsibilities = models.TextField(blank=True, default="")
 
     class Meta:
         ordering = ["department__name", "name"]
 
     def __str__(self):
         return self.name
+
+
+class RoleAssignment(models.Model):
+    """One role held by one person, optionally limited in place, money and time.
+
+    A person may hold several. Scopes narrow what they see (country, region,
+    district, one merchant). ends_at makes a temporary delegation. Revoking
+    keeps the row for the audit trail.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="role_assignments")
+    staff_role = models.ForeignKey(StaffRole, on_delete=models.PROTECT, related_name="assignments")
+    country = models.CharField(max_length=2, default="MW")
+    region = models.CharField(max_length=30, blank=True, default="")
+    district = models.CharField(max_length=80, blank=True, default="")
+    merchant = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="scoped_role_assignments")
+    approval_limit = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text="Largest contract total this person may approve. Empty means no role-level limit.")
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(null=True, blank=True, help_text="Set for a temporary delegation.")
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="role_assignments_granted")
+    reason = models.CharField(max_length=255, blank=True, default="")
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="role_assignments_revoked")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "revoked_at"])]
+
+    def __str__(self):
+        return f"{self.user} as {self.staff_role}"
+
+    def is_active(self, now=None) -> bool:
+        now = now or timezone.now()
+        return self.revoked_at is None and self.starts_at <= now and (self.ends_at is None or self.ends_at > now)
+
+    @property
+    def scope_label(self) -> str:
+        parts = [p for p in (self.district, self.region) if p]
+        if self.merchant_id:
+            parts.insert(0, f"merchant {self.merchant.get_username()}")
+        return ", ".join(parts) or {"MW": "All of Malawi"}.get(self.country, self.country)
 
 
 class UserProfile(models.Model):
