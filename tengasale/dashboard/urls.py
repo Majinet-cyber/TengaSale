@@ -1,4 +1,5 @@
 from commissions import views as commission_views
+from risk.automation_views import credit_automation
 from dashboard import search_views
 from accounts.role_views import hq_role_assignments, role_switch
 from accounts.security_centre import hq_security
@@ -63,7 +64,7 @@ urlpatterns = [
     path("tengasale/hq/devices/", views.hq_devices, name="hq_devices"),
     path("tengasale/hq/repossession-resale/", views.hq_repossession_resale, name="hq_repossession_resale"),
     path("tengasale/hq/staff-payouts/", views.hq_staff_payouts, name="hq_staff_payouts"),
-    path("tengasale/hq/auto-approval/", views.hq_auto_approval, name="hq_auto_approval"),
+    path("tengasale/hq/auto-approval/", credit_automation, name="hq_auto_approval"),
     path("tengasale/hq/payment-collections/", views.hq_payment_collections, name="hq_payment_collections"),
     path("tengasale/hq/reconciliation/", views.hq_reconciliation, name="hq_reconciliation"),
     path("tengasale/hq/sales-analytics/", views.hq_sales_analytics, name="hq_sales_analytics"),

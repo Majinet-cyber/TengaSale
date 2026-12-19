@@ -1148,69 +1148,6 @@ class HQPhase10ETests(TestCase):
         deduction = missed * Decimal("0.14")
         self.assertAlmostEqual(float(deduction), float(missed) * 0.14, places=2)
 
-    # ── Auto-approval ─────────────────────────────────────────────────────────
-
-    def test_auto_approval_blocks_application_with_duplicate_active_id(self):
-        from applications.models import FinancingApplication
-        from applications.services.auto_approval import evaluate_auto_approval
-        from portal.models import PaymentContract
-
-        # Create an active contract with the same national ID
-        PaymentContract.objects.create(
-            customer_name="Existing Customer",
-            customer_phone="881111111",
-            customer_national_id="DUP12345",
-            total_amount=1000000,
-            status="active",
-        )
-
-        app = FinancingApplication.objects.create(
-            created_by=self.hq_user,
-            national_id="DUP12345",
-            customer_name="Duplicate Customer",
-            customer_phone="882222222",
-            status="pending_review",
-        )
-
-        result = evaluate_auto_approval(app)
-        self.assertFalse(result["eligible"])
-        self.assertTrue(any("DUP12345" in b for b in result["blocks"]))
-
-    def test_auto_approval_eligible_when_all_checks_pass(self):
-        from applications.models import FinancingApplication
-        from applications.services.auto_approval import evaluate_auto_approval
-        from deals.models import DeviceBrand, DeviceDeal
-        import tempfile, os
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        brand = DeviceBrand.objects.create(name="AutoBrand-P10E")
-        deal = DeviceDeal.objects.create(
-            brand=brand, model_name="Auto Deal", specs="64GB",
-            cash_price=200000, deposit_percent=13, is_active=True,
-        )
-        face = SimpleUploadedFile("face.jpg", b"\xff\xd8\xff", content_type="image/jpeg")
-        id_f = SimpleUploadedFile("id_f.jpg", b"\xff\xd8\xff", content_type="image/jpeg")
-        id_b = SimpleUploadedFile("id_b.jpg", b"\xff\xd8\xff", content_type="image/jpeg")
-
-        app = FinancingApplication.objects.create(
-            created_by=self.hq_user,
-            national_id="OKID0001",
-            customer_name="Eligible Customer",
-            customer_phone="883333333",
-            status="pending_review",
-            deal=deal,
-            agreed_to_terms=True,
-            customer_face_image=face,
-            id_front_image=id_f,
-            id_back_image=id_b,
-            exact_monthly_income=150000,
-            calculated_monthly_payment=30000,
-        )
-
-        result = evaluate_auto_approval(app)
-        self.assertEqual(result["blocks"], [])
-        self.assertTrue(result["eligible"])
-
     # ── Template safety ───────────────────────────────────────────────────────
 
     def test_no_hq_template_contains_visible_template_comments(self):

@@ -18,7 +18,8 @@ from core.models import AuditLog
 from .analytics import build_portfolio, reconcile_with_local
 from .client import UpyaError, manage_configured
 from .models import UpyaAsset, UpyaContract, UpyaPayment, UpyaSyncRun, UpyaWebhookDelivery
-from .services import SyncAlreadyRunning, freshness, refresh_contract, run_sync
+from .services import SyncAlreadyRunning, freshness, refresh_contract, refresh_if_due, start_sync
+from .verification import diagnosis, latest_check, rows, run_check
 
 logger = logging.getLogger(__name__)
 
@@ -123,26 +124,82 @@ def upya_webhook(request):
 
 # ── HQ: integration health centre ───────────────────────────────────────────
 
+def _areas(check) -> list[dict]:
+    """Each kind of record: what Upya says it holds beside what Tenga has copied."""
+    copied = {
+        "clients": UpyaContract.objects.exclude(client_number="").values("client_number").distinct().count(),
+        "contracts": UpyaContract.objects.count(),
+        "assets": UpyaAsset.objects.count(),
+        "payments": UpyaPayment.objects.count(),
+    }
+    icons = {"clients": "people", "contracts": "file-earmark-text", "assets": "phone", "payments": "cash-stack"}
+    by_key = {r["key"]: r for r in rows(check)}
+    out = []
+    for key, label in (("clients", "Customers"), ("contracts", "Contracts"), ("assets", "Devices"), ("payments", "Payments")):
+        row = by_key.get(key)
+        if row is None:
+            state, words = "warn", "Not tested"
+        elif not row["ok"]:
+            state, words = "bad", "Refused" if row["code"] in ("AUTHENTICATION", "PERMISSION") else "No answer"
+        elif key != "clients" and row["count"] != copied[key]:
+            state, words = "warn", "Counts differ"
+        else:
+            state, words = "ok", "Readable" if key == "clients" else "Counts match"
+        out.append({"label": label, "icon": icons[key], "state": state, "words": words,
+                    "upya": row["count"] if row and row["ok"] else None, "copied": copied[key]})
+    return out
+
+
+def _checklist(check, fresh, webhook_secured, discrepancies) -> list[dict]:
+    codes = {r["key"]: r for r in rows(check)}
+    accepted = any(r["ok"] or r["code"] == "PERMISSION" for r in codes.values())
+    return [
+        {"done": manage_configured(), "text": "Upya login saved on the server"},
+        {"done": accepted, "text": "Upya accepts the login"},
+        {"done": bool(check and check.ok), "text": "Contracts, devices and payments can be read"},
+        {"done": fresh["last_success"] is not None, "text": "First full copy finished"},
+        {"done": fresh["last_success"] is not None and not discrepancies, "text": "Tenga's contracts agree with Upya"},
+        {"done": webhook_secured, "text": "Live updates secured with a shared key"},
+    ]
+
+
+@hq_required(sensitive=True)
+@require_POST
+def test_connection(request):
+    check = run_check(trigger="manual", user=request.user)
+    AuditLog.objects.create(user=request.user, action="upya_connection_tested", object_type="UpyaConnectionCheck",
+                            object_id=str(check.pk), detail={"ok": check.ok})
+    verdict = diagnosis(check, freshness())
+    (messages.success if check.ok else messages.error)(request, f"{verdict['title']}. {verdict['text']}")
+    return redirect("upya_health")
+
+
 @hq_required
 def integration_health(request):
+    refresh_if_due()
     fresh = freshness()
     recent_runs = UpyaSyncRun.objects.select_related("triggered_by")[:12]
     deliveries = UpyaWebhookDelivery.objects.all()[:10]
+    check = latest_check() if manage_configured() else None  # an old answer says nothing about a removed login
+    webhook_secured = bool(getattr(settings, "UPYA_WEBHOOK_API_KEY", "") or getattr(settings, "UPYA_WEBHOOK_BASIC_USER", ""))
+    discrepancies = reconcile_with_local()[:50] if UpyaContract.objects.exists() else []
     context = {
-        "title": "Upya connection",
-        "page_heading": "Upya connection",
+        "title": "Upya",
+        "page_heading": "Upya",
+        "check": check,
+        "verdict": diagnosis(check, fresh),
+        "areas": _areas(check),
+        "failures": [r for r in rows(check) if not r["ok"] and not r["message"].startswith("Not asked")],
+        "hints": ((check.results.get("setup") or {}).get("hints") or []) if check else [],
+        "login_refused": any(r.get("code") == "AUTHENTICATION" for r in rows(check)),
+        "checklist": _checklist(check, fresh, webhook_secured, discrepancies),
+        "running": fresh["last_attempt"] is not None and fresh["last_attempt"].status == UpyaSyncRun.STATUS_RUNNING,
         "configured": manage_configured(),
-        "webhook_secured": bool(getattr(settings, "UPYA_WEBHOOK_API_KEY", "") or getattr(settings, "UPYA_WEBHOOK_BASIC_USER", "")),
+        "webhook_secured": webhook_secured,
         "fresh": fresh,
         "runs": recent_runs,
         "deliveries": deliveries,
-        "counts": {
-            "contracts": UpyaContract.objects.count(),
-            "payments": UpyaPayment.objects.count(),
-            "assets": UpyaAsset.objects.count(),
-            "clients": UpyaContract.objects.exclude(client_number="").values("client_number").distinct().count(),
-        },
-        "discrepancies": reconcile_with_local()[:50] if UpyaContract.objects.exists() else [],
+        "discrepancies": discrepancies,
         "webhook_url": request.build_absolute_uri("/integrations/upya/webhook/"),
     }
     return render(request, "upya_sync/health.html", context)
@@ -156,7 +213,7 @@ def manual_refresh(request):
         return redirect("upya_health")
     full = request.POST.get("mode") == "full"
     try:
-        run = run_sync(full=full, trigger="manual", user=request.user)
+        run = start_sync(full=full, trigger="manual", user=request.user)
     except SyncAlreadyRunning:
         messages.info(request, "A refresh is already running. This page will show the result when it finishes.")
         return redirect("upya_health")
@@ -164,21 +221,18 @@ def manual_refresh(request):
         user=request.user, action="upya_manual_sync", object_type="UpyaSyncRun", object_id=str(run.pk),
         detail={"mode": run.mode, "status": run.status},
     )
-    if run.status == UpyaSyncRun.STATUS_SUCCESS:
-        messages.success(request, "Portfolio refreshed from Upya.")
-    elif run.status == UpyaSyncRun.STATUS_PARTIAL:
-        messages.warning(request, "Refreshed partly. Some data could not be fetched; details below.")
-    else:
-        messages.error(request, "Couldn't reach Upya. Your last good data is still shown; details below.")
+    messages.info(request, "Copying from Upya now. The result appears under Recent activity when it finishes.")
     return redirect("upya_health")
 
 
 @hq_required
 def portfolio(request):
+    refresh_if_due()
     data = build_portfolio()
     return render(request, "upya_sync/portfolio.html", {
         "title": "Portfolio", "page_heading": "Portfolio", "p": data, "fresh": freshness(),
         "configured": manage_configured(),
+        "verdict": diagnosis(latest_check(), freshness()),
     })
 
 

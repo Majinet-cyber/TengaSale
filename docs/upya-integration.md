@@ -54,3 +54,18 @@ Never expose credentials to browser JavaScript or logs. Run `python manage.py up
 ## Known blocker
 
 The repository does not contain evidence of the exact production payment reference accepted by the working provider-to-Upya callback. Until it is confirmed, USSD payment initiation and `/api/payment/confirmation` remain disabled. This is deliberate fail-closed behavior.
+
+## Verified state, 2026-12-19
+
+`python manage.py upya_verify` ran on the production server during the 1.15.0 release. Upya answered **401 AUTHENTICATION**
+to `POST /api/v1/contracts/count`. The username and password are set on Render, so either they are wrong or API access is
+not enabled for the account (Upya's reference gives one code for both). No sync has ever run in production.
+
+To unblock:
+1. Sign in at manage.upya.io with exactly the email and password saved as `UPYA_MANAGE_USERNAME` / `UPYA_MANAGE_PASSWORD`.
+   The username must be the email address.
+2. If that works, send Upya the message shown on HQ > Upya ("Message to send Upya").
+3. After any change, HQ > Upya > Test connection. "Copy records" stays disabled until a test succeeds.
+
+Once verified, HQ pages refresh the copy at most every 30 minutes while in use; no paid scheduler is needed. For refreshes
+when nobody is using HQ, schedule `python manage.py upya_sync`.

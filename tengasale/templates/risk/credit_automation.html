@@ -1,0 +1,113 @@
+{% extends "base/base.html" %}
+{% load static ts_filters humanize %}
+{% block page_title %}Credit automation · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.2.0">{% endblock %}
+{% block content %}
+<div class="tq" data-testid="credit-automation">
+  <header class="tq-head">
+    <div><h1>Credit automation</h1>
+      <p class="tq-sub">The share sets how many applications are assessed automatically. It never makes an application qualify.</p></div>
+    <span class="tq-pill tq-pill--{% if control.paused %}bad{% elif control.mode == 'live' %}ok{% else %}warn{% endif %}" data-testid="mode-pill">{% if control.paused %}Paused{% else %}{{ control.get_mode_display }} mode{% endif %}</span>
+  </header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+
+  <div class="tq-split">
+    <section class="tq-card tq-auto" aria-labelledby="ctlTitle">
+      <div class="tq-head"><h2 id="ctlTitle">Automatic share</h2>
+        {% if manage %}{% if control.paused %}
+        <form method="post" class="tq-inline">{% csrf_token %}<input type="hidden" name="action" value="resume"><input name="reason" required maxlength="255" placeholder="Why resume?" aria-label="Why resume?"><button class="tq-btn" type="submit">Resume</button></form>
+        {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="pause"><button class="tq-btn tq-btn--danger" type="submit" data-testid="pause"><i class="bi bi-pause-fill" aria-hidden="true"></i>Pause now</button></form>{% endif %}{% endif %}
+      </div>
+      <form method="post" id="routeForm">{% csrf_token %}<input type="hidden" name="action" value="route">
+        <output class="tq-big" id="pctOut" for="pctRange">{{ control.routing_percent }}%</output>
+        <input type="range" id="pctRange" class="tq-range" min="0" max="100" step="1" value="{{ control.routing_percent }}" aria-label="Automatic share" {% if not manage %}disabled{% endif %} style="--p:{{ control.routing_percent }}%">
+        <div class="tq-presets">{% for p in presets %}<button type="button" data-p="{{ p }}" {% if not manage %}disabled{% endif %}>{{ p }}%</button>{% endfor %}</div>
+        <div class="tq-sharebar" aria-hidden="true"><span id="shareA" style="width:{{ control.routing_percent }}%"></span></div>
+        <p class="tq-legend"><span><i class="is-auto"></i>Assessed automatically <b id="legA">{{ control.routing_percent }}%</b></span><span><i></i>People only <b id="legB">{{ manual_percent }}%</b></span></p>
+        <div class="tq-modes" role="radiogroup" aria-label="Mode">{% for code, label in modes %}<label><input type="radio" name="mode" value="{{ code }}" {% if control.mode == code %}checked{% endif %} {% if not manage or code == 'live' and blockers and control.mode != 'live' %}disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+        <p class="tq-muted" id="modeWords"></p>
+        {% if manage %}
+        <div class="tq-form">
+          <label>Share, %<input id="pctNum" name="percent" type="number" min="0" max="100" value="{{ control.routing_percent }}" required></label>
+          <label>Why<input name="reason" required maxlength="255" placeholder="Kept in the change history"></label>
+          {% if not blockers %}<label id="liveConfirm" hidden>Type APPROVE LIVE<input name="confirm" autocomplete="off"></label>{% endif %}
+          <button class="tq-btn" type="submit" data-testid="save-route">Save</button>
+        </div>{% endif %}
+      </form>
+      {% if blockers %}<details class="tq-why"><summary>Why Live is locked</summary><ul class="tq-bullets">{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul></details>{% endif %}
+    </section>
+
+    <section class="tq-card" aria-labelledby="polTitle">
+      <h2 id="polTitle">{% if policy %}Credit policy v{{ policy.version }}{% else %}No credit policy yet{% endif %}</h2>
+      {% if not policy %}<p class="tq-plain">Until HQ publishes its limits, every automatic assessment answers "needs a person". Tenga does not guess them.</p>{% endif %}
+      <ul class="tq-checks">
+        <li><i class="bi bi-person-check" aria-hidden="true"></i><div><strong>Identity and evidence</strong><span>Verified identity, photos, ID, agreed terms</span></div></li>
+        <li><i class="bi bi-cash-stack" aria-hidden="true"></i><div><strong>Income and affordability</strong><span>{% if policy %}{{ policy.get_income_basis_display }}{% else %}Not set{% endif %}{% if policy.max_repayment_percent is not None %}, repayments up to {{ policy.max_repayment_percent|floatformat:"-2" }}% of it{% endif %}</span></div></li>
+        <li><i class="bi bi-layers" aria-hidden="true"></i><div><strong>Amount and exposure</strong><span>{% if policy.max_contract_value is not None %}{{ policy.max_contract_value|mwk }} a contract, {{ policy.max_customer_exposure|mwk }} a customer{% else %}Not set{% endif %}</span></div></li>
+        <li><i class="bi bi-clock-history" aria-hidden="true"></i><div><strong>Tenga repayment history</strong><span>{% if policy.max_days_late is not None %}No more than {{ policy.max_days_late }} day{{ policy.max_days_late|pluralize }} late{% else %}Not set{% endif %}</span></div></li>
+        <li><i class="bi bi-shield-check" aria-hidden="true"></i><div><strong>Duplicates and fraud</strong><span>Any match to an earlier record goes to a person</span></div></li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="tq-split">
+    <section class="tq-card" aria-labelledby="recTitle">
+      <h2 id="recTitle">Decision record</h2>
+      <div class="tq-list tq-list--flat">
+        {% for r in page %}
+        <details class="tq-item"><summary><div class="tq-row">
+          <div class="tq-row__main"><strong>{{ r.application.application_number }}</strong><span>{{ r.reason }}</span></div>
+          <div class="tq-row__side"><span class="tq-pill tq-pill--{% if r.result == 'meets' %}ok{% elif r.result == 'refer' %}warn{% else %}plain{% endif %}">{{ r.get_result_display }}</span><span class="tq-muted">{{ r.created_at|date:"j M, H:i" }}</span></div></div></summary>
+          <div class="tq-item__body">
+            {% for c in r.checks %}<p class="tq-check {% if c.passed %}is-ok{% endif %}"><i class="bi {% if c.passed %}bi-check-circle-fill{% else %}bi-exclamation-circle-fill{% endif %}" aria-hidden="true"></i><span><strong>{{ c.label }}.</strong> {{ c.detail }}</span></p>{% endfor %}
+            <p class="tq-muted">{{ r.get_mode_display }} at {{ r.routing_percent }}%{% if r.policy %} · policy v{{ r.policy.version }}{% endif %} · now {{ r.application.get_status_display|lower }}{% if r.approved_automatically %} · approved automatically{% elif r.application.reviewed_by %} · decided by {{ r.application.reviewed_by.get_full_name|default:r.application.reviewed_by.username }}{% endif %}</p>
+          </div></details>
+        {% empty %}<p class="tq-row tq-muted">Nothing yet. Each new submission appears here.</p>{% endfor %}
+      </div>
+      {% if page.has_other_pages %}<nav class="tq-actions" aria-label="Pages">{% if page.has_previous %}<a class="tq-btn tq-btn--quiet" href="?page={{ page.previous_page_number }}">Newer</a>{% endif %}{% if page.has_next %}<a class="tq-btn tq-btn--quiet" href="?page={{ page.next_page_number }}">Older</a>{% endif %}</nav>{% endif %}
+    </section>
+
+    <section class="tq-card" aria-labelledby="perfTitle">
+      <div class="tq-head"><h2 id="perfTitle">Automatic and manual</h2>{% if not perf.mature %}<span class="tq-pill tq-pill--warn">Too early to compare</span>{% endif %}</div>
+      <table class="tq-table" data-no-cards><thead><tr><th scope="col"><span class="visually-hidden">Measure</span></th><th scope="col">Automatic</th><th scope="col">Manual</th></tr></thead><tbody>
+        <tr><th scope="row">Applications</th><td>{{ perf.automatic.cases }}</td><td>{{ perf.manual.cases }}</td></tr>
+        <tr><th scope="row">Decided</th><td>{{ perf.automatic.decided }}</td><td>{{ perf.manual.decided }}</td></tr>
+        <tr><th scope="row">Approved</th><td>{% if perf.automatic.approval_rate is not None %}{{ perf.automatic.approval_rate }}%{% else %}–{% endif %}</td><td>{% if perf.manual.approval_rate is not None %}{{ perf.manual.approval_rate }}%{% else %}–{% endif %}</td></tr>
+        <tr><th scope="row">Typical wait</th><td>{% if perf.automatic.median_minutes is not None %}{{ perf.automatic.median_minutes }} min{% else %}–{% endif %}</td><td>{% if perf.manual.median_minutes is not None %}{{ perf.manual.median_minutes }} min{% else %}–{% endif %}</td></tr>
+      </tbody></table>
+      <p class="tq-muted">{% if perf.compared %}In shadow mode the policy agreed with the underwriter on {{ perf.agreed }} of {{ perf.compared }} decided application{{ perf.compared|pluralize }}. {% endif %}{% if perf.observed_percent is not None %}Actual share so far: {{ perf.observed_percent }}% of {{ perf.total }}. {% endif %}{% if not perf.mature %}A fair comparison needs {{ perf.needed }} decisions on each side.{% endif %}</p>
+    </section>
+  </div>
+
+  {% if manage %}
+  <section class="tq-card" aria-labelledby="edTitle">
+    <h2 id="edTitle">{% if draft %}Draft policy v{{ draft.version }}{% else %}Write a new policy version{% endif %}</h2>
+    <p class="tq-muted">Draft limits change nothing. Publishing needs a second person unless you are a security administrator.</p>
+    <form method="post" class="tq-form" data-testid="policy-form">{% csrf_token %}<input type="hidden" name="action" value="save_policy">
+      <label>Income to use<select name="income_basis">{% for c, l in income_choices %}<option value="{{ c }}" {% if editing.income_basis == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+      {% for f in policy_fields %}<label>{{ f.label }}<input name="{{ f.name }}" inputmode="decimal" value="{% if f.value is not None %}{{ f.value|floatformat:'-2u' }}{% endif %}" placeholder="Not set"></label>{% endfor %}
+      <fieldset class="tq-brands"><legend>Phone brands that qualify</legend>{% for b in brands %}<label><input type="checkbox" name="brands" value="{{ b.pk }}" {% if b.on %}checked{% endif %}>{{ b.name }}</label>{% empty %}<span class="tq-muted">Add brands under Products first.</span>{% endfor %}</fieldset>
+      <button class="tq-btn tq-btn--quiet" type="submit">Save draft</button>
+    </form>
+    {% if draft %}<form method="post" class="tq-form">{% csrf_token %}<input type="hidden" name="action" value="publish">
+      <label>Why is the policy changing?<input name="reason" required maxlength="255"></label>
+      <button class="tq-btn" type="submit" data-testid="publish-policy">Publish v{{ draft.version }}</button></form>{% endif %}
+  </section>
+
+  <section class="tq-card" aria-labelledby="limTitle">
+    <h2 id="limTitle">Risk limits for live approval</h2>
+    <form method="post" class="tq-form">{% csrf_token %}<input type="hidden" name="action" value="limits">
+      {% for f in limits %}<label>{{ f.label }}<input name="{{ f.name }}" inputmode="decimal" value="{% if f.value is not None %}{{ f.value|floatformat:'-2u' }}{% endif %}" placeholder="Not set"></label>{% endfor %}
+      <label>Why<input name="reason" required maxlength="255"></label>
+      <button class="tq-btn tq-btn--quiet" type="submit">Save limits</button></form>
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="chTitle"><h2 id="chTitle">Change history</h2>
+    <div class="tq-list" style="margin-top:8px">{% for c in changes %}
+      <div class="tq-row"><div class="tq-row__main"><strong>{{ c.what }}</strong><span>{% if c.before.mode %}{{ c.before.mode|title }} {{ c.before.routing_percent }}% to {{ c.after.mode|title }} {{ c.after.routing_percent }}%{% endif %}{% if c.reason %}{% if c.before.mode %} · {% endif %}{{ c.reason }}{% endif %}</span></div>
+        <div class="tq-row__side"><span>{{ c.changed_by.get_full_name|default:c.changed_by.username }}</span><span class="tq-muted">{{ c.changed_at|date:"j M Y, H:i" }}</span></div></div>
+      {% empty %}<p class="tq-row tq-muted">No changes yet. The starting setting is Shadow at 70%.</p>{% endfor %}</div></section>
+</div>
+<script src="{% static 'js/credit-automation.js' %}?v=1.0.0" defer></script>
+{% endblock %}

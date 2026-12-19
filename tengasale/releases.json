@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.16.0",
+      "date": "2026-12-19",
+      "notes": [
+        "Upya page shows the real connection state, what failed and the message to send Upya",
+        "Credit automation: policy versions, Shadow mode at 70%, share slider, limits and emergency pause",
+        "Removed the old bulk auto-approval page, whose fraud check never worked"
+      ]
+    },
+    {
       "version": "1.15.0",
       "date": "2026-12-19",
       "notes": [

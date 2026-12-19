@@ -21,9 +21,9 @@ describe("Upya pages — HQ, mobile", () => {
 
   it("connection page explains what is missing in plain words and cannot refresh", () => {
     cy.visit("/hq/integrations/upya/");
-    cy.get('[data-testid="upya-not-configured"]').should("be.visible").and("contain", "Upya isn't connected yet");
+    cy.get('[data-testid="upya-verdict"]').should("be.visible").and("contain", "Upya is not set up");
     cy.get('[data-testid="refresh-now"]').should("be.disabled");
-    cy.contains("Refreshing only reads from Upya").should("be.visible");
+    cy.contains("Testing and copying only read from Upya").should("be.visible");
   });
 
   it("is one tap away in the mobile More sheet", () => {

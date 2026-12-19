@@ -3713,62 +3713,6 @@ def hq_staff_payouts(request):
 
 
 @hq_required
-def hq_auto_approval(request):
-    """Auto-approval engine management."""
-    from applications.services.auto_approval import evaluate_auto_approval, auto_approve_application
-    from core.models import AuditLog
-    from decimal import Decimal
-
-    msg = None
-    msg_type = "info"
-
-    if request.method == "POST":
-        action = request.POST.get("action", "")
-        if action == "approve_selected":
-            app_ids = request.POST.getlist("app_ids")
-            approved_count = 0
-            failed_count = 0
-            for app_id in app_ids:
-                try:
-                    app = FinancingApplication.objects.get(pk=app_id)
-                    result = evaluate_auto_approval(app)
-                    if result["eligible"]:
-                        auto_approve_application(app, approved_by=request.user)
-                        approved_count += 1
-                    else:
-                        failed_count += 1
-                except Exception:
-                    failed_count += 1
-            msg = f"Auto-approved {approved_count} application(s). {failed_count} blocked."
-            msg_type = "success" if approved_count > 0 else "warning"
-
-    # Evaluate pending applications
-    pending_apps = FinancingApplication.objects.filter(
-        status__in=["pending_review", "submitted", "resubmitted"],
-        claimed_by__isnull=True,
-    ).select_related("created_by", "deal").order_by("-submitted_at")[:50]
-
-    eligibility_results = []
-    for app in pending_apps:
-        try:
-            result = evaluate_auto_approval(app)
-        except Exception as exc:
-            result = {"eligible": False, "reasons": [str(exc)], "blocks": [str(exc)]}
-        eligibility_results.append({"app": app, "result": result})
-
-    eligible_count = sum(1 for r in eligibility_results if r["result"]["eligible"])
-    blocked_count = len(eligibility_results) - eligible_count
-
-    return render(request, "dashboard/hq_auto_approval.html", {
-        "eligibility_results": eligibility_results,
-        "eligible_count": eligible_count,
-        "blocked_count": blocked_count,
-        "msg": msg,
-        "msg_type": msg_type,
-    })
-
-
-@hq_required
 def hq_payment_collections(request):
     """Payment collections control page."""
     from portal.models import PaymentContract, PaymentTransaction

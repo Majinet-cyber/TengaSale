@@ -19,6 +19,8 @@ class Command(BaseCommand):
         for row in rows(check):
             detail = f"{row['count']} records" if row["ok"] else f"{row['code']}: {row['message']}"
             self.stdout.write(f"upya_verify {row['key']}: {'ok' if row['ok'] else 'FAILED'} {detail}")
+        for hint in check.results["setup"]["hints"]:
+            self.stdout.write(f"upya_verify hint: {hint}")
         self.stdout.write(f"upya_verify result: {'VERIFIED' if check.ok else 'NOT VERIFIED'}")
         if not check.ok and trigger != "deploy":
             raise CommandError("Upya is not verified.")

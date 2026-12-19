@@ -51,7 +51,7 @@ class FakeUpya:
     def request(self, method, url, auth=None, timeout=None, headers=None, json=None, **kw):
         path = url.split("/api/v1", 1)[1]
         self.calls.append((method, path, json))
-        assert auth == ("api-user", "api-pass")
+        assert auth == (b"api-user", b"api-pass")
         assert timeout is not None
         if method == "GET" and path.startswith("/contracts/"):
             number = path.rsplit("/", 1)[1]
@@ -315,7 +315,7 @@ def test_hq_health_page_shows_state_without_secrets():
     c = Client()
     c.force_login(_user("hq"))
     body = c.get("/hq/integrations/upya/").content.decode()
-    assert "Upya connection" in body and "api-pass" not in body and "api-user" not in body
+    assert 'data-testid="upya-health"' in body and "api-pass" not in body and "api-user" not in body
 
 
 @override_settings(**UPYA)
@@ -327,8 +327,8 @@ def test_manual_refresh_requires_post_and_hq():
     hq = Client()
     hq.force_login(_user("hq"))
     assert hq.get("/hq/integrations/upya/refresh/").status_code == 405
-    with patch("upya_sync.views.run_sync") as run:
-        run.return_value = UpyaSyncRun.objects.create(mode="incremental", status="success")
+    with patch("upya_sync.views.start_sync") as run:
+        run.return_value = UpyaSyncRun.objects.create(mode="incremental", status="running")
         r = hq.post("/hq/integrations/upya/refresh/")
     assert r.status_code == 302 and run.called
 

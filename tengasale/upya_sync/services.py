@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -32,6 +33,7 @@ INCREMENTAL_OVERLAP = timedelta(minutes=15)
 PAYMENT_LOOKBACK = timedelta(days=45)
 STALE_RUN_AFTER = timedelta(minutes=30)
 STALE_DATA_AFTER = timedelta(hours=3)
+AUTO_REFRESH_EVERY = timedelta(minutes=30)
 
 
 class SyncAlreadyRunning(Exception):
@@ -246,13 +248,60 @@ def _incremental_query(collection: str, since):
     return {"updatedAt": {"$gte": (since - INCREMENTAL_OVERLAP).isoformat()}}
 
 
+def _open_run(full: bool, trigger: str, user) -> UpyaSyncRun:
+    previous = None if full else last_success()
+    mode = UpyaSyncRun.MODE_FULL if previous is None else UpyaSyncRun.MODE_INCREMENTAL
+    run = _claim_run(mode, trigger, user)
+    run.since = previous.started_at if previous else None
+    run.save(update_fields=["since"])
+    return run
+
+
 def run_sync(*, full: bool = False, trigger: str = "command", user=None, client: UpyaManageClient | None = None,
              per_page: int = 1000) -> UpyaSyncRun:
-    previous = None if full else last_success()
-    mode = UpyaSyncRun.MODE_FULL if (full or previous is None) else UpyaSyncRun.MODE_INCREMENTAL
-    run = _claim_run(mode, trigger, user)
-    since = previous.started_at if (previous and mode == UpyaSyncRun.MODE_INCREMENTAL) else None
-    run.since = since
+    return _execute(_open_run(full, trigger, user), client, per_page)
+
+
+def start_sync(*, full: bool = False, trigger: str = "manual", user=None) -> UpyaSyncRun:
+    """Claim the run now, copy in the background: a whole portfolio takes longer than a web request may."""
+    run = _open_run(full, trigger, user)
+
+    def work():
+        try:
+            _execute(run, None, 1000)
+        except Exception:
+            logger.exception("upya_sync_background_crashed run=%s", run.pk)
+            UpyaSyncRun.objects.filter(pk=run.pk, status=UpyaSyncRun.STATUS_RUNNING).update(
+                status=UpyaSyncRun.STATUS_FAILED, finished_at=timezone.now(),
+                errors=["The refresh stopped unexpectedly; see server logs."])
+        finally:
+            connection.close()
+
+    transaction.on_commit(lambda: threading.Thread(target=work, name="upya-sync", daemon=True).start())
+    return run
+
+
+def refresh_if_due() -> UpyaSyncRun | None:
+    """Keep the copy current while HQ is using it, without a paid scheduler.
+
+    Runs only when Upya's last real check succeeded, at most every 30 minutes.
+    """
+    from .verification import latest_check
+
+    check = latest_check()
+    if check is None or not check.ok:
+        return None
+    attempt = UpyaSyncRun.objects.order_by("-started_at").first()
+    if attempt and attempt.started_at > timezone.now() - AUTO_REFRESH_EVERY:
+        return None
+    try:
+        return start_sync(trigger="auto")
+    except SyncAlreadyRunning:
+        return None
+
+
+def _execute(run: UpyaSyncRun, client: UpyaManageClient | None, per_page: int) -> UpyaSyncRun:
+    since = run.since
     client = client or UpyaManageClient()
     counts, errors = {}, []
     failed_collections = 0

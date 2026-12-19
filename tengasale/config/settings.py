@@ -563,6 +563,9 @@ TENGASALE_GOVERNING_LAW = os.environ.get("TENGASALE_GOVERNING_LAW", "the laws of
 # New contracts use this value. Existing contracts retain their stored deposit_access_days.
 DEFAULT_DEPOSIT_ACCESS_DAYS = int(os.environ.get("DEFAULT_DEPOSIT_ACCESS_DAYS", "7"))
 
+# Automated credit approval. Shadow works without this; Live cannot be switched on until it is true.
+CREDIT_AUTOMATION_LIVE_ALLOWED = os.environ.get("CREDIT_AUTOMATION_LIVE_ALLOWED", "false").lower() == "true"
+
 # ── Device Lock Integration Layer ─────────────────────────────────────────────
 # Master switch — set True when a real provider is available.
 # With False, all lock actions are no-ops but profiles/events are still created.

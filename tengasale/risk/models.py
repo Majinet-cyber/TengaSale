@@ -698,3 +698,6 @@ class DeviceCheck(models.Model):
 
     def __str__(self):
         return f"DeviceCheck IMEI={self.imei or '?'} [{self.status}] via {self.provider}"
+
+
+from .credit_models import AutomatedAssessment, AutomationChange, AutomationControl, CreditPolicy  # noqa: E402,F401

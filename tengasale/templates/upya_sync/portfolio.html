@@ -22,11 +22,10 @@
   <section class="tl-card tl-empty-state" data-testid="portfolio-empty">
     <h2>No portfolio data yet</h2>
     <p class="tl-note">
-      {% if configured %}Tenga is connected to Upya but hasn't copied any contracts yet. Refresh to load them.
-      {% else %}Connect Upya to see collections, balances and contracts here. Until then Tenga shows nothing rather than guessing.{% endif %}
+      <strong>{{ verdict.title }}.</strong> {{ verdict.text }} Until records are copied, Tenga shows nothing rather than guessing.
     </p>
     <div class="tl-actions" style="margin-top:14px">
-      <a class="tl-btn tl-btn--primary" href="{% url 'upya_health' %}">{% if configured %}Refresh from Upya{% else %}Set up the Upya connection{% endif %}</a>
+      <a class="tl-btn tl-btn--primary" href="{% url 'upya_health' %}">Open the Upya connection</a>
     </div>
   </section>
   {% else %}

@@ -28,7 +28,7 @@
   }
   // Keep grouping, totals, merged cells and already responsive People tables intact.
   work.querySelectorAll('table').forEach(table => {
-    if (table.matches('.hqp-table') || !table.tHead || table.tHead.rows.length !== 1 ||
+    if (table.matches('.hqp-table, [data-no-cards]') || !table.tHead || table.tHead.rows.length !== 1 ||
         table.tFoot || !table.tBodies.length || table.closest('.investor-report')) return;
     const headers = Array.from(table.tHead.rows[0].cells);
     if (headers.length < 2 || headers.some(h => h.colSpan !== 1 || h.rowSpan !== 1 || !h.textContent.trim())) return;

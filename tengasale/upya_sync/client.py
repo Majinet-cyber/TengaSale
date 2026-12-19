@@ -119,7 +119,8 @@ class UpyaManageClient:
                 response = self.session.request(
                     method,
                     url,
-                    auth=(self.username, self.password),
+                    # UTF-8, as browsers send it: requests would otherwise use latin-1 for text.
+                    auth=(self.username.encode(), self.password.encode()),
                     timeout=self.timeout,
                     headers={"Accept": "application/json", "Content-Type": "application/json"},
                     **kwargs,
