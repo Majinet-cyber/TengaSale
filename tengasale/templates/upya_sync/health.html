@@ -2,7 +2,7 @@
 {% load static ts_filters humanize %}
 
 {% block page_title %}Upya · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.1.1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.3.1">{% endblock %}
 
 {% block content %}
 <div class="tq" data-testid="upya-health">
@@ -87,9 +87,9 @@
       {% if login_refused %}
       <section class="tq-card" aria-labelledby="askTitle" data-testid="support-request">
         <h2 id="askTitle">Message to send Upya</h2>
-        <p class="tq-plain" id="askText">Hello Upya team. Our server calls POST https://data.upya.io/api/v1/contracts/count with Basic authentication, using the email and password of our Upya web user. It answers 401 AUTHENTICATION. Please (1) confirm API access is enabled for our account, (2) confirm this web user may search contracts, assets, payments, clients, products, deals, agents and schedules, read only, and (3) tell us whether the account is tied to a different API address. Our webhook address is {{ webhook_url }}.</p>
+        <p class="tq-plain" id="askText">Hello Upya team. Our server calls POST https://data.upya.io/api/v1/contracts/count with Basic authentication, using the username and password of our Upya web user. It answers 401 AUTHENTICATION. Please (1) confirm API access is enabled for our account, (2) confirm this web user may search contracts, assets, payments, clients, products, deals, agents and schedules, read only, and (3) tell us whether the account is tied to a different API address. Our webhook address is {{ webhook_url }}.</p>
         <button class="tq-btn tq-btn--quiet" type="button" onclick="navigator.clipboard.writeText(document.getElementById('askText').innerText).then(()=>{this.textContent='Copied'})">Copy message</button>
-        <p class="tq-muted">First check that the same email and password open manage.upya.io. Never send the password itself.</p>
+        <p class="tq-muted">First check that the same username and password open manage.upya.io. Never send the password itself.</p>
       </section>
       {% endif %}
 

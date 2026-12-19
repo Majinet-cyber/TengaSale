@@ -110,6 +110,10 @@ def upya_webhook(request):
         if contract_number and manage_configured():
             try:
                 outcome = "refreshed" if refresh_contract(contract_number) else "not_found_in_upya"
+                if outcome == "refreshed":
+                    from .linking import on_upya_change
+
+                    on_upya_change(contract_number)
             except UpyaError as exc:
                 outcome, error = "refresh_failed", str(exc)[:255]
             except Exception:
@@ -236,28 +240,74 @@ def portfolio(request):
     })
 
 
-# ── HQ: outbound Upya work (onboarding transfers) ────────────────────────────
+# ── HQ: contracts sent to Upya ───────────────────────────────────────────────
+
+def _go_live_steps(check) -> list[dict]:
+    """What must be true before Tenga sends contracts, each read from its real source."""
+    from core.operating_mode import is_connected
+    from deals.models import DeviceDeal
+
+    offers = DeviceDeal.objects.filter(is_active=True, publication_status=DeviceDeal.STATUS_PUBLISHED)
+    total, matched = offers.count(), offers.exclude(upya_deal_number="").count()
+    return [
+        {"done": bool(check and check.ok), "text": "Upya accepts Tenga's login"},
+        {"done": freshness()["last_success"] is not None, "text": "Existing Upya contracts copied, so none is made twice"},
+        {"done": bool(total) and matched == total, "text": f"Phones matched to Upya deals ({matched} of {total})"},
+        {"done": is_connected(), "text": "Connected mode on (TENGA_OPERATING_MODE=connected on the server)"},
+        {"done": bool(getattr(settings, "UPYA_WRITES_ENABLED", False)), "text": "Sending on (UPYA_WRITES_ENABLED=true on the server)"},
+    ]
+
+
+def _transfer_action(request):
+    from applications.models import FinancingApplication
+
+    from . import linking, outbox
+    from .models import UpyaOutboxItem
+
+    do = request.POST.get("do", "")
+    if do in ("link", "send"):
+        app = FinancingApplication.objects.filter(pk=request.POST.get("application_id"), review_status="approved",
+                                                  upya_contract_number="").first()
+        if app is None:
+            messages.info(request, "That application is already in Upya.")
+            return
+        if do == "link":
+            number = request.POST.get("contract_number", "")
+            done = linking.link_existing(app, number)
+            text = f"Linked to Upya contract {number}." if done else "Not linked. The IMEI must be the same in both."
+        else:
+            # Never before the copy exists: an earlier approval may already have been typed into Upya by hand.
+            done = freshness()["last_success"] is not None and outbox.enqueue_onboarding(app) > 0
+            text = "Queued for Upya." if done else "Not queued. Finish the steps at the top first."
+        if done:
+            AuditLog.objects.create(user=request.user, action=f"upya_contract_{do}", object_type="FinancingApplication",
+                                    object_id=str(app.pk), detail={"contract": request.POST.get("contract_number", "")})
+        (messages.success if done else messages.error)(request, text)
+        return
+    item = UpyaOutboxItem.objects.filter(pk=request.POST.get("item_id")).first()
+    if item and item.status not in (UpyaOutboxItem.ST_SUCCEEDED, UpyaOutboxItem.ST_IN_FLIGHT):
+        # Safe: every attempt looks the record up in Upya before any create.
+        item.status, item.next_attempt_at = UpyaOutboxItem.ST_PENDING, timezone.now()
+        item.save(update_fields=["status", "next_attempt_at", "updated_at"])
+        AuditLog.objects.create(user=request.user, action="upya_outbox_retry", object_type="UpyaOutboxItem",
+                                object_id=str(item.pk), detail={})
+        outbox.send_soon()
+        messages.success(request, "Queued. It will check Upya first, then continue.")
+
 
 @hq_required
 def outbox_worklist(request):
-    from core.operating_mode import current_mode, upya_writes_allowed
+    from core.operating_mode import is_connected, upya_writes_allowed
 
+    from .linking import unlinked_approvals
     from .models import UpyaOutboxItem
+    from .outbox import send_if_due
 
     if request.method == "POST":
-        item = UpyaOutboxItem.objects.filter(pk=request.POST.get("item_id")).first()
-        if item and item.status != UpyaOutboxItem.ST_SUCCEEDED:
-            # Safe: every attempt looks the record up in Upya before any create.
-            item.status = UpyaOutboxItem.ST_PENDING
-            item.next_attempt_at = timezone.now()
-            item.save(update_fields=["status", "next_attempt_at", "updated_at"])
-            from core.models import AuditLog
-
-            AuditLog.objects.create(user=request.user, action="upya_outbox_retry",
-                                    object_type="UpyaOutboxItem", object_id=str(item.pk), detail={})
-            messages.success(request, "Queued. It will check Upya first, then continue.")
+        _transfer_action(request)
         return redirect(f"{request.path}?status={request.GET.get('status', '')}")
 
+    send_if_due()
     status = request.GET.get("status", "")
     items = UpyaOutboxItem.objects.select_related("application").order_by("-updated_at")
     if status == "attention":
@@ -265,9 +315,57 @@ def outbox_worklist(request):
     elif status:
         items = items.filter(status=status)
     return render(request, "upya_sync/outbox.html", {
-        "page_heading": "Upya transfers",
-        "items": items[:200],
-        "status": status,
-        "mode": current_mode(),
-        "writes_allowed": upya_writes_allowed(),
+        "page_heading": "Contracts to Upya", "items": items[:200], "status": status,
+        "connected": is_connected(), "writes_allowed": upya_writes_allowed(),
+        "copied": freshness()["last_success"] is not None,
+        "steps": _go_live_steps(latest_check()), "unlinked": unlinked_approvals(),
     })
+
+
+@hq_required(sensitive=True)
+def phone_links(request):
+    """Match each phone Tenga sells to the Upya deal that charges the same money."""
+    from core.commercial import contract_total_from_cash, deposit_from_total
+    from deals.models import DeviceDeal
+
+    from .linking import DEPOSIT_TOLERANCE, refresh_deals
+    from .models import UpyaDeal
+
+    if request.method == "POST":
+        if request.POST.get("do") == "refresh":
+            try:
+                messages.success(request, f"{refresh_deals()} Upya deals read.")
+            except UpyaError as exc:
+                messages.error(request, str(exc))
+        else:
+            offer = DeviceDeal.objects.filter(pk=request.POST.get("offer_id")).first()
+            number = request.POST.get("deal_number", "").strip()
+            if offer and (not number or UpyaDeal.objects.filter(deal_number=number).exists()):
+                before = offer.upya_deal_number
+                DeviceDeal.objects.filter(pk=offer.pk).update(upya_deal_number=number)
+                AuditLog.objects.create(user=request.user, action="upya_deal_matched", object_type="DeviceDeal",
+                                        object_id=str(offer.pk), detail={"before": before, "after": number})
+                if number:
+                    from .outbox import resume_held
+
+                    resume_held(application__deal=offer)
+                messages.success(request, f"{offer} saved.")
+        return redirect("upya_phone_links")
+
+    deals = list(UpyaDeal.objects.all())
+    by_number = {d.deal_number: d for d in deals}
+    out = []
+    offers = DeviceDeal.objects.filter(is_active=True).exclude(publication_status=DeviceDeal.STATUS_RETIRED)
+    for offer in offers.select_related("brand"):
+        total = contract_total_from_cash(offer.cash_price, offer.loan_multiplier)
+        deposit = deposit_from_total(total, offer.deposit_percent)
+        d, problem = by_number.get(offer.upya_deal_number), ""
+        if offer.upya_deal_number and d is None:
+            problem = f"{offer.upya_deal_number} was not found in Upya"
+        elif d:
+            wrong = [f"{w} MWK {theirs:,.0f} in Upya" if theirs is not None else f"no {w} in Upya"
+                     for w, ours, theirs in (("total", total, d.total_cost), ("deposit", deposit, d.upfront))
+                     if theirs is None or abs(ours - theirs) > DEPOSIT_TOLERANCE]
+            problem = ("Differs: " + ", ".join(wrong)) if wrong else ""
+        out.append({"offer": offer, "total": total, "deposit": deposit, "problem": problem})
+    return render(request, "upya_sync/phone_links.html", {"rows": out, "deals": deals, "check": latest_check()})

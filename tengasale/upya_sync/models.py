@@ -226,6 +226,32 @@ class UpyaOutboxItem(models.Model):
         return f"{self.operation} {self.operation_key} [{self.status}]"
 
 
+class UpyaDeal(models.Model):
+    """Copy of an Upya deal (its pricing terms). Read-only: deals are made and priced in Upya."""
+
+    deal_number = models.CharField(max_length=60, unique=True)
+    name = models.CharField(max_length=160, blank=True)
+    version = models.IntegerField(null=True, blank=True)
+    deal_type = models.CharField(max_length=20, blank=True)
+    status = models.CharField(max_length=20, blank=True)
+    currency = models.CharField(max_length=5, blank=True)
+    total_cost = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    upfront = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    recurring = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    every_days = models.IntegerField(null=True, blank=True)
+    product_name = models.CharField(max_length=160, blank=True)
+    product_reference = models.CharField(max_length=80, blank=True)
+    no_approval_needed = models.BooleanField(null=True)
+    raw = models.JSONField(default=dict, blank=True)
+    synced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["name", "deal_number"]
+
+    def __str__(self):
+        return f"{self.deal_number} {self.name}"
+
+
 class UpyaConnectionCheck(models.Model):
     """What Upya actually answered when Tenga asked it to count each kind of record.
 

@@ -1,29 +1,43 @@
 {% extends "base/base.html" %}
-{% block page_title %}Upya transfers · Tenga HQ{% endblock %}
+{% load static humanize %}
+
+{% block page_title %}Contracts to Upya · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.3.1">{% endblock %}
+
 {% block content %}
-<div class="ux-page" style="max-width:960px;margin:0 auto;padding:16px;color:#142339">
-  <h1 style="font-size:24px;margin:0 0 4px">Upya transfers</h1>
-  <p style="margin:0 0 16px;color:#465970">Mode: <strong>{{ mode }}</strong> · Upya writes {% if writes_allowed %}<strong>on</strong>{% else %}<strong>off</strong> (nothing is sent){% endif %}</p>
-  <nav style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px" aria-label="Filter">
-    <a href="?status=" {% if not status %}aria-current="page"{% endif %}>All</a> ·
-    <a href="?status=attention" {% if status == "attention" %}aria-current="page"{% endif %}>Needs attention</a> ·
-    <a href="?status=pending">Pending</a> · <a href="?status=succeeded">Succeeded</a>
-  </nav>
-  {% if items %}
-  <ul style="list-style:none;padding:0;margin:0;display:grid;gap:8px">
-    {% for it in items %}
-    <li style="background:#fff;border:1px solid #e0e6ec;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center">
-      <span style="flex:1 1 220px"><strong>{{ it.application.application_number }}</strong> · {{ it.get_operation_display }}<br>
-        <small style="color:#465970">{{ it.get_status_display }} · attempt {{ it.attempts }}{% if it.remote_ref %} · Upya {{ it.remote_ref }}{% endif %}{% if it.last_error %} · {{ it.last_error }}{% endif %}{% if it.last_request_id %} · ref {{ it.last_request_id }}{% endif %}</small></span>
-      {% if it.status != "succeeded" %}
-      <form method="post">{% csrf_token %}<input type="hidden" name="item_id" value="{{ it.id }}">
-        <button type="submit" style="min-height:48px;padding:0 16px;border-radius:12px;border:1.5px solid #c9d3de;background:#fff;font:inherit;font-weight:650">Check and retry</button></form>
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p style="color:#465970">Nothing here.</p>
+<div class="tq" data-testid="upya-transfers">
+  <header class="tq-head"><div><h1>Contracts to Upya</h1><p class="tq-sub">Each approved application becomes a customer, then a contract, in Upya</p></div>
+    <span class="tq-pill tq-pill--{% if writes_allowed %}ok{% else %}warn{% endif %}">{% if writes_allowed %}Sending{% else %}Not sending{% endif %}</span></header>
+  {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+
+  {% if not writes_allowed %}
+  <section class="tq-card" aria-labelledby="stepTitle" data-testid="go-live-steps"><h2 id="stepTitle">Before contracts are sent</h2>
+    <ul class="tq-steps">{% for s in steps %}<li {% if s.done %}class="is-done"{% endif %}><i class="bi bi-{% if s.done %}check-circle-fill{% else %}circle{% endif %}" aria-hidden="true"></i><span>{{ s.text }}{% if not s.done %}<span class="visually-hidden">: not done</span>{% endif %}</span></li>{% endfor %}</ul>
+    <div class="tq-actions"><a class="tq-btn tq-btn--quiet" href="{% url 'upya_health' %}">Upya connection</a><a class="tq-btn tq-btn--quiet" href="{% url 'upya_phone_links' %}">Match phones to deals</a></div></section>
   {% endif %}
+
+  {% if unlinked %}
+  <section aria-labelledby="earlyTitle"><h2 id="earlyTitle">Approved, not in Upya</h2>
+    <div class="tq-list" style="margin-top:10px">
+      {% for u in unlinked %}
+      <div class="tq-row"><div class="tq-row__main"><strong>{{ u.app.customer_name|default:"No name" }}</strong><span>{{ u.app.application_number }}{% if u.app.deal %} · {{ u.app.deal }}{% endif %}</span>
+        {% if u.match %}<span>Upya already has {{ u.match.contract_number }} on this phone{% if u.match.client_name %}, for {{ u.match.client_name }}{% endif %}</span>{% endif %}</div>
+        <div class="tq-row__side">{% if u.match %}<form method="post">{% csrf_token %}<input type="hidden" name="application_id" value="{{ u.app.pk }}"><input type="hidden" name="contract_number" value="{{ u.match.contract_number }}"><button class="tq-btn tq-btn--quiet" name="do" value="link">Link it</button></form>
+          {% elif connected and copied %}<form method="post">{% csrf_token %}<input type="hidden" name="application_id" value="{{ u.app.pk }}"><button class="tq-btn tq-btn--quiet" name="do" value="send">Send</button></form>{% endif %}</div></div>
+      {% endfor %}
+    </div></section>
+  {% endif %}
+
+  <section aria-labelledby="sendTitle"><h2 id="sendTitle">Sent and waiting</h2>
+    <nav class="tq-filters" aria-label="Filter" style="margin:10px 0"><a href="?status=" {% if not status %}aria-current="page"{% endif %}>All</a><a href="?status=attention" {% if status == "attention" %}aria-current="page"{% endif %}>Needs attention</a><a href="?status=pending" {% if status == "pending" %}aria-current="page"{% endif %}>Waiting</a><a href="?status=succeeded" {% if status == "succeeded" %}aria-current="page"{% endif %}>In Upya</a></nav>
+    <div class="tq-list">
+      {% for it in items %}
+      <div class="tq-row"><div class="tq-row__main"><strong>{{ it.application.customer_name|default:it.application.application_number }}</strong>
+        <span>{{ it.get_operation_display }} · {{ it.application.application_number }}{% if it.remote_ref %} · {{ it.remote_ref }}{% endif %}</span>
+        {% if it.last_error %}<span class="tq-err">{{ it.last_error }}{% if it.last_request_id %} (request {{ it.last_request_id }}){% endif %}</span>{% endif %}</div>
+        <div class="tq-row__side"><span class="tq-pill tq-pill--{% if it.status == 'succeeded' %}ok{% elif it.status == 'failed' or it.status == 'needs_reconcile' %}bad{% else %}warn{% endif %}">{% if it.status == 'succeeded' %}In Upya{% else %}{{ it.get_status_display }}{% endif %}</span>
+          {% if it.status != "succeeded" %}<form method="post">{% csrf_token %}<input type="hidden" name="item_id" value="{{ it.id }}"><button class="tq-btn tq-btn--quiet" type="submit">Check and retry</button></form>{% endif %}</div></div>
+      {% empty %}<p class="tq-row tq-muted">Nothing here.</p>{% endfor %}
+    </div></section>
 </div>
 {% endblock %}

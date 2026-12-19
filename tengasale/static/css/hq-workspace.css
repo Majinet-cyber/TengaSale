@@ -2,9 +2,9 @@
    Loaded last for HQ only. Replaces the retired hq-sales-pulse frame, segmented strip
    and Command Center composition. Scoped to body.hq-ws so other roles are untouched. */
 body.hq-ws {
-  --hq-bg: #f3f5f9; --hq-surface: #fff; --hq-line: #e4e8ef; --hq-line-soft: #eef1f5;
+  --hq-bg: #fbf8f4; --hq-surface: #fff; --hq-line: #ebe6df; --hq-line-soft: #f4f0ea;
   --hq-ink: #1c2230; --hq-text: #3a4356; --hq-muted: #687386; --hq-value: #10285a;
-  --hq-blue: #1d5fd1; --hq-blue-soft: #e8f0fd; --hq-orange: var(--tenga-brand-orange, #f4511e);
+  --hq-blue: #c2410c; --hq-blue-soft: #fff0e5; --hq-orange: var(--tenga-brand-orange, #f4511e);
   --hq-orange-hover: var(--tenga-brand-orange-hover, #d94213); --hq-warn: #c2410c;
   --hq-radius: 14px; --hq-radius-sm: 10px; --hq-top: 64px; --hq-rail: 220px;
   --hq-shadow: 0 1px 2px rgba(16, 24, 40, .04);
@@ -361,3 +361,45 @@ body.hq-ws [data-testid="pay-charts-row"] .glass-card > div:has(> canvas + p) { 
 body.hq-ws .app-filter-btn { align-self:flex-end; min-height:44px; margin:0; }
 body.hq-ws .app-filter > div > :is(input,select) { margin-bottom:0 !important; }
 body.hq-ws .app-filter .app-filter-reset { align-self:end; }
+
+/* Navy rail, warm canvas (HQ 2.0). Orange marks where you are and what to do next. */
+body.hq-ws .hq-rail { background: #101a2c; border-right: 0; padding: 18px 12px 14px; }
+body.hq-ws .hq-rail a, body.hq-ws .hq-rail button { color: #d5dbe6; }
+body.hq-ws .hq-rail .bi { color: #a9b4c6; }
+body.hq-ws .hq-rail a:hover, body.hq-ws .hq-rail button:hover { background: #1b2740; color: #fff; }
+body.hq-ws .hq-rail .hq-rail__main { font-weight: 550; }
+body.hq-ws .hq-rail .hq-rail__main.is-open { background: #43291f; color: #fff; font-weight: 650; box-shadow: inset 3px 0 0 #ff6a13; }
+body.hq-ws .hq-rail .hq-rail__main.is-open .bi { color: #ff8a47; }
+body.hq-ws .hq-rail__nav ul { gap: 4px; }
+body.hq-ws .hq-rail__nav .hq-rail__sub { margin: 4px 0 8px 22px; padding-left: 10px; border-left: 1px solid #2c3a55; gap: 0; }
+body.hq-ws .hq-rail .hq-rail__sub a { min-height: 38px; padding: 0 10px; font-size: .875rem; color: #b4bfd0; }
+body.hq-ws .hq-rail .hq-rail__sub [aria-current="page"] { background: none; color: #ffa26b; font-weight: 650; }
+body.hq-ws .hq-rail__version { color: #8794a9 !important; }
+body.hq-ws .hq-rail__group { color: #a9b4c6; }
+body.hq-ws .hq-rail :focus-visible { outline-color: #ffa26b; }
+body.hq-ws .hq-account__avatar { background: #101a2c; color: #fff; }
+
+/* Overview: live system states and quick links */
+body.hq-ws .hqh-row { align-items: start; }
+body.hq-ws .hqh-figure--lead { border-color: var(--hq-line); background: var(--hq-surface); box-shadow: inset 0 3px 0 #ff6a13; }
+body.hq-ws .hqh-figure:hover, body.hq-ws .hqh-quick a:hover { border-color: #f0b48c; }
+body.hq-ws .hqh-systems a { grid-template-columns: 32px minmax(0, 1fr) auto; min-height: 62px; }
+body.hq-ws .hqh-systems span strong, body.hq-ws .hqh-systems em { display: block; }
+body.hq-ws .hqh-systems em { color: var(--hq-muted); font-size: .8125rem; font-style: normal; }
+body.hq-ws .hqh-state { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8125rem; font-weight: 650; white-space: nowrap; background: #eef1f5; color: #4a5566; }
+body.hq-ws .hqh-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+body.hq-ws .hqh-state--ok { background: #e5f4ed; color: #116b49; } body.hq-ws .hqh-state--warn { background: #fff2db; color: #7a4300; } body.hq-ws .hqh-state--bad { background: #fdecea; color: #a4231b; }
+body.hq-ws .hqh-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+body.hq-ws .hqh-quick a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 18px; color: var(--hq-ink); font-size: .9375rem; font-weight: 600; text-decoration: none; }
+body.hq-ws .hqh-quick .bi { color: #ff6a13; font-size: 1.1rem; }
+body.hq-ws .hqh-stack { display: grid; gap: 18px; min-width: 0; align-content: start; }
+body.hq-ws .hqh-stack > * { min-width: 0; }
+@media (max-width: 639px) {
+  body.hq-ws .hqh-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.hq-ws .hqh-quick a { padding: 8px 12px; gap: 8px; }
+  body.hq-ws .hqh-systems a { grid-template-columns: 32px minmax(0, 1fr) auto; padding: 8px 0; }
+}
+/* Older HQ pages: sentence case, no grey band behind content */
+body.hq-ws .hq-content :is(th, dt, h2, h3, h4, [class*="label"], [class*="eyebrow"], [class*="kicker"]) { text-transform: none !important; letter-spacing: 0 !important; }
+body.hq-ws .hq-content th { font-size: .8125rem !important; font-weight: 650; color: var(--hq-text) !important; }
+body.hq-ws .hq-content > div { background: transparent !important; }

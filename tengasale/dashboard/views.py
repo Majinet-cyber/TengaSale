@@ -485,6 +485,7 @@ def hq_dashboard(request):
     today = timezone.localdate()
     yesterday = today - timedelta(days=1)
     from .analytics import application_trend, collections_trend, grouped_breakdown, payment_comparison_series
+    from .today import portfolio_from_upya
     today_payments = PaymentTransaction.objects.filter(status="paid", paid_at__date=today).aggregate(
         total=Sum("amount"), count=Count("id")
     )
@@ -722,6 +723,7 @@ def hq_dashboard(request):
         "open_tickets_count": open_tickets_count,
         "critical_bugs_count": critical_bugs_count,
         "lock_locked_count": lock_locked_count,
+        "upya_portfolio": portfolio_from_upya(),
         "pending_review_count": FinancingApplication.objects.filter(status="pending_review").count(),
         "under_review_count": FinancingApplication.objects.filter(status="under_review").count(),
         "approved_count": approved_count_total,
@@ -822,6 +824,11 @@ def hq_dashboard(request):
         logger.exception("HQ glance figures failed")
         context["glance"] = None
     context["glance_days"] = glance_days
+    from accounts.context_processors import _can
+    from .systems import systems
+    context["systems"] = systems(_can(request))
+    context["waiting_activation_count"] = PaymentContract.objects.filter(
+        status=PaymentContract.STATUS_PENDING_ACTIVATION).count()
     return render(request, "dashboard/hq.html", context)
 
 

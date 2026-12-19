@@ -1,0 +1,74 @@
+"""What Tenga depends on, as it really stands. "Working" always needs recorded evidence, never just a saved setting."""
+import logging
+
+from django.conf import settings
+from django.db.models import Max
+from django.utils import timezone
+
+
+def _upya():
+    from upya_sync.services import freshness
+    from upya_sync.verification import diagnosis, latest_check
+
+    d = diagnosis(latest_check(), freshness())
+    return d["level"], d["title"]
+
+
+def _phone_locking():
+    from risk.models import DeviceConnectivitySignal
+
+    if DeviceConnectivitySignal.objects.filter(provider__in=("paytrigger", "upya")).exists():
+        return "ok", "Phones are reporting"
+    return "bad", "No provider connected"
+
+
+def _airtel():
+    from portal.models import PaymentTransaction
+
+    last = PaymentTransaction.objects.filter(status="paid").aggregate(at=Max("paid_at"))["at"]
+    seen = f"last payment {timezone.localtime(last):%d %b}" if last else "no confirmed payment yet"
+    if not getattr(settings, "AIRTEL_COLLECTIONS_ENABLED", False):
+        return "bad", f"Collections are off, {seen}"
+    if getattr(settings, "AIRTEL_DRY_RUN", True) or not getattr(settings, "AIRTEL_PRODUCTION_ENABLED", False):
+        return "warn", f"Test mode, {seen}"
+    return ("ok" if last else "warn"), f"Collections are on, {seen}"
+
+
+def _credit():
+    from risk.automation import current_policy
+    from risk.credit_models import AutomationControl
+
+    c = AutomationControl.objects.filter(pk=1).first() or AutomationControl()
+    if c.paused:
+        return "warn", "Paused"
+    if c.mode == c.MANUAL:
+        return "plain", "Manual, people decide everything"
+    if not current_policy():
+        return "warn", f"{c.get_mode_display()} at {c.routing_percent}%, no policy published"
+    return "ok", f"{c.get_mode_display()} at {c.routing_percent}%"
+
+
+CHECKS = [
+    ("upya", "Upya", "link-45deg", "upya_health", "operations", _upya),
+    ("locking", "Phone locking", "phone", "hq_devices", "devices", _phone_locking),
+    ("airtel", "Airtel Money", "wallet2", "hq_payment_collections", "payments", _airtel),
+    ("credit", "Credit automation", "layers", "hq_auto_approval", "underwriting", _credit),
+]
+WORDS = {"ok": "Working", "warn": "Check", "bad": "Not working", "plain": "Off"}
+
+
+def systems(can) -> list[dict]:
+    """One row per system this person may open. A check that fails says so instead of vanishing."""
+
+
+    out = []
+    for key, label, icon, url, module, check in CHECKS:
+        if not can[module]:
+            continue
+        try:
+            level, text = check()
+        except Exception:
+            logging.getLogger(__name__).exception("System status failed: %s", key)
+            level, text = "warn", "Status could not be read"
+        out.append({"key": key, "label": label, "icon": icon, "url": url, "level": level, "text": text, "words": WORDS[level]})
+    return out

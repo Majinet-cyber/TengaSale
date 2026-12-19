@@ -287,7 +287,7 @@ class FinancingApplication(models.Model):
     # Numbers issued by Upya (authoritative). Tenga never invents these.
     upya_client_number = models.CharField(
         max_length=12, blank=True, default="", db_index=True,
-        validators=[RegexValidator(r"^C\d{9}$", "Upya client numbers look like C123456789.")],
+        validators=[RegexValidator(r"^C\d{6,11}$", "Upya client numbers look like C123456789.")],
     )
     upya_contract_number = models.CharField(
         max_length=12, blank=True, default="", db_index=True,

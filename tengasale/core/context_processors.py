@@ -3,29 +3,7 @@ from django.templatetags.static import static
 
 from accounts.utils import get_tengasale_role
 
-
-# HQ rail: which section a page belongs to, so child pages keep their parent selected.
-HQ_SECTIONS = {
-    "security": {"hq_security"},
-    "home": {"hq_dashboard"},
-    "cases": {"hq_applications", "hq_underwriter_queue", "hq_auto_approval", "application_detail", "hq_application_detail"},
-    "collections": {"hq_payment_collections", "hq_reconciliation", "hq_payment_intelligence"},
-    "portfolio": {"hq_portfolio", "hq_portfolio_investor_report", "upya_portfolio", "upya_health"},
-    "devices": {"hq_devices", "hq_lock_centre", "hq_repossession_resale"},
-    "products": {"hq_products", "hq_product_edit", "hq_deals"},
-    "people": {"hq_users", "hq_user_edit", "hq_staff_roles"},
-    "communications": {"hq_communications", "hq_whatsapp_bot", "hq_operational_notices"},
-    "reports": {"hq_reports", "hq_sales_analytics"},
-}
-
-
-def hq_section_for(url_name):
-    if not url_name:
-        return ""
-    for section, names in HQ_SECTIONS.items():
-        if url_name in names:
-            return section
-    return "more"
+from .hq_nav import section_for as hq_section_for
 
 
 # Merchant navigation: child pages keep their section selected.

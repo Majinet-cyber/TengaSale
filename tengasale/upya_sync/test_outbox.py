@@ -9,7 +9,7 @@ from applications.models import FinancingApplication
 from deals.models import DeviceBrand, DeviceDeal
 from upya_sync import outbox
 from upya_sync.client import UpyaUnavailable
-from upya_sync.models import UpyaOutboxItem
+from upya_sync.models import UpyaDeal, UpyaOutboxItem
 
 CONNECTED_WRITES = dict(TENGA_OPERATING_MODE="connected", UPYA_ENABLED=True, ENABLE_UPYA=True,
                         UPYA_WRITES_ENABLED=True)
@@ -65,6 +65,12 @@ class OutboxTests(TestCase):
             created_by=user, status="approved", deal=self.deal,
             customer_name="Thoko Phiri", customer_phone="991000001",
         )
+        # The matched Upya deal charges exactly what this application was quoted.
+        from core.commercial import pricing_from_application
+
+        pricing = pricing_from_application(self.app)
+        UpyaDeal.objects.create(deal_number="DL-SYN-1", status="Active", total_cost=pricing["contract_total"],
+                                upfront=pricing["deposit_required"])
         self.fake = FakeUpya()
 
     def run_all(self, rounds=4):

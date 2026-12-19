@@ -269,6 +269,13 @@ def start_sync(*, full: bool = False, trigger: str = "manual", user=None) -> Upy
     def work():
         try:
             _execute(run, None, 1000)
+            if run.status == UpyaSyncRun.STATUS_SUCCESS:
+                from .linking import refresh_deals
+
+                try:
+                    refresh_deals()
+                except UpyaError as exc:  # the copy itself succeeded; deals are read again next time
+                    logger.warning("upya_deals_refresh_failed error=%s", exc)
         except Exception:
             logger.exception("upya_sync_background_crashed run=%s", run.pk)
             UpyaSyncRun.objects.filter(pk=run.pk, status=UpyaSyncRun.STATUS_RUNNING).update(

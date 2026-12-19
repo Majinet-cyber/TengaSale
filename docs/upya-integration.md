@@ -62,10 +62,38 @@ to `POST /api/v1/contracts/count`. The username and password are set on Render, 
 not enabled for the account (Upya's reference gives one code for both). No sync has ever run in production.
 
 To unblock:
-1. Sign in at manage.upya.io with exactly the email and password saved as `UPYA_MANAGE_USERNAME` / `UPYA_MANAGE_PASSWORD`.
-   The username must be the email address.
+1. Sign in at manage.upya.io with exactly the username and password saved as `UPYA_MANAGE_USERNAME` / `UPYA_MANAGE_PASSWORD`.
+   Upya uses the same login for its API and its website; the username need not be an email address.
 2. If that works, send Upya the message shown on HQ > Upya ("Message to send Upya").
 3. After any change, HQ > Upya > Test connection. "Copy records" stays disabled until a test succeeds.
 
 Once verified, HQ pages refresh the copy at most every 30 minutes while in use; no paid scheduler is needed. For refreshes
 when nobody is using HQ, schedule `python manage.py upya_sync`.
+
+## Contracts made in Tenga (1.17.0)
+
+Approval in Tenga queues two creates: the customer (`POST /clients`), then the contract (`POST /contracts`), each carrying
+`externalId = tenga:<application id>`. Every attempt searches Upya for that reference first, so a timeout never makes two.
+They are sent in the background after the approval is saved, and retried while people use the pages that show them.
+
+| Step | Where | Rule |
+|---|---|---|
+| Deal | HQ > Integrations > Phones and deals | HQ matches each phone to an Upya deal read live. Nothing is guessed |
+| Same money | `linking.terms_problem` | The contract is held when the deal's total or deposit differs from what the customer accepted |
+| Numbers | `linking.apply_to_tenga` | Upya's contract and PayG numbers are copied back |
+| Phone | Upya | The IMEI must be DEPLOYED on this contract in Upya, with a scheduled locking date |
+| Deposit | `linking.deposit_paid_in_upya` | Upya's `totalPaid` covers the upfront payment |
+| Finished | `linking.complete_if_ready` | Only when every check passes; a merchant tap is never evidence |
+
+Not done by Tenga, because the order our account needs is unconfirmed: signing, approving or attaching a phone to the
+contract in Upya, sending payments to Upya, and any lock or unlock. People do these in Upya.
+
+### Going live
+1. Fix the login (above), then HQ > Upya > Test connection.
+2. Copy records, so existing contracts are known. Link any approval that Upya already has.
+3. Match the phones to Upya deals.
+4. With the owner's go-ahead, set `TENGA_OPERATING_MODE=connected`, then `UPYA_WRITES_ENABLED=true`, on Render.
+5. Send one real contract from HQ > Contracts to Upya and compare it with Upya before sending more.
+
+### Turning it off
+Set `UPYA_WRITES_ENABLED=false`. Queued work waits and nothing is lost. Contracts already made in Upya stay there.

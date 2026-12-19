@@ -35,8 +35,8 @@ def setup_hints() -> list[str]:
         return ["The Upya username or password is missing from the server settings."]
     username, password = str(settings.UPYA_MANAGE_USERNAME), str(settings.UPYA_MANAGE_PASSWORD)
     hints = []
-    if "@" not in username:
-        hints.append("The saved username is not an email address. Upya signs in with the web user's email.")
+    if username.strip() == password.strip():
+        hints.append("The saved username and password are the same. Use the username and password from manage.upya.io.")
     for name, value in (("username", username), ("password", password)):
         if value != value.strip():
             hints.append(f"The saved {name} starts or ends with a space or line break.")
@@ -81,14 +81,14 @@ def diagnosis(check: UpyaConnectionCheck | None, fresh: dict) -> dict:
     """One honest sentence about the connection. "ok" needs a successful check and a current copy."""
     if not manage_configured():
         return {"level": "bad", "title": "Upya is not set up",
-                "text": "Add the Upya Manage email and password to the server settings, then test the connection."}
+                "text": "Add the Upya username and password to the server settings, then test the connection."}
     if check is None:
         return {"level": "warn", "title": "Connection not tested",
                 "text": "A login is saved, but Tenga has not asked Upya anything with it yet."}
     codes = {row["code"] for row in rows(check) if not row["ok"] and row["required"]}
     if "AUTHENTICATION" in codes:
         return {"level": "bad", "title": "Upya refuses Tenga's login",
-                "text": "Either the email or password is wrong, or Upya has not switched on API access for this account. "
+                "text": "Either the username or password is wrong, or Upya has not switched on API access for this account. "
                         "Upya gives the same answer for both. Nothing is being copied."}
     if "UNREACHABLE" in codes:
         return {"level": "bad", "title": "Upya did not answer",

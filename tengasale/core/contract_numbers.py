@@ -9,7 +9,7 @@ showing what merchants and customers already know.
 import re
 
 UPYA_CONTRACT_RE = re.compile(r"^A\d{8}$")
-UPYA_CLIENT_RE = re.compile(r"^C\d{9}$")
+UPYA_CLIENT_RE = re.compile(r"^C\d{6,11}$")  # length follows the rule set in Upya
 PENDING_LABEL = "Upya number pending"
 
 

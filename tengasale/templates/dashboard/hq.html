@@ -1,6 +1,6 @@
 {% extends "base/base.html" %}
 {% load static ts_filters humanize %}
-{% block page_title %}Home · Tenga HQ{% endblock %}
+{% block page_title %}Overview · Tenga HQ{% endblock %}
 {% block content %}
 <div class="hqh" data-testid="hq-dashboard">
   <header class="hq-page-head">
@@ -21,10 +21,10 @@
 
   {% if glance %}
   <section class="hqh-figures" aria-label="Key figures" data-testid="hq-today">
-    <a class="hq-card hqh-figure hqh-figure--lead" href="{% url 'hq_payment_collections' %}?period={{ glance_days }}" data-testid="glance-collected">
+    <a class="hq-card hqh-figure hqh-figure--lead" href="{% if glance.from_upya %}{% url 'upya_portfolio' %}{% else %}{% url 'hq_payment_collections' %}?period={{ glance_days }}{% endif %}" data-testid="glance-collected">
       <span class="hqh-figure__label"><i class="bi bi-wallet2" aria-hidden="true"></i>Collected {% if glance_days == 1 %}today{% else %}in the last {{ glance_days }} days{% endif %}</span>
       <strong class="hqh-amount"><small>MWK</small> {{ glance.collected_total|floatformat:0|intcomma }}</strong>
-      <span class="hqh-figure__sub">{% if glance.collected_count %}{{ glance.collected_count }} confirmed payment{{ glance.collected_count|pluralize }}{% elif glance_days == 1 %}No confirmed payments today{% else %}No confirmed payments in this period{% endif %}</span>
+      <span class="hqh-figure__sub">{% if glance.collected_count %}{{ glance.collected_count }} confirmed payment{{ glance.collected_count|pluralize }}{% elif glance_days == 1 %}No confirmed payments today{% else %}No confirmed payments in this period{% endif %}{% if glance.from_upya %} · from Upya{% endif %}</span>
       <i class="bi bi-arrow-up-right hqh-figure__go" aria-hidden="true"></i>
     </a>
     <a class="hq-card hqh-figure" href="{% url 'hq_applications' %}?status=awaiting_review" data-testid="glance-review">
@@ -49,6 +49,7 @@
   {% endif %}
 
   <div class="hqh-row">
+   <div class="hqh-stack">
     <section class="hq-card hqh-panel" aria-labelledby="attention-title" data-testid="glance-attention">
       <header class="hq-card__head"><h2 id="attention-title">Needs your attention</h2><a href="{% url 'hq_operations' %}">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
       {% if glance is None %}
@@ -69,18 +70,11 @@
       <p class="hqh-quiet hqh-quiet--ok"><i class="bi bi-check-circle" aria-hidden="true"></i>You’re up to date.</p>
       {% endif %}
     </section>
-
-    <section class="hq-card hqh-panel" aria-labelledby="quick-title">
-      <header class="hq-card__head"><h2 id="quick-title">Quick actions</h2></header>
-      <ul class="hq-list hq-list--plain">
-        <li><a href="{% url 'hq_products' %}" data-testid="glance-manage-products"><span class="hq-list__icon"><i class="bi bi-tag" aria-hidden="true"></i></span><strong>Manage products &amp; pricing</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
-        <li><a href="{% url 'hq_portfolio' %}" data-testid="quick-customers"><span class="hq-list__icon"><i class="bi bi-people" aria-hidden="true"></i></span><strong>Open customer accounts</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
-        <li><a href="{% url 'hq_communications' %}" data-testid="quick-communications"><span class="hq-list__icon"><i class="bi bi-chat-left-text" aria-hidden="true"></i></span><strong>View messages &amp; sessions</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
-      </ul>
-    </section>
-  </div>
-
-  <div class="hqh-row">
+  <nav class="hqh-quick" aria-label="Quick actions">
+    {% if hq_can.products %}<a class="hq-card" href="{% url 'hq_products' %}" data-testid="glance-manage-products"><i class="bi bi-tag" aria-hidden="true"></i>Products and pricing</a>{% endif %}
+    {% if hq_can.portfolio %}<a class="hq-card" href="{% url 'hq_portfolio' %}" data-testid="quick-customers"><i class="bi bi-people" aria-hidden="true"></i>Customer accounts</a>{% endif %}
+    {% if hq_can.communications %}<a class="hq-card" href="{% url 'hq_communications' %}" data-testid="quick-communications"><i class="bi bi-chat-left-text" aria-hidden="true"></i>Messages</a>{% endif %}
+  </nav>
     <section class="hq-card hqh-panel" aria-labelledby="daily-title" data-testid="hq-daily-collections">
       <header class="hq-card__head"><h2 id="daily-title">Daily collections</h2><span class="hq-card__meta">Last 7 days · MWK</span></header>
       {% if glance and glance.daily.has_data %}
@@ -98,16 +92,40 @@
       <p class="hqh-quiet">Chart unavailable until the figures load.</p>
       {% endif %}
     </section>
-
+   </div>
+   <div class="hqh-stack">
+    <section class="hq-card hqh-panel" aria-labelledby="systems-title" data-testid="hq-systems">
+      <header class="hq-card__head"><h2 id="systems-title">Systems</h2></header>
+      <ul class="hq-list hqh-systems">
+        {% for s in systems %}
+        <li><a href="{% url s.url %}" data-testid="system-{{ s.key }}"><span class="hq-list__icon"><i class="bi bi-{{ s.icon }}" aria-hidden="true"></i></span>
+          <span><strong>{{ s.label }}</strong><em>{{ s.text }}</em></span>
+          <b class="hqh-state hqh-state--{{ s.level }}">{{ s.words }}</b></a></li>
+        {% empty %}<li class="hqh-quiet">Your role has no systems to watch.</li>
+        {% endfor %}
+      </ul>
+    </section>
     <section class="hq-card hqh-panel" aria-labelledby="portfolio-title" data-testid="hq-portfolio-summary">
-      <header class="hq-card__head"><h2 id="portfolio-title">Portfolio</h2><a href="{% url 'hq_portfolio' %}">View portfolio <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+      <header class="hq-card__head"><h2 id="portfolio-title">Portfolio</h2><a href="{% if upya_portfolio %}{% url 'upya_portfolio' %}{% else %}{% url 'hq_portfolio' %}{% endif %}">View portfolio <i class="bi bi-arrow-right" aria-hidden="true"></i></a></header>
+      {% if upya_portfolio %}
+      <dl class="hq-facts" data-testid="portfolio-upya">
+        <div><dt>Still owed by customers</dt><dd>MWK {{ upya_portfolio.outstanding|floatformat:0|intcomma }}</dd></div>
+        <div><dt>Phones on</dt><dd>{{ upya_portfolio.enabled }}</dd></div>
+        <div><dt>Phones locked</dt><dd class="{% if upya_portfolio.locked %}is-warn{% endif %}">{{ upya_portfolio.locked }}</dd></div>
+        <div><dt>Paid off</dt><dd>{{ upya_portfolio.paid_off }}</dd></div>
+        <div><dt>Read from Upya</dt><dd class="{% if upya_portfolio.is_stale %}is-warn{% endif %}">{{ upya_portfolio.as_of|date:"j M, H:i" }}</dd></div>
+      </dl>
+      {% else %}
       <dl class="hq-facts">
         <div><dt>Financed on open contracts</dt><dd>MWK {{ total_portfolio_value|floatformat:0|intcomma }}</dd></div>
+        <div><dt>Waiting to be activated</dt><dd data-testid="waiting-activation">{{ waiting_activation_count }}</dd></div>
         <div><dt>Active contracts</dt><dd>{{ active_contracts_count }}</dd></div>
         <div><dt>Overdue contracts</dt><dd class="{% if overdue_contracts_count %}is-warn{% endif %}">{{ overdue_contracts_count }}</dd></div>
         <div><dt>Locked devices</dt><dd>{{ lock_locked_count|default:'0' }}</dd></div>
       </dl>
+      {% endif %}
     </section>
+   </div>
   </div>
 </div>
 {% endblock %}

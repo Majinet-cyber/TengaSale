@@ -104,7 +104,7 @@ class IntegrationCentreTests(TestCase):
     def test_login_shape_hints_never_reveal_the_value(self):
         with override_settings(UPYA_MANAGE_USERNAME="someone", UPYA_MANAGE_PASSWORD='"synthetic-pass"\n'):
             hints = " ".join(setup_hints())
-        self.assertIn("not an email", hints)
+        self.assertNotIn("email", hints)  # Upya usernames need not be email addresses
         self.assertIn("line break", hints)
         self.assertNotIn("someone", hints)
         self.assertNotIn("synthetic-pass", hints)

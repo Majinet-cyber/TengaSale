@@ -2,11 +2,11 @@
 
 Only two documented operations are implemented (docs/upya-openapi-v1.yaml):
 
-* ``POST /clients`` with our own ``clientNumber`` (unique in Upya). After a
-  timeout we look it up with ``GET /clients/{clientNumber}`` before any retry.
-* ``POST /contracts`` with ``externalId`` = our stable reference. Before every
-  create, and after a timeout, we search ``{"externalId": ...}``; a found
-  contract is adopted instead of creating another.
+* ``POST /clients`` and ``POST /contracts``, both with ``externalId`` = our
+  stable reference. Before every create, and after a timeout, we search
+  ``{"externalId": ...}``; a found record is adopted instead of creating another.
+* A contract is sent only when the matched Upya deal charges the same total and
+  deposit the customer accepted (linking.terms_problem).
 
 Network calls never run inside a database transaction or row lock. Nothing is
 sent unless ``core.operating_mode.upya_writes_allowed()``; demo records are
@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import logging
 import random
+import threading
 from datetime import timedelta
 
-from django.db import transaction
+from django.db import connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from core.contract_numbers import is_upya_client_number, is_upya_contract_number
@@ -30,6 +32,7 @@ from .models import UpyaOutboxItem
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 8
+IN_FLIGHT_STUCK = timedelta(minutes=10)
 
 
 def external_id_for(application) -> str:
@@ -50,7 +53,39 @@ def enqueue_onboarding(application) -> int:
             defaults={"operation": op, "application": application},
         )
         made += int(created)
+    send_soon()
     return made
+
+
+def send_soon() -> bool:
+    """Send what is due just after this request commits, without a paid worker. True when something was started."""
+    if not upya_writes_allowed():
+        return False
+
+    def work():
+        try:
+            for _ in range(3):  # a new client makes its contract due at once
+                if not process_due(limit=10):
+                    break
+        except Exception:
+            logger.exception("upya_outbox_background_crashed")
+        finally:
+            connection.close()
+
+    transaction.on_commit(lambda: threading.Thread(target=work, name="upya-outbox", daemon=True).start())
+    return True
+
+
+def send_if_due() -> bool:
+    """Retry waiting work while people use Tenga (called from pages that show it)."""
+    due = UpyaOutboxItem.objects.filter(_due(timezone.now())).exists()
+    return due and send_soon()
+
+
+def _due(now) -> Q:
+    """Waiting work, plus work a stopped server left half done. Both are safe: every attempt looks in Upya first."""
+    return (Q(status__in=[UpyaOutboxItem.ST_PENDING, UpyaOutboxItem.ST_HELD], next_attempt_at__lte=now)
+            | Q(status=UpyaOutboxItem.ST_IN_FLIGHT, updated_at__lte=now - IN_FLIGHT_STUCK))
 
 
 def _backoff(attempts: int) -> timedelta:
@@ -61,7 +96,7 @@ def _claim_due(now, limit):
     with transaction.atomic():
         items = list(
             UpyaOutboxItem.objects.select_for_update(skip_locked=True)
-            .filter(status__in=[UpyaOutboxItem.ST_PENDING, UpyaOutboxItem.ST_HELD], next_attempt_at__lte=now)
+            .filter(_due(now))
             .order_by("created_at")[:limit]
         )
         for it in items:
@@ -93,18 +128,50 @@ def _save_number(app, field, number):
     setattr(app, field, number)
 
 
+def _mobile(app) -> str:
+    """Nine digits without +265 or the leading zero, or '' when the number is not usable."""
+    digits = "".join(ch for ch in str(app.customer_phone or "") if ch.isdigit())
+    digits = digits.removeprefix("265") if len(digits) > 9 else digits
+    digits = digits.lstrip("0")
+    return digits if len(digits) == 9 else ""
+
+
 def _client_payload(app) -> dict:
-    """Only permitted, required fields. No KYC images, notes or risk data.
-    No clientNumber: Upya issues it (C#########)."""
-    return {
+    """Only permitted, required fields, named as Upya's create-client endpoint documents them.
+    No KYC images, notes or risk data. No clientNumber: Upya issues it."""
+    first, _, last = " ".join((app.customer_name or "").split()).partition(" ")
+    payload = {
         "externalId": external_id_for(app),
         "status": "Approved",
-        "profile": {
-            "firstName": (app.customer_name or "").split(" ")[0],
-            "lastName": " ".join((app.customer_name or "").split(" ")[1:]),
-        },
-        "contact": {"mainMobile": f"+265{app.customer_phone}" if app.customer_phone else ""},
+        "profile": {"firstName": first, "lastName": last},
+        "contact": {"countryCode": "+265", "mobile": _mobile(app)},
     }
+    if app.gender:
+        payload["profile"]["gender"] = app.get_gender_display()
+    if app.date_of_birth:
+        payload["profile"]["birthday"] = app.date_of_birth.isoformat()
+    return payload
+
+
+def _client_problem(payload) -> str:
+    if not payload["profile"]["firstName"] or not payload["profile"]["lastName"]:
+        return "Upya needs the customer's first and last name"
+    return "" if payload["contact"]["mobile"] else "The customer's phone number is not complete"
+
+
+def resume_held(**application_filter) -> None:
+    """HQ fixed what was holding these contracts: look again now."""
+    UpyaOutboxItem.objects.filter(status=UpyaOutboxItem.ST_HELD, operation=UpyaOutboxItem.OP_CREATE_CONTRACT,
+                                  **application_filter).update(next_attempt_at=timezone.now())
+    send_soon()
+
+
+def _hold(item, reason, wait=timedelta(hours=1)) -> str:
+    item.attempts = max(item.attempts - 1, 0)  # nothing was sent, so it does not count as a try
+    _finish(item, UpyaOutboxItem.ST_HELD, error=reason)
+    item.next_attempt_at = timezone.now() + wait
+    item.save(update_fields=["next_attempt_at"])
+    return item.status
 
 
 def _contract_payload(app, client_number) -> dict:
@@ -129,12 +196,23 @@ def process(item, writer) -> str:
     if item.operation == UpyaOutboxItem.OP_CREATE_CLIENT:
         ext = external_id_for(app)
         try:
-            number = writer.find_client_by_external_id(ext) or writer.create_client(_client_payload(app))
+            number = writer.find_client_by_external_id(ext)
+            if not number:
+                payload = _client_payload(app)
+                problem = _client_problem(payload)
+                if problem:
+                    return _hold(item, problem)
+                number = writer.create_client(payload)
             if not is_upya_client_number(number):
                 _finish(item, UpyaOutboxItem.ST_RECONCILE, error="Upya returned an unexpected client number")
                 return item.status
             _save_number(app, "upya_client_number", number)
             _finish(item, UpyaOutboxItem.ST_SUCCEEDED, remote_ref=number)
+            UpyaOutboxItem.objects.filter(  # the contract was only waiting for this
+                application=app, operation=UpyaOutboxItem.OP_CREATE_CONTRACT, status=UpyaOutboxItem.ST_PENDING,
+            ).update(next_attempt_at=timezone.now())
+        except UpyaAmbiguous as exc:
+            _finish(item, UpyaOutboxItem.ST_RECONCILE, error=str(exc), request_id=exc.request_id)
         except UpyaUnavailable as exc:
             # Unknown outcome: next attempt starts with the lookup above.
             _finish(item, item.status, error=str(exc), request_id=exc.request_id, retry=True)
@@ -154,18 +232,29 @@ def process(item, writer) -> str:
         payload = _contract_payload(app, client_item.remote_ref)
         if "dealNumber" not in payload:
             # Upya requires a deal; we never guess one. HQ maps the deal, then it resumes.
-            _finish(item, UpyaOutboxItem.ST_HELD, error="This phone deal has no Upya deal number yet")
-            item.next_attempt_at = timezone.now() + timedelta(hours=1)
-            item.save(update_fields=["next_attempt_at"])
-            return item.status
+            return _hold(item, "This phone deal has no Upya deal number yet")
         ext = external_id_for(app)
         try:
-            number = writer.find_contract_by_external_id(ext) or writer.create_contract(payload)
+            number = writer.find_contract_by_external_id(ext)
+            if not number:
+                from .linking import terms_problem
+
+                problem = terms_problem(app)
+                if problem:
+                    return _hold(item, problem)
+                number = writer.create_contract(payload)
             if not is_upya_contract_number(number):
                 _finish(item, UpyaOutboxItem.ST_RECONCILE, error="Upya returned an unexpected contract number")
                 return item.status
             _save_number(app, "upya_contract_number", number)
             _finish(item, UpyaOutboxItem.ST_SUCCEEDED, remote_ref=number)
+            try:  # read the new contract straight back; a failure here never undoes the create
+                from .linking import refresh_application
+
+                if type(writer).__name__ == "UpyaOnboardingWriter":
+                    refresh_application(app, force=True)
+            except Exception:
+                logger.exception("upya_readback_failed application=%s", app.pk)
         except UpyaAmbiguous as exc:
             _finish(item, UpyaOutboxItem.ST_RECONCILE, error=str(exc), request_id=exc.request_id)
         except UpyaUnavailable as exc:

@@ -37,11 +37,46 @@ def period_bounds(days: int):
     return start, start + timedelta(days=days)
 
 
-def collected(days: int = 1):
+def money_from_upya() -> bool:
+    """True once Upya's contracts were really copied. From then on Upya is the only money source here:
+    adding Tenga's own ledger to it would count the same payment twice."""
+    from upya_sync.services import freshness
+
+    fresh = freshness()
+    return fresh["last_success"] is not None and fresh["has_data"]
+
+
+def confirmed_payments(start, end):
+    if money_from_upya():
+        from upya_sync.models import UpyaPayment
+
+        return UpyaPayment.objects.filter(status__in=UpyaPayment.CONFIRMED_STATUSES, paid_at__gte=start, paid_at__lt=end)
     from portal.models import PaymentTransaction
 
+    return PaymentTransaction.objects.filter(status="paid", paid_at__gte=start, paid_at__lt=end)
+
+
+def portfolio_from_upya() -> dict | None:
+    """The overview's portfolio card from Upya's own figures, or None while there is no Upya copy."""
+    if not money_from_upya():
+        return None
+    from upya_sync.models import UpyaContract
+    from upya_sync.services import freshness
+
+    open_contracts = UpyaContract.objects.filter(status__in=["ENABLED", "LOCKED"])
+    fresh = freshness()
+    return {
+        "outstanding": open_contracts.aggregate(t=Sum("remaining_debt"))["t"] or Decimal("0"),
+        "enabled": open_contracts.filter(status="ENABLED").count(),
+        "locked": open_contracts.filter(status="LOCKED").count(),
+        "paid_off": UpyaContract.objects.filter(status="PAIDOFF").count(),
+        "as_of": fresh["last_success"].finished_at, "is_stale": fresh["is_stale"],
+    }
+
+
+def collected(days: int = 1):
     start, end = period_bounds(days)
-    row = PaymentTransaction.objects.filter(status="paid", paid_at__gte=start, paid_at__lt=end).aggregate(
+    row = confirmed_payments(start, end).aggregate(
         total=Sum("amount"), count=Count("id")
     )
     return row["total"] or Decimal("0"), row["count"] or 0
@@ -49,14 +84,10 @@ def collected(days: int = 1):
 
 def daily_collected(days: int = 7):
     """Confirmed money per local day for the rolling window ending today (oldest first)."""
-    from portal.models import PaymentTransaction
-
     start, end = period_bounds(days)
     tz = timezone.get_current_timezone()
     totals = {}
-    for paid_at, amount in PaymentTransaction.objects.filter(
-        status="paid", paid_at__gte=start, paid_at__lt=end
-    ).values_list("paid_at", "amount"):
+    for paid_at, amount in confirmed_payments(start, end).values_list("paid_at", "amount"):
         day = timezone.localtime(paid_at, tz).date()
         totals[day] = totals.get(day, Decimal("0")) + (amount or Decimal("0"))
     today = timezone.localdate()
@@ -147,6 +178,7 @@ def today_at_a_glance(days: int = 1):
         "days": days,
         "timezone": settings.TIME_ZONE,
         "collected_total": total,
+        "from_upya": money_from_upya(),
         "collected_count": count,
         "awaiting_review": review_count,
         "to_reconcile": reconcile_count,

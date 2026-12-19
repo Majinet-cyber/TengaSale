@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.17.0",
+      "date": "2026-12-19",
+      "notes": [
+        "Contracts approved in Tenga can be created in Upya, at the same price",
+        "HQ shows real Upya balances and payments once they are copied",
+        "Simpler HQ menu with eight sections"
+      ]
+    },
+    {
       "version": "1.16.0",
       "date": "2026-12-19",
       "notes": [

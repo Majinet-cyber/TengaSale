@@ -15,9 +15,11 @@
     </ol>
     {% if not handover.ready %}
     <p class="tf-actions">
-      <a class="tf-btn tf-btn--quiet" href="{{ request.path }}"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Check status</a>
+      {% if handover.manual_allowed %}<a class="tf-btn tf-btn--quiet" href="{{ request.path }}"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Check status</a>
+      {% else %}<button class="tf-btn tf-btn--quiet" type="submit" form="check-upya" name="action" value="check_upya"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Check status</button>{% endif %}
       <a class="tf-btn tf-btn--quiet" href="{% url 'ticket_create' %}">Support · ref {{ application.application_number }}</a>
     </p>
     {% endif %}
   </div>
 </section>
+{% if not handover.manual_allowed %}<form id="check-upya" method="post" data-single-submit>{% csrf_token %}</form>{% endif %}

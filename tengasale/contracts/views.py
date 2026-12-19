@@ -18,6 +18,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import merchant_required
 from applications.models import FinancingApplication
 from commissions.services import process_contract_completion
+from core.operating_mode import manual_completion_allowed
 
 from .forms import ContractSignatureForm, ImeiForm, MerchantTermsForm
 from .models import Contract, ContractDocumentDelivery, LegalAcceptance, LegalDocumentTemplate
@@ -346,8 +347,15 @@ def contract_progress(request, contract_id):
         # the first deliberate action (or straight after IMEI entry).
         _advance_after_imei(contract, application)
         action = request.POST.get("action")
-        from core.operating_mode import manual_completion_allowed
+        if action == "check_upya" and not manual_completion_allowed():
+            from upya_sync.linking import complete_if_ready, refresh_application
 
+            problem = refresh_application(application)
+            if problem:
+                messages.info(request, problem)
+            elif complete_if_ready(application, user=request.user):
+                return redirect("contract_complete", contract_id=contract.id)
+            return redirect("contract_progress", contract_id=contract.id)
         if action in ("locked", "deposit") and not manual_completion_allowed():
             # Connected mode: lock and deposit come from the provider and the
             # payment ledger. A merchant tap is never evidence of remote state.
@@ -471,6 +479,10 @@ def contract_progress(request, contract_id):
 
     from applications.lifecycle import device_control
     from contracts.handover import readiness as _readiness
+    from upya_sync.outbox import send_if_due
+
+    if not manual_completion_allowed():
+        send_if_due()  # retries waiting Upya work while the merchant is here
 
     return render(request, "contracts/progress.html", {
         "page_heading": "Phone setup",

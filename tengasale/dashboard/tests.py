@@ -510,7 +510,7 @@ class HomePageTests(TestCase):
         self.assertNotContains(response, "Underwriter Portal Preview")
 
     def test_hq_dashboard_uses_one_workspace_rail_and_directory(self):
-        """HQ Home: one left rail (Workspace + Manage), the searchable directory, no old strip."""
+        """HQ Home: one left rail of eight sections, the searchable directory, no old strip."""
         self.create_user("hq-nav", "HQ")
         self.client.login(username="hq-nav", password="test-pass-123")
         response = self.client.get(reverse("hq_dashboard"))
@@ -518,8 +518,8 @@ class HomePageTests(TestCase):
         self.assertContains(response, 'aria-label="HQ primary navigation"', count=1)
         self.assertContains(response, 'id="hq-all-tools"')
         self.assertContains(response, 'data-hq-tool-search')
-        for label in ("Workspace", "Manage", "Home", "Cases", "Collections", "Portfolio", "Devices",
-                      "Products &amp; pricing", "People", "Communications", "Reports", "More tools"):
+        for label in ("Overview", "Credit", "Portfolio", "Finance", "People", "Devices", "Integrations", "Settings",
+                      "More tools"):
             self.assertContains(response, label)
         self.assertContains(response, 'data-testid="rail-home"')
         self.assertNotContains(response, "tenga-segmented-nav")

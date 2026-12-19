@@ -84,6 +84,12 @@ def _lock_confirmed(contract, demo, manual=False) -> tuple[bool, str]:
         profile = DeviceLockProfile.objects.filter(contract=contract).first()
     except Exception:
         profile = None
+    from upya_sync.linking import attached_unit
+
+    unit = attached_unit(contract.application, contract.imei_number or contract.application.imei_number)
+    # "lockable" only describes the phone type; a scheduled locking date shows Upya really controls this unit.
+    if unit and unit.status.upper() == "DEPLOYED" and unit.lockable and unit.next_locking_date:
+        return True, f"Upya (read {unit.synced_at:%d %b %H:%M})"
     if profile and profile.lock_status in (
         DeviceLockProfile.STATUS_ENROLLED, DeviceLockProfile.STATUS_ACTIVE,
         DeviceLockProfile.STATUS_LOCKED, DeviceLockProfile.STATUS_UNLOCKED,
@@ -97,6 +103,11 @@ def _deposit_confirmed(contract, application, demo, manual=False) -> tuple[bool,
         return bool(contract.deposit_paid), "demo simulation"
     if manual and contract.deposit_paid:
         return True, "recorded payment"
+    if is_connected():
+        from upya_sync.linking import deposit_paid_in_upya
+
+        if deposit_paid_in_upya(application):
+            return True, "Upya"
     pc = _payment_contract(application)
     if pc is None:
         return False, ""
@@ -111,14 +122,12 @@ def _entitlement_confirmed(contract, application) -> tuple[bool, str]:
     if not imei:
         return False, ""
     try:
-        from upya_sync.models import UpyaAsset
+        from upya_sync.linking import attached_unit, mirror_for
 
-        asset = UpyaAsset.objects.filter(serial_number=imei).first()
+        asset, mirror = attached_unit(application, imei), mirror_for(application)
     except Exception:
-        asset = None
-    pc = _payment_contract(application)
-    if asset and asset.status.upper() == "DEPLOYED" and pc and asset.contract_number and \
-            asset.contract_number == getattr(pc, "contract_number", None):
+        asset = mirror = None
+    if asset and asset.status.upper() == "DEPLOYED" and mirror and mirror.status == "ENABLED":
         return True, f"Upya (synced {asset.synced_at:%d %b %H:%M})"
     return False, ""
 

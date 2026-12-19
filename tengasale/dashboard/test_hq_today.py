@@ -64,6 +64,34 @@ class HQTodayTests(TestCase):
         self.assertIn("payments", [row["key"] for row in glance["attention"]])
         self.assertContains(response, 'data-testid="glance-manage-products"')
 
+    def test_systems_never_claim_to_work_without_evidence(self):
+        response = self.client.get(reverse("hq_dashboard"))
+        rows = {r["key"]: r for r in response.context["systems"]}
+        self.assertEqual(set(rows), {"upya", "locking", "airtel", "credit"})
+        self.assertFalse([k for k, r in rows.items() if r["level"] == "ok"])
+        self.assertIn("no confirmed payment yet", rows["airtel"]["text"])
+
+    def test_contracts_waiting_for_activation_are_not_hidden(self):
+        response = self.client.get(reverse("hq_dashboard"))
+        self.assertContains(response, 'data-testid="waiting-activation"')
+
+    def test_upya_money_replaces_tengas_ledger_only_after_a_real_copy(self):
+        from upya_sync.models import UpyaContract, UpyaPayment, UpyaSyncRun
+        from .today import collected, portfolio_from_upya
+
+        UpyaContract.objects.create(contract_number="A10000001", status="LOCKED", remaining_debt=Decimal("900"))
+        for key, status in (("p1", "ACCEPTED"), ("p2", "REJECTED")):
+            UpyaPayment.objects.create(fingerprint=key, contract_number="A10000001", status=status,
+                                       amount=Decimal("55"), paid_at=timezone.now())
+        self.assertIsNone(portfolio_from_upya())
+        self.assertNotEqual(collected(1), (Decimal("55"), 1))
+        UpyaSyncRun.objects.create(mode="full", trigger="test", status=UpyaSyncRun.STATUS_SUCCESS, finished_at=timezone.now())
+        self.assertEqual(collected(1), (Decimal("55"), 1))
+        self.assertEqual((portfolio_from_upya()["outstanding"], portfolio_from_upya()["locked"]), (Decimal("900"), 1))
+        page = self.client.get(reverse("hq_dashboard"))
+        self.assertContains(page, 'data-testid="portfolio-upya"')
+        self.assertContains(page, "from Upya")
+
     def test_empty_day_is_honest(self):
         response = self.client.get(reverse("hq_dashboard"))
         self.assertContains(response, "No confirmed payments today")

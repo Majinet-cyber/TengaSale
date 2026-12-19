@@ -66,8 +66,9 @@ class PermissionMatrixTests(RoleTestCase):
     def test_menu_hides_what_the_role_cannot_open(self):
         self.client.force_login(self.staff("acct-menu", "Accountant"))
         html = self.client.get(reverse("hq_payment_collections")).content.decode()
-        self.assertNotIn('data-testid="rail-security"', html)
-        self.assertNotIn('data-testid="rail-beam"', html)
+        self.assertNotIn('data-testid="rail-settings"', html)
+        self.assertNotIn('data-testid="rail-integrations"', html)
+        self.assertIn('data-testid="rail-finance"', html)
 
     def test_unmapped_hq_pages_are_refused_for_role_holders(self):
         self.assertEqual(roles.modules_for_route("hq_some_new_page_nobody_mapped"), "deny")
