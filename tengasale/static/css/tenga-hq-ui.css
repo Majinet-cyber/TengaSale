@@ -190,3 +190,14 @@ details.tq-item > summary .tq-row { border-bottom: 0; }
 body .tq form.tq-search { display: flex !important; flex-flow: row nowrap !important; max-width: 640px; }
 body .tq form.tq-search > input[type=search] { flex: 1 1 0; width: auto !important; min-width: 0; }
 body .tq form.tq-search > .tq-btn { flex: 0 0 auto; width: auto !important; }
+
+/* Upright bars that open the period they stand for */
+.tq-cols { display: flex; gap: 2px; margin-top: 16px; }
+.tq .tq-cols a { flex: 1 1 0; min-width: 0; padding: 0; text-decoration: none; color: #5f6670; text-align: center; border-radius: 4px; }
+.tq-cols__plot { display: flex; align-items: flex-end; justify-content: center; height: 150px; border-bottom: 1px solid #d9dde3; }
+.tq-cols__plot i { display: block; width: 100%; max-width: 34px; border-radius: 4px 4px 0 0; background: #e85d0c; }
+.tq-cols em { display: block; padding-top: 5px; font-style: normal; font-size: 11px; overflow: hidden; }
+.tq-cols a:hover .tq-cols__plot, .tq-cols a:focus-visible .tq-cols__plot { background: #f4f5f7; }
+.tq-cols a[aria-current] em { color: #101827; font-weight: 700; } .tq-cols a[aria-current] .tq-cols__plot { background: #fff1e8; }
+.tq-h2 { margin: 18px 0 8px; font-size: 16px; }
+@media (max-width: 600px) { .tq-cols em { font-size: 9px; } }

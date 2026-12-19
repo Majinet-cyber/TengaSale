@@ -432,6 +432,12 @@ def _execute(run: UpyaSyncRun, client: UpyaManageClient | None, per_page: int) -
             take_snapshot()
         except Exception:  # the copy is good; the daily close is retried at the next run
             logger.exception("portfolio_snapshot_failed")
+        from dashboard.milestones import evaluate
+
+        try:
+            evaluate()
+        except Exception:  # checked again after the next copy
+            logger.exception("milestones_failed")
     elif failed_collections == len(ORDER):
         run.status = UpyaSyncRun.STATUS_FAILED
     else:

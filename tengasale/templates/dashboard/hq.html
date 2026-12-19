@@ -21,7 +21,7 @@
 
   {% if glance %}
   <section class="hqh-figures" aria-label="Key figures" data-testid="hq-today">
-    <a class="hq-card hqh-figure hqh-figure--lead" href="{% if glance.from_upya %}{% url 'upya_portfolio' %}{% else %}{% url 'hq_payment_collections' %}?period={{ glance_days }}{% endif %}" data-testid="glance-collected">
+    <a class="hq-card hqh-figure hqh-figure--lead" href="{% url 'hq_payment_collections' %}?period={{ glance_days }}" data-testid="glance-collected">
       <span class="hqh-figure__label"><i class="bi bi-wallet2" aria-hidden="true"></i>Collected {% if glance_days == 1 %}today{% else %}in the last {{ glance_days }} days{% endif %}</span>
       <strong class="hqh-amount"><small>MWK</small> {{ glance.collected_total|floatformat:0|intcomma }}</strong>
       <span class="hqh-figure__sub">{% if glance.collected_count %}{{ glance.collected_count }} confirmed payment{{ glance.collected_count|pluralize }}{% elif glance_days == 1 %}No confirmed payments today{% else %}No confirmed payments in this period{% endif %}{% if glance.from_upya %} · from Upya{% endif %}</span>

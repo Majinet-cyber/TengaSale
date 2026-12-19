@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.20.0",
+      "date": "2026-12-19",
+      "notes": [
+        "Tenga Beam now runs on Upya figures, with milestones",
+        "Collections by hour, day and month, down to each payment",
+        "Investor view with totals only"
+      ]
+    },
+    {
       "version": "1.19.0",
       "date": "2026-12-19",
       "notes": [

@@ -37,7 +37,7 @@ SECTIONS = [
         ("Devices", "hq_devices", ("devices",)),
         ("Products and pricing", "hq_products", ("products",)),
         ("Tenga Beam", "hq_beam", ("beam",)),
-    ], ("hq_lock_centre", "hq_repossession_resale", "hq_product_edit", "hq_deals")),
+    ], ("hq_lock_centre", "hq_repossession_resale", "hq_product_edit", "hq_deals", "hq_beam_milestones")),
     ("integrations", "Integrations", "link-45deg", [
         ("Upya", "upya_health", ("operations",)),
         ("Contracts to Upya", "upya_outbox", ("operations",)),

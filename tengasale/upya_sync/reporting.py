@@ -104,6 +104,20 @@ def collected_between(start, end) -> dict:
     return {"total": row["total"] or ZERO, "count": row["count"], "deposits": row["deposits"] or ZERO}
 
 
+def collected_before(moment) -> Decimal:
+    return _sum(payments().filter(paid_at__lt=moment), "amount")
+
+
+def collected_by(step: str, start, end) -> dict:
+    """Cash per local hour (0-23), day (date) or month (first of month) in [start, end). Empty slots are left out."""
+    key = {"hour": lambda t: t.hour, "day": lambda t: t.date(), "month": lambda t: t.date().replace(day=1)}[step]
+    out: dict = {}
+    for at, amount in payments().filter(paid_at__gte=start, paid_at__lt=end).values_list("paid_at", "amount"):
+        slot = key(timezone.localtime(at))
+        out[slot] = out.get(slot, ZERO) + amount
+    return out
+
+
 def day_start(day):
     return timezone.make_aware(datetime.combine(day, time.min), timezone.get_current_timezone())
 
@@ -140,6 +154,8 @@ def change_since(days: int, field="outstanding", now=None) -> dict | None:
     base = PortfolioSnapshot.objects.filter(day=timezone.localdate(now) - timedelta(days=days), version=METRICS_VERSION).first()
     if base is None or field not in base.values:
         return None
+    if base.coverage.get("waiting") or base.coverage.get("test") != coverage()["test"]:
+        return None  # the review changed since, so the difference would not be the customers'
     before, after = Decimal(base.values[field]), portfolio_now()[field]
     return {"before": before, "after": after, "difference": after - before, "day": base.day,
             "percent": ((after - before) * 100 / before).quantize(Decimal("0.1")) if before else None}

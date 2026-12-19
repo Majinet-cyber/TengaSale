@@ -1,0 +1,19 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}Milestones · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.7.0">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="beam-milestones">
+  <header class="tq-head"><div><h1>Milestones</h1><p class="tq-sub">Shown on Tenga Beam when Upya's records reach them</p></div><a class="tq-btn tq-btn--quiet" href="{% url 'hq_beam' %}">Open Beam</a></header>
+  <form method="post" class="tq-card tq-form">{% csrf_token %}
+    <label>Measure<select name="metric">{% for key, label in metrics %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>Target<input name="threshold" inputmode="numeric" required></label>
+    <button class="tq-btn">Add</button></form>
+  <ol class="tq-list">
+    {% for m in rows %}<li class="tq-row"><span class="tq-row__main"><strong>{{ m.label }}</strong>
+      <span>{% if m.status == "achieved" %}{% if not m.date_proven %}First seen {% endif %}{{ m.achieved_at|date:"j M Y" }}{% elif m.status == "corrected" %}Reached, then records were corrected on {{ m.corrected_at|date:"j M Y" }}{% else %}Not yet{% endif %}{% if m.min_sample %} · needs {{ m.min_sample }} contracts{% endif %}</span></span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="switch"><input type="hidden" name="id" value="{{ m.pk }}"><button class="tq-btn tq-btn--quiet">Turn {% if m.active %}off{% else %}on{% endif %}</button></form></li>{% endfor %}</ol>
+</div>
+{% endblock %}

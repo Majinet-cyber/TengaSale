@@ -1,0 +1,33 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}Collections · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.7.0">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="collections">
+  <header class="tq-head"><div><h1>Collections</h1><p class="tq-sub">{% if fresh.last_success %}From Upya, {{ fresh.last_success.finished_at|naturaltime }}{% else %}Nothing has been copied from Upya yet{% endif %}</p></div>
+    <span class="tq-actions"><a class="tq-btn tq-btn--quiet" href="?{{ w.query }}{% if other %}&show=other{% endif %}&export=csv">CSV</a><a class="tq-btn tq-btn--quiet" href="?{{ w.query }}{% if other %}&show=other{% endif %}&export=pdf">PDF</a></span></header>
+  {% if fresh.is_stale and fresh.last_success %}<p class="tq-msg tq-msg--warning">These figures may be out of date.</p>{% endif %}
+  {% if cover.waiting %}<p class="tq-msg tq-msg--warning">{{ cover.waiting }} contract{{ cover.waiting|pluralize:" is,s are" }} not reviewed, so {{ cover.waiting|pluralize:"its,their" }} payments are not counted. <a href="{% url 'upya_review' %}">Review contracts</a></p>{% endif %}
+  <nav class="tq-pills" aria-label="Period">{% for key, label in periods %}<a href="?period={{ key }}" {% if key == period %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  {% if cover.real %}
+  <section class="tq-card">
+    <div class="tq-figs"><div class="tq-fig tq-fig--accent"><span>{{ w.title }}{% if w.hour is not None %}, {{ w.hour|stringformat:"02d" }}:00 to {{ w.hour|stringformat:"02d" }}:59{% endif %}</span><strong>MWK {{ total.total|floatformat:0|intcomma }}</strong>
+        {% if compare %}<span>Yesterday by this time: MWK {{ compare.yesterday.total|floatformat:0|intcomma }}</span>{% endif %}</div>
+      <div class="tq-fig"><span>Payments</span><strong>{{ total.count }}</strong></div>
+      <div class="tq-fig"><span>Deposits included</span><strong>MWK {{ total.deposits|floatformat:0|intcomma }}</strong></div></div>
+    <div class="tq-cols">{% for b in bars %}<a href="?{{ b.query }}" {% if b.on %}aria-current="true"{% endif %} title="{{ b.label }}: MWK {{ b.total|floatformat:0|intcomma }}" aria-label="{{ b.label }}, MWK {{ b.total|floatformat:0|intcomma }}"><span class="tq-cols__plot"><i style="height:{{ b.height }}%"></i></span><em>{{ b.label }}</em></a>{% endfor %}</div>
+    {% if w.back %}<p class="tq-plain"><a href="?{{ w.back.1 }}">Back to {{ w.back.0 }}</a></p>{% endif %}
+  </section>
+  {% if uncounted or other %}<nav class="tq-pills" aria-label="Payments"><a href="?{{ w.query }}" {% if not other %}aria-current="page"{% endif %}>Received</a><a href="?{{ w.query }}&show=other" {% if other %}aria-current="page"{% endif %}>Not counted ({{ uncounted }})</a></nav>{% endif %}
+  <div class="tq-list">
+    {% for p in page %}<{% if can_open %}a href="{% url 'upya_contract' p.contract_number %}"{% else %}div{% endif %} class="tq-row">
+      <span class="tq-row__main"><strong>{{ p.contract.client_name|default:"No name" }}</strong><span>{{ p.paid_at|date:"j M Y, H:i" }} · {{ p.contract_number }}{% if p.operator %} · {{ p.operator }}{% endif %}</span></span>
+      <span class="tq-row__side"><span class="tq-amount">MWK {{ p.amount|floatformat:0|intcomma }}</span>{% if other %}<span class="tq-tag tq-tag--reversed">{{ p.status|title }}</span>{% elif p.is_down_payment %}<span class="tq-tag tq-tag--draft">Deposit</span>{% endif %}</span></{% if can_open %}a{% else %}div{% endif %}>
+    {% empty %}<p class="tq-row tq-muted">No payments in this period.</p>{% endfor %}
+  </div>
+  {% if page.has_other_pages %}<nav class="tq-pager" aria-label="Pages">{% if page.has_previous %}<a class="tq-btn tq-btn--quiet" href="?{{ w.query }}{% if other %}&show=other{% endif %}&page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="tq-btn tq-btn--quiet" href="?{{ w.query }}{% if other %}&show=other{% endif %}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+  {% else %}<p class="tq-msg">No totals yet. Once the real contracts are marked, their payments appear here.</p>{% endif %}
+</div>
+{% endblock %}

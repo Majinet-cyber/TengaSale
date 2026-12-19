@@ -9,6 +9,7 @@ from django.shortcuts import render
 from . import roles
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+OWN_RECORD = {"hq_beam_seen"}  # saves only the person's own "seen" mark, so read-only roles may send it
 ALWAYS_ALLOWED = {"role_switch", "logout", "mfa_verify", "mfa_setup"}
 
 
@@ -28,7 +29,7 @@ class HQRoleGuardMiddleware:
             return None
         if not roles.may_open_hq_route(user, roles.route_key(request), request):
             return self._refuse(request, "Your role does not include this page.")
-        if request.method not in SAFE_METHODS and roles.is_read_only(user, request):
+        if request.method not in SAFE_METHODS and name not in OWN_RECORD and roles.is_read_only(user, request):
             return self._refuse(request, "Your role can view HQ but not change anything.")
         return None
 

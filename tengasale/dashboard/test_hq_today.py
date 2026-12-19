@@ -110,12 +110,20 @@ class HQTodayTests(TestCase):
         self.pay("999", when=timezone.now() - timedelta(days=2))  # outside today
         glance = self.client.get(reverse("hq_dashboard")).context["glance"]
         self.assertEqual((glance["collected_total"], glance["collected_count"]), (Decimal("7000"), 1))
-        page = self.client.get(reverse("hq_payment_collections") + "?period=1")
-        self.assertEqual([t.pk for t in page.context["transactions"]], [txn.pk])
-        self.assertEqual(page.context["paid_period_count"], 1)
-        self.assertContains(page, 'data-testid="collections-paid-period"')
-        week = self.client.get(reverse("hq_payment_collections") + "?period=7")
-        self.assertEqual(week.context["paid_period_count"], 2)
+
+    def test_the_collected_figure_opens_exactly_the_payments_it_counted(self):
+        from upya_sync.models import UpyaContract, UpyaPayment, UpyaSyncRun
+
+        contract = UpyaContract.objects.create(contract_number="A10000002", status="ENABLED", onboarding_status="Signed", review="real")
+        for key, days in (("t1", 0), ("t2", 2)):
+            UpyaPayment.objects.create(fingerprint=key, contract=contract, contract_number="A10000002", status="ACCEPTED",
+                                       amount=Decimal("70"), paid_at=timezone.now() - timedelta(days=days))
+        UpyaSyncRun.objects.create(mode="full", trigger="test", status=UpyaSyncRun.STATUS_SUCCESS, finished_at=timezone.now())
+        for days, count in ((1, 1), (7, 2)):
+            glance = self.client.get(reverse("hq_dashboard") + f"?days={days}")
+            self.assertContains(glance, reverse("hq_payment_collections") + "?period=")
+            page = self.client.get(reverse("hq_payment_collections") + f"?period={days}")
+            self.assertEqual((page.context["total"]["count"], len(page.context["page"].object_list)), (count, count))
 
     def test_daily_chart_is_a_labelled_rolling_week(self):
         self.pay("5000", when=timezone.now())

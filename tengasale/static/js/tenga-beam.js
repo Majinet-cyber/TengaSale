@@ -1,5 +1,5 @@
 /* Tenga Beam: fetch the cached snapshot every minute, show when it stops being live,
-   rotate screens in TV mode. Read-only: this script never sends anything but GET. */
+   rotate screens in TV mode. It sends one thing only: that this person has seen "While you were away". */
 (function () {
   "use strict";
   var cfg = JSON.parse(document.getElementById("beamConfig").textContent);
@@ -65,50 +65,114 @@
     if (m && m.how) el.title = m.how;
   }
 
+  // One measure, one colour. Each bar has its own tooltip and the same numbers sit in a table below.
   function renderChart(el) {
-    var h = data.hourly;
-    var max = Math.max(1, Math.max.apply(null, h.applications.concat(h.activations)));
-    var W = 960, H = 180, pad = 22, slot = (W - pad) / 24, bw = Math.max(3, slot / 2 - 3);
-    var bars = "";
-    for (var i = 0; i < 24; i++) {
-      var x = pad + i * slot;
-      var a = h.applications[i] / max * (H - 30), b = h.activations[i] / max * (H - 30);
-      var dim = i > h.current_hour ? ' opacity="0.25"' : "";
-      bars += '<rect x="' + x + '" y="' + (H - 20 - a) + '" width="' + bw + '" height="' + a + '" rx="2" fill="#ff6a13"' + dim + '><title>' + i + ':00 applications ' + h.applications[i] + '</title></rect>';
-      bars += '<rect x="' + (x + bw + 2) + '" y="' + (H - 20 - b) + '" width="' + bw + '" height="' + b + '" rx="2" fill="#34c77b"' + dim + '><title>' + i + ':00 activations ' + h.activations[i] + '</title></rect>';
-      if (i % 3 === 0) bars += '<text x="' + x + '" y="' + (H - 4) + '" font-size="11" fill="currentColor" opacity="0.6">' + (i < 10 ? "0" : "") + i + ':00</text>';
-    }
-    el.innerHTML = '<div class="beam-chart__legend"><span><i style="background:#ff6a13"></i>Applications</span><span><i style="background:#34c77b"></i>Activations (deposit confirmed)</span><span>By hour, today · max ' + max + '</span></div>' +
-      '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Applications and activations by hour today">' + bars + "</svg>";
+    var rows = data.collections && data.collections[el.getAttribute("data-chart")];
+    var title = el.getAttribute("data-title");
+    if (!rows) { el.innerHTML = "<h3>" + esc(title) + '</h3><p class="beam-note">No data yet</p>'; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.total; }));
+    var sum = rows.reduce(function (t, r) { return t + r.total; }, 0);
+    if (!rows.some(function (r) { return r.total; })) { el.innerHTML = "<h3>" + esc(title) + "<span>MWK 0</span></h3>" + '<p class="beam-note">No payments yet.</p>'; return; }
+    var step = Math.ceil(rows.length / 12);
+    var open = el.querySelector("details") && el.querySelector("details").open;
+    el.innerHTML = "<h3>" + esc(title) + "<span>MWK " + num(sum) + '</span></h3><div class="bars" role="img" aria-label="' + esc(title) + ", MWK " + num(sum) + ' in total">' +
+      rows.map(function (r, i) {
+        return '<div class="bars__slot" tabindex="0"><span class="bars__tip">' + esc(r.label) + "<b>MWK " + num(r.total) + '</b></span><i style="height:calc((100% - 22px) * ' + (max > 0 && r.total > 0 ? Math.max(0.015, r.total / max) : 0).toFixed(3) + ')"></i><em>' + (i % step === 0 ? esc(r.label) : "") + "</em></div>";
+      }).join("") + "</div>" + (cfg.tv ? "" : '<details' + (open ? " open" : "") + '><summary>Show numbers</summary><table class="beam-table"><tbody>' +
+      rows.map(function (r) { return '<tr><th scope="row">' + esc(r.label) + "</th><td>MWK " + num(r.total) + "</td></tr>"; }).join("") + "</tbody></table></details>");
   }
 
-  function renderDistricts() {
-    var body = document.querySelector("#beamDistricts tbody");
-    var rows = data.risk.districts;
-    if (!rows.length) { body.innerHTML = '<tr><td colspan="4">No open contracts.</td></tr>'; return; }
-    body.innerHTML = rows.map(function (r) {
-      return "<tr><td>" + esc(r.district) + "</td><td>" + num(r.contracts) + "</td><td>MWK " + num(r.outstanding) + "</td><td>" + (r.par_30 === null ? "—" : r.par_30.toFixed(1) + "%") + "</td></tr>";
+  function renderPhones() {
+    var rows = data.risk.phones;
+    document.querySelector("#beamPhones tbody").innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><th scope="row">' + esc(r.name) + "</th><td>" + num(r.contracts) + "</td><td>MWK " + num(r.outstanding) + "</td><td>" + (r.par_30 === null ? "Not known" : r.par_30.toFixed(1) + "%") + "</td></tr>";
+    }).join("") : '<tr><td colspan="4">Nothing to show yet.</td></tr>';
+  }
+
+  var lastValue = null;
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function renderPulse() {
+    var el = document.getElementById("pulseValue"), value = data.finance.outstanding.value, c = data.finance.change;
+    el.innerHTML = value === null ? "No data yet" : "<small>MWK</small>" + num(value);
+    if (lastValue !== null && value !== null && value !== lastValue && !calm) {  // moves only when the figure really changed
+      el.classList.remove("is-changed"); void el.offsetWidth; el.classList.add("is-changed");
+    }
+    lastValue = value;
+    document.getElementById("pulseChange").textContent = !c || value === null ? "" :
+      (c.amount === 0 ? "No change" : (c.amount > 0 ? "Up" : "Down") + " MWK " + num(Math.abs(c.amount)) + (c.percent === null ? "" : " (" + Math.abs(c.percent).toFixed(1) + "%)")) + " since " + day(c.since);
+  }
+  function day(iso) { return new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+  function stamp(iso) { return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+
+  function renderStones() {
+    var m = data.milestones;
+    document.getElementById("beamNext").innerHTML = !m.known ? '<p class="beam-note">Not enough verified data yet</p>' : m.next.map(function (n) {
+      var pre = n.money ? "MWK " : "";
+      return '<div class="stone"><span>Next: ' + esc(n.label) + "</span><span>" + pre + num(n.value) + " of " + pre + num(n.threshold) + '</span><div class="stone__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + n.percent + '" aria-label="' + esc(n.label) + '"><i style="width:' + Math.min(100, Math.max(0, n.percent)) + '%"></i></div></div>';
+    }).join("");
+    document.getElementById("beamReached").innerHTML = m.reached.map(function (r) {
+      return "<li><strong>" + esc(r.label) + "</strong><span>" + (r.proven ? "" : "First seen ") + day(r.date) + "</span></li>";
     }).join("");
   }
 
+  function renderFeed() {
+    var el = document.getElementById("beamFeed");
+    if (!el) return;
+    el.innerHTML = data.operations.payments.map(function (p) {
+      return "<li><span>" + stamp(p.at) + (p.deposit ? " · deposit" : "") + "</span><strong>MWK " + num(p.amount) + "</strong></li>";
+    }).join("") || "<li>No payments yet.</li>";
+  }
+
+  function renderAlert() {
+    var el = document.getElementById("beamAlert"), s = data.source, text = "";
+    if (!s.last_sync) text = "Nothing has been copied from Upya yet.";
+    else if (!s.real) text = "No figures yet: HQ has not marked which Upya contracts are real.";
+    else if (s.stale) text = "Upya has not been read since " + stamp(s.last_sync) + ". These figures may be old.";
+    else if (s.waiting) text = "Partial: " + num(s.waiting) + " Upya contract" + (s.waiting === 1 ? " is" : "s are") + " not reviewed and not counted.";
+    else if (s.differences) text = num(s.differences) + " contract" + (s.differences === 1 ? "'s" : "s'") + " payments do not add up to Upya's own total. HQ should check them.";
+    el.hidden = !text; el.textContent = text;
+  }
+
+  function renderAway() {
+    var box = document.getElementById("beamAway"), a = data.away;
+    if (!box) return;
+    if (!a) { box.hidden = true; return; }
+    var form = document.getElementById("awayForm");
+    form.until.value = a.until;
+    if (a.first) { if (!form.dataset.sent) { form.dataset.sent = "1"; sendSeen(form); } return; }  // a first visit has no history to show
+    document.getElementById("awayWhen").textContent = stamp(a.since) + " to " + stamp(a.until);
+    var rows = [["Cash received", "MWK " + num(a.cash)], ["Payments", num(a.payments)], ["Contracts signed", num(a.signed)], ["Paid off", num(a.completed)]];
+    if (a.earlier) rows.push(["Earlier records added or corrected", "MWK " + num(a.earlier)]);
+    if (a.milestones.length) rows.push(["Milestones", a.milestones.join(", ")]);
+    document.getElementById("awayFigures").innerHTML = rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("");
+    box.hidden = false;
+  }
+  function sendSeen(form) {
+    return fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" });
+  }
+  var awayForm = document.getElementById("awayForm");
+  if (awayForm) awayForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    sendSeen(awayForm).then(function (r) { if (r.ok) document.getElementById("beamAway").hidden = true; });
+  });
+
   function render() {
+    renderAlert(); renderPulse(); renderStones(); renderPhones(); renderFeed(); renderAway();
     document.querySelectorAll(".tile[data-metric]").forEach(renderTile);
-    document.querySelectorAll('[data-chart="hourly"]').forEach(renderChart);
-    renderDistricts();
-    var lp = document.querySelector("#beamLastPayment .tile__value");
-    lp.textContent = data.operations.last_payment_at ? new Date(data.operations.last_payment_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "None yet";
+    document.querySelectorAll("[data-chart]").forEach(renderChart);
   }
 
   // ── Live / stale ───────────────────────────────────────────────────────
   function showState() {
-    if (!lastGood) { live.setAttribute("data-state", "wait"); live.textContent = "Connecting…"; return; }
+    if (!lastGood) { live.setAttribute("data-state", "wait"); live.textContent = "Connecting"; return; }
     var age = Date.now() - lastGood.getTime();
     if (age > STALE_AFTER) {
       live.setAttribute("data-state", "stale");
       live.textContent = "Not live · last update " + clock(lastGood);
     } else {
-      live.setAttribute("data-state", "live");
-      live.textContent = "Live · figures from " + clock(new Date(data.computed_at));
+      var sync = data.source.last_sync;
+      live.setAttribute("data-state", sync && !data.source.stale ? "live" : "stale");
+      live.textContent = sync ? "Upya read " + stamp(sync) : "Nothing from Upya yet";
     }
   }
 
@@ -125,6 +189,12 @@
   setInterval(load, 60 * 1000);
   setInterval(function () { showState(); showDate(); }, 15 * 1000);
   window.addEventListener("online", load);
+
+  // ── Full screen ───────────────────────────────────────────────────────
+  var full = document.getElementById("beamFull");
+  if (!root.requestFullscreen) full.hidden = true;
+  full.addEventListener("click", function () { document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen(); });
+  document.addEventListener("fullscreenchange", function () { full.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; });
 
   // ── Screens and TV rotation ────────────────────────────────────────────
   var screens = Array.prototype.slice.call(document.querySelectorAll(".beam-screen"));

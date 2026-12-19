@@ -2430,26 +2430,13 @@ def hq_reports(request):
     import csv
     from django.http import HttpResponse
     from django.utils import timezone
-    from portal.models import PaymentContract, PaymentTransaction
 
     report_type = request.GET.get("type", "")
 
     if report_type == "portfolio_csv":
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = 'attachment; filename="portfolio_report.csv"'
-        writer = csv.writer(response)
-        writer.writerow([
-            "Contract Number", "PayG Number", "Customer Name",
-            "Total Amount", "Amount Paid", "Remaining", "Status",
-            "Start Date", "Due Date",
-        ])
-        for c in PaymentContract.objects.all().order_by("-created_at"):
-            writer.writerow([
-                c.contract_number, c.payg_number, c.customer_name,
-                c.total_amount, c.amount_paid, c.remaining_amount,
-                c.status, c.start_date, c.due_date,
-            ])
-        return response
+        return redirect("hq_portfolio_export_csv")
+    if report_type == "collections_csv":
+        return redirect(f"{reverse('hq_payment_collections')}?period=year&export=csv")
 
     if report_type == "applications_csv":
         response = HttpResponse(content_type="text/csv")
@@ -2466,23 +2453,6 @@ def hq_reports(request):
                 a.created_at.date(),
                 a.claimed_by.username if a.claimed_by_id else "",
                 a.reviewed_at.date() if a.reviewed_at else "",
-            ])
-        return response
-
-    if report_type == "collections_csv":
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = 'attachment; filename="collections_report.csv"'
-        writer = csv.writer(response)
-        writer.writerow([
-            "Contract", "Customer", "Provider", "Amount",
-            "Commissionable", "Status", "Paid At",
-        ])
-        for t in PaymentTransaction.objects.filter(status="paid").order_by("-paid_at"):
-            writer.writerow([
-                t.payment_contract.contract_number,
-                t.payment_contract.customer_name,
-                t.provider, t.amount, t.commissionable_amount,
-                t.status, t.paid_at,
             ])
         return response
 
@@ -2523,23 +2493,31 @@ def hq_reports(request):
             ])
         return response
 
-    from portal.models import PaymentContract, PaymentTransaction
-    from decimal import Decimal
+    from accounts.roles import may_open_hq_route
 
-    total_portfolio = PaymentContract.objects.aggregate(t=Sum("total_amount"))["t"] or Decimal("0")
-    total_paid = PaymentContract.objects.aggregate(t=Sum("amount_paid"))["t"] or Decimal("0")
-    active_contracts = PaymentContract.objects.filter(status="active").count()
-    overdue_amount = PaymentContract.objects.filter(
-        status__in=["overdue", "locked"]
-    ).aggregate(t=Sum("total_amount"))["t"] or Decimal("0")
+    def rows(*items):
+        """Only reports this person may open."""
+        return [(name, text, reverse(route) + query, kind) for name, text, route, query, kind in items
+                if may_open_hq_route(request.user, f"{route} {reverse(route)}", request)]
 
-    return render(request, "dashboard/hq_reports.html", {
-        "title": "Reports",
-        "total_portfolio": total_portfolio,
-        "total_paid": total_paid,
-        "active_contracts": active_contracts,
-        "overdue_amount": overdue_amount,
-    })
+    groups = [
+        ("Money and contracts", rows(
+            ("Portfolio report", "For banks and investors. No customer names", "hq_portfolio_investor_report", "", "Open"),
+            ("Contracts", "Every real contract in Upya", "hq_portfolio_export_csv", "", "CSV"),
+            ("Payments, 12 months", "Confirmed payments in Upya", "hq_payment_collections", "?period=year&export=csv", "CSV"),
+            ("Phones", "Every phone in Upya", "hq_devices", "?export=csv", "CSV"))),
+        ("Applications", rows(
+            ("Applications", "Every application made in Tenga", "hq_reports", "?type=applications_csv", "CSV"),
+            ("Sales", "Applications and sales over time", "hq_sales_analytics", "", "Open"),
+            ("Underwriters", "Decisions and review times", "hq_underwriter_performance", "", "Open"))),
+        ("Pay", rows(
+            ("Commissions", "What staff and merchants earned", "hq_commissions", "?export=csv", "CSV"),
+            ("Merchant payouts", "Amounts payable to merchants", "hq_merchant_payouts", "?export=csv", "CSV"))),
+        ("Checks", rows(
+            ("Fraud checks", "Flagged applications", "hq_fraud_checks", "", "Open"),
+            ("Audit trail", "Who did what, and when", "hq_audit_trail", "", "Open"))),
+    ]
+    return render(request, "dashboard/hq_reports.html", {"title": "Reports", "groups": [g for g in groups if g[1]]})
 
 
 @hq_required
@@ -3515,134 +3493,10 @@ def hq_staff_payouts(request):
 
 @hq_required
 def hq_payment_collections(request):
-    """Payment collections control page."""
-    from portal.models import PaymentContract, PaymentTransaction
-    from .analytics import collections_trend, grouped_breakdown
+    """Cash received, from Upya."""
+    from upya_sync.cash import collections
 
-    today = timezone.now().date()
-    month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-    from .today import collected
-    collections_today = collected(1)[0]
-    collections_month = (
-        PaymentTransaction.objects.filter(status="paid", paid_at__gte=month_start)
-        .aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    )
-    failed_payments = PaymentTransaction.objects.filter(
-        status__in=["failed", "cancelled"]
-    ).count()
-    pending_payments = PaymentTransaction.objects.filter(
-        status__in=["pending", "processing"]
-    ).count()
-
-    # Filters
-    status_filter = request.GET.get("status", "")
-    provider_filter = request.GET.get("provider", "")
-    date_from = request.GET.get("date_from", "")
-    date_to = request.GET.get("date_to", "")
-
-    txns_qs = PaymentTransaction.objects.select_related("payment_contract").order_by("-created_at")
-    # Drill-through from HQ Home: exactly the confirmed payments the glance counted
-    # (status paid, paid_at inside the local reporting window), not created_at.
-    paid_period = None
-    try:
-        paid_period = int(request.GET.get("period", ""))
-    except ValueError:
-        paid_period = None
-    if paid_period not in (1, 7, 30):
-        paid_period = None
-    if paid_period:
-        from .today import period_bounds
-        period_start, period_end = period_bounds(paid_period)
-        txns_qs = txns_qs.filter(status="paid", paid_at__gte=period_start, paid_at__lt=period_end).order_by("-paid_at")
-        status_filter = "paid"
-    if status_filter:
-        txns_qs = txns_qs.filter(status=status_filter)
-    if provider_filter:
-        txns_qs = txns_qs.filter(provider=provider_filter)
-    if date_from:
-        try:
-            from datetime import date
-            txns_qs = txns_qs.filter(created_at__date__gte=date.fromisoformat(date_from))
-        except ValueError:
-            pass
-    if date_to:
-        try:
-            from datetime import date
-            txns_qs = txns_qs.filter(created_at__date__lte=date.fromisoformat(date_to))
-        except ValueError:
-            pass
-
-    export = request.GET.get("export", "")
-    if export in {"csv", "pdf"}:
-        export_txns = list(txns_qs[:2000])
-        if export == "csv":
-            response = HttpResponse(content_type="text/csv")
-            response["Content-Disposition"] = f'attachment; filename="{dated_filename("payments", "csv")}"'
-            writer = csv.writer(response)
-            writer.writerow(["Contract", "Customer", "Amount", "Provider", "Status", "Paid At", "Reference"])
-            for txn in export_txns:
-                writer.writerow([
-                    txn.payment_contract.contract_number if txn.payment_contract_id else "",
-                    txn.payment_contract.customer_name if txn.payment_contract_id else "",
-                    txn.amount,
-                    txn.provider,
-                    txn.status,
-                    txn.paid_at.isoformat() if txn.paid_at else "",
-                    txn.provider_reference or txn.internal_reference,
-                ])
-            return response
-        rows = [
-            [
-                txn.payment_contract.contract_number if txn.payment_contract_id else "Unlinked",
-                txn.payment_contract.customer_name if txn.payment_contract_id else "",
-                txn.amount,
-                txn.provider,
-                txn.status,
-                txn.paid_at.strftime("%Y-%m-%d %H:%M") if txn.paid_at else "",
-                txn.provider_reference or txn.internal_reference,
-            ]
-            for txn in export_txns
-        ]
-        return export_pdf_response(
-            "Payment Collections",
-            ["Contract", "Customer", "Amount", "Provider", "Status", "Paid at", "Reference"],
-            rows,
-            filename=dated_filename("payments", "pdf"),
-            filters=[("Status", status_filter), ("Provider", provider_filter), ("From", date_from), ("To", date_to)],
-            summary=[("Records", len(export_txns)), ("Today", collections_today), ("Month", collections_month)],
-            landscape=True,
-        )
-
-    transactions = txns_qs[:100]
-    providers = PaymentTransaction.objects.values_list("provider", flat=True).distinct().order_by("provider")
-    all_transactions = PaymentTransaction.objects.all()
-    payment_collections_trend = collections_trend(all_transactions, today=today)
-    payment_provider_split = grouped_breakdown(
-        all_transactions, "provider", labels=dict(PaymentTransaction.PROVIDER_CHOICES)
-    )
-    payment_status_breakdown = grouped_breakdown(
-        all_transactions, "status", labels=dict(PaymentTransaction.STATUS_CHOICES)
-    )
-
-    return render(request, "dashboard/hq_payment_collections.html", {
-        "collections_today": collections_today,
-        "collections_month": collections_month,
-        "failed_payments": failed_payments,
-        "pending_payments": pending_payments,
-        "transactions": transactions,
-        "providers": providers,
-        "payment_collections_trend": payment_collections_trend,
-        "payment_provider_split": payment_provider_split,
-        "payment_status_breakdown": payment_status_breakdown,
-        "status_filter": status_filter,
-        "provider_filter": provider_filter,
-        "date_from": date_from,
-        "date_to": date_to,
-        "paid_period": paid_period,
-        "paid_period_count": txns_qs.count() if paid_period else None,
-        "paid_period_total": (txns_qs.aggregate(t=Sum("amount"))["t"] or Decimal("0")) if paid_period else None,
-    })
+    return collections(request)
 
 
 @hq_required
