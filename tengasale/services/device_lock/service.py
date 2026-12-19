@@ -53,9 +53,7 @@ def ensure_lock_profile_for_contract(contract_or_application):
                 "deal_name": deal_name,
                 "customer_name": customer_name,
                 "customer_phone": customer_phone,
-                "lock_provider": getattr(settings, "DEVICE_LOCK_PROVIDER", "mock")
-                if getattr(settings, "DEVICE_LOCK_ENABLED", False)
-                else "none",
+                "lock_provider": _default_provider(deal_name),
             },
         )
 
@@ -82,14 +80,24 @@ def ensure_lock_profile_for_contract(contract_or_application):
                 "deal_name": deal_name,
                 "customer_name": customer_name,
                 "customer_phone": customer_phone,
-                "lock_provider": getattr(settings, "DEVICE_LOCK_PROVIDER", "mock")
-                if getattr(settings, "DEVICE_LOCK_ENABLED", False)
-                else "none",
+                "lock_provider": _default_provider(deal_name),
             },
         )
         return profile, created
 
     raise TypeError(f"Expected Contract or FinancingApplication, got {type(contract_or_application)}")
+
+
+def _default_provider(device_text=""):
+    """PayTrigger for Tecno, Infinix and itel phones once it is switched on; otherwise the configured one."""
+    if not getattr(settings, "DEVICE_LOCK_ENABLED", False):
+        return "none"
+    if getattr(settings, "PAYTRIGGER_ENABLED", False) and getattr(settings, "PAYTRIGGER_API_KEY", ""):
+        from paytrigger.services import is_transsion
+
+        if is_transsion(device_text):
+            return DeviceLockProfile.PROVIDER_PAYTRIGGER
+    return getattr(settings, "DEVICE_LOCK_PROVIDER", "mock")
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -440,6 +448,8 @@ def _apply_result(lock_profile, result, action):
     }
     mapping = status_map.get(action, {})
     new_status = mapping.get(result.get("success", False))
+    if result.get("held"):
+        new_status = None  # nothing reached the provider, so the phone's state is unchanged
     if new_status:
         lock_profile.lock_status = new_status
 

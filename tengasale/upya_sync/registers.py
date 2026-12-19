@@ -217,11 +217,34 @@ def paytrigger_state() -> dict:
     from django.conf import settings
 
     from core.models import AuditLog
+    from paytrigger.client import live_commands, reads_enabled, test_imeis
+    from paytrigger.models import PayTriggerCallback, PayTriggerCommand, PayTriggerReconciliationRun
 
     calls = AuditLog.objects.filter(object_type="Webhook", object_id="paytrigger").order_by("-created_at")[:20]
     heard = next((a for a in calls if (a.detail or {}).get("payload_keys")), None)  # an empty POST says nothing
     key = bool(getattr(settings, "PAYTRIGGER_API_KEY", ""))
-    return {"key": key, "heard": heard, "text": "Key added, waiting for PayTrigger's API document" if key else "Not connected"}
+    run = PayTriggerReconciliationRun.objects.filter(finished_at__isnull=False).first()
+    answered = PayTriggerReconciliationRun.objects.filter(error="", calls_used__gt=0).exists()
+    verified = PayTriggerCallback.objects.filter(verified=True).exists()
+    if not key:
+        text = "Not connected"
+    elif not reads_enabled():
+        text = "Key added, switched off"
+    elif not (answered or verified):
+        text = "Switched on, not tested"
+    elif live_commands():
+        text = "Live"
+    else:
+        text = "Reading only"
+    return {
+        "key": key, "heard": heard, "text": text, "enabled": reads_enabled(), "live": live_commands(),
+        "answered": answered, "verified": verified, "test_phones": len(test_imeis()), "run": run,
+        "issues": list(run.issues.all()[:50]) if run else [],
+        "held": PayTriggerCommand.objects.filter(status=PayTriggerCommand.ST_HELD).count(),
+        "attention": list(PayTriggerCommand.objects.filter(
+            status__in=(PayTriggerCommand.ST_FAILED, PayTriggerCommand.ST_UNKNOWN))[:20]),
+        "callbacks": list(PayTriggerCallback.objects.all()[:10]),
+    }
 
 
 def device_list(request, msg=None, msg_type="info"):

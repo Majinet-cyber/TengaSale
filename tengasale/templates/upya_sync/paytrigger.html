@@ -7,7 +7,8 @@
 {% block content %}
 <div class="tq" data-testid="paytrigger">
   <header class="tq-head"><div><h1>PayTrigger</h1><p class="tq-sub">Phone locking for Tecno, Infinix and itel</p></div><span class="tq-tag tq-tag--pending">{{ state.text }}</span></header>
-  <p class="tq-msg">Tenga cannot lock or unlock a phone yet. Upya keeps controlling customers' phones.</p>
+  {% if state.live %}<p class="tq-msg">Tenga sends repayment updates and removals to PayTrigger.</p>
+  {% else %}<p class="tq-msg">Tenga sends nothing that changes a phone. Upya keeps controlling customers' phones.{% if state.held %} {{ state.held|intcomma }} update{{ state.held|pluralize }} would be sent once live commands are on.{% endif %}</p>{% endif %}
   <section class="tq-card"><h2>Callback address</h2>
     <p class="tq-plain">In PayTrigger, open Developer Management, then Customize IP. Paste this after https:// and press <strong>Test callback URL</strong>.</p>
     <div class="tq-copy"><code id="ptUrl">{{ callback }}</code><button type="button" class="tq-btn tq-btn--quiet" data-copy="ptUrl">Copy</button></div></section>
@@ -15,7 +16,12 @@
     {% for s in steps %}<li class="tq-row"><span class="tq-row__main"><strong>{{ s.title }}</strong><span>{{ s.text }}</span></span><span class="tq-tag tq-tag--{% if s.done %}paid{% else %}pending{% endif %}">{% if s.done %}Done{% else %}Waiting{% endif %}</span></li>{% endfor %}</ol>
   {% if state.heard %}<section class="tq-card"><h2>Last call received</h2><dl class="tq-facts"><div><dt>When</dt><dd>{{ state.heard.created_at|date:"j M Y, H:i" }}</dd></div>
     <div><dt>Fields sent</dt><dd>{{ state.heard.detail.payload_keys|join:", "|default:"None" }}</dd></div><div><dt>Headers sent</dt><dd>{{ state.heard.detail.header_names|join:", " }}</dd></div></dl>
-    <p class="tq-muted">Names only. The sender is not proven, so nothing is changed by this call.</p></section>{% endif %}
+    <p class="tq-muted">Names only, never values.{% if not state.key %} The sender is not proven, so nothing is changed by this call.{% endif %}</p></section>{% endif %}
+  {% if state.run %}<section class="tq-card" data-testid="pt-reconcile"><h2>Upya and PayTrigger compared</h2>
+    <p class="tq-plain">{{ state.run.finished_at|date:"j M Y, H:i" }}: {{ state.run.phones_checked }} phone{{ state.run.phones_checked|pluralize }} checked, {{ state.run.issues_found }} difference{{ state.run.issues_found|pluralize }}.{% if state.run.error %} {{ state.run.error }}{% endif %}</p>
+    {% if state.issues %}<ul class="tq-list">{% for i in state.issues %}<li class="tq-row"><span class="tq-row__main"><strong>{{ i.contract_number }} · {{ i.get_kind_display }}</strong><span>Upya: {{ i.tenga_value }} · PayTrigger: {{ i.paytrigger_value }}</span></span></li>{% endfor %}</ul>{% endif %}</section>{% endif %}
+  {% if state.attention %}<section class="tq-card"><h2>Needs a person</h2><ul class="tq-list">{% for c in state.attention %}<li class="tq-row"><span class="tq-row__main"><strong>{{ c.contract_number|default:c.imei }} · {{ c.get_status_display }}</strong><span>{{ c.response_message }}</span></span></li>{% endfor %}</ul></section>{% endif %}
+  {% if state.callbacks %}<section class="tq-card"><h2>Status calls from PayTrigger</h2><ul class="tq-list">{% for c in state.callbacks %}<li class="tq-row"><span class="tq-row__main"><strong>{{ c.device_tag|default:c.imei }}</strong><span>{{ c.received_at|date:"j M, H:i" }} · {{ c.outcome }}</span></span><span class="tq-tag tq-tag--{% if c.verified %}paid{% else %}pending{% endif %}">{% if c.verified %}Signed{% else %}Not proven{% endif %}</span></li>{% endfor %}</ul></section>{% endif %}
 </div>
 <script>document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent).then(function(){b.textContent='Copied'})})});</script>
 {% endblock %}

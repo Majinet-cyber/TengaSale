@@ -21,6 +21,9 @@ def tick() -> None:
 
     refresh_if_due()
     send_if_due()  # does nothing unless sending was switched on
+    from paytrigger.services import sync_repayments
+
+    sync_repayments()  # does nothing unless PayTrigger repayment sync was switched on; never sends twice
 
 
 def _loop() -> None:

@@ -466,9 +466,12 @@ def paytrigger_setup(request):
     return render(request, "upya_sync/paytrigger.html", {
         "page_heading": "PayTrigger", "state": state, "callback": request.get_host() + reverse("webhook_paytrigger"),
         "steps": [
-            {"done": state["heard"] is not None, "title": "Test call received", "text": "Shows Tenga how PayTrigger signs its calls"},
-            {"done": False, "title": "Upya agrees", "text": "Ask Upya if it uses this key. Two systems must not control one phone"},
+            {"done": True, "title": "API document", "text": "PayTrigger Partner API, 18 May 2026. Tenga follows it and sends nothing it does not describe"},
             {"done": state["key"], "title": "New key on the server", "text": "Render, Environment, PAYTRIGGER_API_KEY. The old key was seen in a picture, so it must be replaced"},
-            {"done": bool(getattr(settings, "PAYTRIGGER_BASE_URL", "")), "title": "API document", "text": "From PayTrigger: Help, or Developer Management, Api Debugging"},
-            {"done": False, "title": "One test phone", "text": "A phone with no customer that may be locked and unlocked"},
+            {"done": state["answered"], "title": "Server address on PayTrigger's whitelist", "text": "PayTrigger answers only listed addresses. Send Render's outbound IPs to the account manager, then run paytrigger_check"},
+            {"done": state["heard"] is not None, "title": "Test call received", "text": "Paste the callback address in PayTrigger and press Test callback URL"},
+            {"done": state["verified"], "title": "Signed call checked", "text": "A real status call whose signature matched the key"},
+            {"done": state["live"], "title": "Upya agrees", "text": "Ask Upya if it uses this key. Two systems must not control one phone"},
+            {"done": state["test_phones"] > 0, "title": "One test phone", "text": "A phone with no customer, listed in PAYTRIGGER_TEST_IMEIS"},
+            {"done": state["live"], "title": "Live commands", "text": "PAYTRIGGER_LIVE_COMMANDS=true, only after the steps above and the owner's approval"},
         ]})

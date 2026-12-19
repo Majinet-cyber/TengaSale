@@ -1419,8 +1419,26 @@ def payment_status_json(request):
 
 @csrf_exempt
 def webhook_paytrigger(request):
-    """PayTrigger webhook endpoint."""
-    return _webhook_handler(request, "paytrigger")
+    """PayTrigger device status callback (Partner API 3.5). See paytrigger/webhook.py."""
+    from paytrigger.webhook import handle
+
+    return handle(request, audit=lambda verified: _audit_paytrigger_call(request, verified))
+
+
+def _audit_paytrigger_call(request, verified):
+    """Names only, never values: the audit shows that a call came and whether its signature held."""
+    try:
+        payload = json.loads(request.body) if request.body else {}
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        payload = {}
+    try:
+        _portal_audit(AuditLog.ACTION_WEBHOOK, "Webhook", "paytrigger", {
+            "provider": "paytrigger", "method": request.method, "content_type": request.content_type,
+            "payload_keys": list(payload.keys()) if isinstance(payload, dict) else [],
+            "header_names": sorted(request.headers.keys())[:40], "verified": bool(verified),
+        }, request)
+    except Exception:
+        logger.exception("Failed to audit PayTrigger callback")
 
 
 @csrf_exempt

@@ -1,35 +1,48 @@
 # PayTrigger connection (Tecno, Infinix and itel locking)
 
-State on 2026-12-19: **not connected**. The owner has portal access; Tenga makes no PayTrigger calls.
+State on 2026-12-19: **built, switched off.** Tenga follows the PayTrigger Partner API document of
+18 May 2026 (67 pages) and sends nothing it does not describe. Code: `tengasale/paytrigger/`.
 
-## Known
-- On 2026-12-19 the portal's callback address was empty, so adding Tenga's replaces nobody's. Still tell Upya first: the
-  account is shared with them.
-- Upya's own phone records name "DeviceOne" as the manager of every phone, not PayTrigger. Ask Upya which of the two
-  really locks our Tecno, Infinix and itel phones.
-- An API key was visible in a screenshot. Treat it as exposed and have it replaced, once Upya confirms what uses it.
-- The portal account is the "Upya-Majinet" team, and Upya lists Paytrigger among its own license providers. Upya probably
-  locks these phones with this same key. Confirm with Upya before Tenga sends any lock or unlock: two systems commanding
-  one phone can lock a customer who has paid.
-- **Do not press "Reset API key"** until Upya confirms it does not use the key.
-- Callbacks are POST requests, sent on device activation, update and removal, signed with the API key. The signing method
-  is not stated on the page.
-- No public API reference was found (searched 2026-12-19).
+## How PayTrigger locks
+A phone carries an expiration time. When it passes, the phone locks by the company's lock rules.
+A repayment update (3.3) moves the expiration forward and unlocks. There is no "lock now" call, so
+Tenga's lock button reports "not supported" for PayTrigger instead of pretending.
 
-## Set up
-HQ > Integrations > PayTrigger shows which of these steps are done. A saved key is shown as "not tested", never as connected.
+Tenga keeps PayTrigger's expiration equal to Upya's access end (`nextStatusUpdate`). Upya stays the
+record for contracts and money; Tenga only passes Upya's figures on.
 
-1. Owner adds `PAYTRIGGER_API_KEY` in Render > TengaSale > Environment. Never in chat, code or a screenshot.
-2. Callback address: `tenga.emajinet.africa/pay/webhooks/paytrigger/`. Use "Test callback URL" first, not Submit. Tenga
-   records the header and field names of the test (never values) in the audit log, which shows how calls are signed.
-3. Owner sends the API document from the portal (Help, or Developer Management > Api Debugging).
+## What is built
+| Part | Document | Notes |
+|---|---|---|
+| Signing | 1.2 | HMAC-SHA256, upper hex, Base64. Checked against the document's Q&A example. |
+| Client, all 26 calls | 3.1 to 3.26 | Reads retried on server errors, never on 510 (daily limit). Commands retried only if the connection was never made. |
+| Callbacks | 3.5 | `/pay/webhooks/paytrigger/`. Signature checked; unsigned calls change nothing and get 40000. Repeats are stored once and answered 200. |
+| Repayments | 3.3 | After each Upya copy, one update per new (total paid, access end). Customers behind on payments get none. |
+| Payoff | 3.4 | Upya PAIDOFF queues a lock removal. |
+| Handover | 3.1 | Pre-enrol with `preLockFlag=false` and the access end as expiration. Tecno, Infinix and itel profiles use PayTrigger once switched on. |
+| Reconciliation | 3.12 | `manage.py paytrigger_reconcile`: reads only. Lists phones missing, locked while paid, wrong lock date, not removed after payoff, removed while owing. |
+| Audit | | Every command is a `PayTriggerCommand` row written before sending, keyed so it is sent once, plus an `AuditLog` entry. The API key is never stored or logged. |
 
-## Needed from PayTrigger or Upya
-- Base address, and the request fields for device list, device status, lock, unlock and release.
-- Signing method: algorithm, which fields, their order, timestamp and replay rules.
-- Callback body for each event, and retry rules.
-- Whether Upya uses this key, and whether PayTrigger can issue a second one for Tenga.
-- One test phone that may be locked.
+## Switches (Render > TengaSale > Environment). All off by default.
+| Variable | Effect |
+|---|---|
+| `PAYTRIGGER_API_KEY` | The key. Never in chat, code or a screenshot. Replace the one seen in a picture. |
+| `PAYTRIGGER_ENABLED=true` | Reads, reconciliation, verified callbacks. Changes no phone. |
+| `PAYTRIGGER_TEST_IMEIS` | Comma-separated test phones that may receive commands while live is off. |
+| `PAYTRIGGER_REPAYMENT_SYNC=true` | Queue repayment updates and removals from Upya. Held unless commands are allowed. |
+| `PAYTRIGGER_LIVE_COMMANDS=true` | Send commands to customers' phones. Only after the steps below and the owner's approval. |
+| `PAYTRIGGER_BASE_URL` | Leave blank for the documented address outside India. |
 
-## Build order once documented
-Read-only device status, then verified callbacks, then lock/unlock on the test phone only, then live with owner approval.
+## Before live commands
+1. Ask Upya whether it uses this key. The portal account is the shared "Upya-Majinet" team, and Upya's
+   records name "DeviceOne" as the manager of every phone. Two systems sending updates can lock a customer who has paid.
+2. Send Render's outbound IP addresses to the PayTrigger account manager (the IP whitelist is mandatory).
+3. Add the new key and `PAYTRIGGER_ENABLED=true`, then run `manage.py paytrigger_check` (licences, reads only).
+4. Set the callback address in Developer Management and press Test callback URL. HQ > Integrations > PayTrigger shows it.
+5. Run `manage.py paytrigger_reconcile` and clear the differences with Upya.
+6. Put one test phone in `PAYTRIGGER_TEST_IMEIS` and walk enrol, repayment, remove on it.
+7. Then, with the owner's approval, `PAYTRIGGER_REPAYMENT_SYNC=true` and `PAYTRIGGER_LIVE_COMMANDS=true`.
+
+## Not verifiable from the document
+- Number format for decimal amounts in the signed text. MWK amounts are whole, which avoids it; check a decimal amount in Developer Management > API Debugging before relying on one.
+- That callbacks are signed with the same method as requests. The document shows a `sign` header and says to sign the body; the first signed test call will confirm it (HQ shows "Signed" or "Not proven").

@@ -94,7 +94,8 @@ class UpdatePromptTests(SimpleTestCase):
         self.page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         self.notice.wait_for()
         self.assertEqual(self.notice.locator("strong").inner_text(), "A new version of Tenga is available.")
-        self.assertIn("Tenga v1.2.1", self.notice.inner_text())
+        # The notice names no version number, so a rollback never reads as an "older" update.
+        self.assertNotIn("1.2.1", self.notice.inner_text())
         self.assertEqual(self.notice.locator("[data-update-refresh]").inner_text(), "Refresh")
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         self.page.click("[data-update-notes]")

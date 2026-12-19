@@ -67,7 +67,7 @@ class DeviceLockProfileCreationTest(TestCase):
         app = FinancingApplication.objects.create(
             created_by=u,
             customer_name="Test",
-            customer_phone="265888000001",
+            customer_phone="888000001",
             imei_number="111222333444555",
         )
         contract = Contract.objects.create(
@@ -237,7 +237,7 @@ class LockPolicyEvaluationTest(TestCase):
         app = FinancingApplication.objects.create(
             created_by=u,
             customer_name="NoProfile",
-            customer_phone="265888000002",
+            customer_phone="888000002",
         )
         contract = Contract.objects.create(
             application=app,

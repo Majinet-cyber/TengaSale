@@ -108,6 +108,7 @@ INSTALLED_APPS = [
     "protect.apps.ProtectConfig",
     "upya_sync.apps.UpyaSyncConfig",
     "momentum.apps.MomentumConfig",
+    "paytrigger.apps.PayTriggerConfig",
 ]
 
 MIDDLEWARE = [
@@ -521,9 +522,21 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "TengaSale Support <su
 ADMIN_ALERT_EMAIL = os.environ.get("ADMIN_ALERT_EMAIL", "admin@tengasale.com")
 
 # ── Device Telemetry (Connectivity Intelligence) ──────────────────────────────
-# PayTrigger MDM telemetry
+# PayTrigger (Transsion phone locking). Partner API document of 18 May 2026; see paytrigger/.
+# The key is only ever read from the environment. Every switch below is off until set.
 PAYTRIGGER_API_KEY = os.environ.get("PAYTRIGGER_API_KEY", "")
+# Blank means the documented address for markets outside India.
 PAYTRIGGER_BASE_URL = os.environ.get("PAYTRIGGER_BASE_URL", "")
+# Reads (status, licences, reconciliation) and verified callbacks.
+PAYTRIGGER_ENABLED = _env_bool("PAYTRIGGER_ENABLED", "false")
+# Anything that changes a customer's phone. Off: commands are held and listed, never sent.
+PAYTRIGGER_LIVE_COMMANDS = _env_bool("PAYTRIGGER_LIVE_COMMANDS", "false")
+# Comma-separated IMEIs of test phones that may receive commands while live commands are off.
+PAYTRIGGER_TEST_IMEIS = os.environ.get("PAYTRIGGER_TEST_IMEIS", "")
+# Pass Upya payments and payoffs on to PayTrigger (held unless commands are allowed).
+PAYTRIGGER_REPAYMENT_SYNC = _env_bool("PAYTRIGGER_REPAYMENT_SYNC", "false")
+PAYTRIGGER_CURRENCY = os.environ.get("PAYTRIGGER_CURRENCY", "MWK")
+PAYTRIGGER_TIMEOUT_SECONDS = int(os.environ.get("PAYTRIGGER_TIMEOUT_SECONDS", "20"))
 
 # Upya MDM telemetry
 UPYA_API_KEY = os.environ.get("UPYA_API_KEY", "")
