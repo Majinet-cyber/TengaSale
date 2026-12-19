@@ -1,0 +1,30 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}Contracts · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="contracts">
+  <header class="tq-head"><div><h1>Contracts</h1><p class="tq-sub">{% if fresh.last_success %}From Upya, {{ fresh.last_success.finished_at|naturaltime }}{% else %}Nothing has been copied from Upya yet{% endif %}{% if cover.waiting %} · <a href="{% url 'upya_review' %}">{{ cover.waiting }} to review</a>{% endif %}</p></div>
+    <span class="tq-actions"><a class="tq-btn tq-btn--quiet" href="{% url 'hq_portfolio_export_csv' %}?show={{ show }}">CSV</a><a class="tq-btn tq-btn--quiet" href="{% url 'hq_portfolio_investor_report' %}">Report</a></span></header>
+  {% if fresh.is_stale and fresh.last_success %}<p class="tq-msg tq-msg--warning">These figures may be out of date. <a href="{% url 'upya_health' %}">See the connection</a></p>{% endif %}
+  {% if cover.real %}<div class="tq-figs">
+    <div class="tq-fig tq-fig--accent"><span>Still owed</span><strong>MWK {{ now.outstanding|floatformat:0|intcomma }}</strong></div>
+    <div class="tq-fig"><span>Open contracts</span><strong>{{ now.open_contracts }}</strong></div>
+    <div class="tq-fig"><span>Missing now</span><strong>MWK {{ quality.missing|floatformat:0|intcomma }}</strong></div>
+    <div class="tq-fig"><span>Contracts behind</span><strong>{{ quality.behind }}</strong></div></div>
+  {% elif cover.all %}<p class="tq-msg">No totals yet. <a href="{% url 'upya_review' %}">Mark the real contracts</a> and they will be counted here.</p>{% endif %}
+  <form method="get" class="tq-search" role="search"><input type="hidden" name="show" value="{{ show }}"><label class="visually-hidden" for="cq">Search contracts</label>
+    <input id="cq" type="search" name="q" value="{{ query }}" placeholder="Name, phone number, contract or IMEI"><button class="tq-btn">Search</button></form>
+  <nav class="tq-pills" aria-label="Filter">{% for key, label in filters %}<a href="?show={{ key }}" {% if key == show %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <div class="tq-list">
+    {% for c in page %}<a class="tq-row" href="{% url 'upya_contract' c.contract_number %}">
+      <span class="tq-row__main"><strong>{{ c.client_name|default:"No name" }}</strong><span>{{ c.contract_number }} · {{ c.product_name|default:"No phone" }}{% if c.deal_name %} · {{ c.deal_name }}{% endif %}</span>
+        {% if c.late.days %}<span class="tq-err">MWK {{ c.late.missing|floatformat:0|intcomma }} missing, {{ c.late.days }} day{{ c.late.days|pluralize }} behind</span>{% endif %}</span>
+      <span class="tq-row__side"><span class="tq-amount">MWK {{ c.remaining_debt|default:0|floatformat:0|intcomma }}</span><span class="tq-tag tq-tag--{{ c.tone }}">{{ c.state }}</span></span></a>
+    {% empty %}<p class="tq-row tq-muted">{% if not cover.all %}No contracts have been copied from Upya yet.{% elif query %}No contract matches.{% else %}None.{% endif %}</p>{% endfor %}
+  </div>
+  {% if page.has_other_pages %}<nav class="tq-pager" aria-label="Pages">{% if page.has_previous %}<a class="tq-btn tq-btn--quiet" href="?show={{ show }}&q={{ query|urlencode }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="tq-btn tq-btn--quiet" href="?show={{ show }}&q={{ query|urlencode }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

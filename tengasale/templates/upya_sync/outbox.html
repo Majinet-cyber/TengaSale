@@ -2,7 +2,7 @@
 {% load static humanize %}
 
 {% block page_title %}Contracts to Upya · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.5.0">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
 
 {% block content %}
 <div class="tq" data-testid="upya-transfers">
@@ -29,7 +29,7 @@
   {% endif %}
 
   <section aria-labelledby="sendTitle"><h2 id="sendTitle">Sent and waiting</h2>
-    <nav class="tq-filters" aria-label="Filter" style="margin:10px 0"><a href="?status=" {% if not status %}aria-current="page"{% endif %}>All</a><a href="?status=attention" {% if status == "attention" %}aria-current="page"{% endif %}>Needs attention</a><a href="?status=pending" {% if status == "pending" %}aria-current="page"{% endif %}>Waiting</a><a href="?status=succeeded" {% if status == "succeeded" %}aria-current="page"{% endif %}>In Upya</a></nav>
+    <nav class="tq-pills" aria-label="Filter" style="margin:10px 0"><a href="?status=" {% if not status %}aria-current="page"{% endif %}>All</a><a href="?status=attention" {% if status == "attention" %}aria-current="page"{% endif %}>Needs attention</a><a href="?status=pending" {% if status == "pending" %}aria-current="page"{% endif %}>Waiting</a><a href="?status=succeeded" {% if status == "succeeded" %}aria-current="page"{% endif %}>In Upya</a></nav>
     <div class="tq-list">
       {% for it in items %}
       <div class="tq-row"><div class="tq-row__main"><strong>{{ it.application.customer_name|default:it.application.application_number }}</strong>

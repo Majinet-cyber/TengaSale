@@ -17,10 +17,10 @@ SECTIONS = [
     ], ("application_detail", "hq_application_detail", "hq_underwriter_performance")),
     ("portfolio", "Portfolio", "bar-chart", [
         ("Contracts", "hq_portfolio", ("portfolio",)),
-        ("From Upya", "upya_portfolio", ("portfolio",)),
+        ("Portfolio figures", "upya_portfolio", ("portfolio",)),
         ("Review contracts", "upya_review", ("portfolio",)),
         ("Reports", "hq_reports", ("analytics",)),
-    ], ("hq_portfolio_investor_report", "hq_sales_analytics")),
+    ], ("hq_portfolio_investor_report", "hq_sales_analytics", "upya_contract")),
     ("finance", "Finance", "wallet2", [
         ("Collections", "hq_payment_collections", ("collections", "payments")),
         ("Reconciliation", "hq_reconciliation", ("payments",)),
@@ -42,6 +42,7 @@ SECTIONS = [
         ("Upya", "upya_health", ("operations",)),
         ("Contracts to Upya", "upya_outbox", ("operations",)),
         ("Phones and deals", "upya_phone_links", ("operations",)),
+        ("PayTrigger", "hq_paytrigger", ("devices", "operations")),
         ("Messages", "hq_communications", ("communications",)),
     ], ("hq_whatsapp_bot", "hq_operational_notices")),
     ("settings", "Settings", "gear", [

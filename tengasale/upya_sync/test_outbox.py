@@ -9,7 +9,7 @@ from applications.models import FinancingApplication
 from deals.models import DeviceBrand, DeviceDeal
 from upya_sync import outbox
 from upya_sync.client import UpyaUnavailable
-from upya_sync.models import UpyaDeal, UpyaOutboxItem
+from upya_sync.models import UpyaDeal, UpyaOfferDeal, UpyaOutboxItem
 
 CONNECTED_WRITES = dict(TENGA_OPERATING_MODE="connected", UPYA_ENABLED=True, ENABLE_UPYA=True,
                         UPYA_WRITES_ENABLED=True)
@@ -55,12 +55,23 @@ class FakeUpya:
         return num
 
 
+def ready_deal(offer, total, deposit, *, term=12, number="DL-SYN-1"):
+    """A deal already created in Upya, read back and checked."""
+    offer.upya_product_reference = offer.upya_product_reference or "P-SYN"
+    offer.save()
+    UpyaDeal.objects.update_or_create(deal_number=number, defaults={
+        "name": "Synthetic", "status": "Active", "total_cost": total, "upfront": deposit, "version": 1})
+    return UpyaOfferDeal.objects.create(offer=offer, term_months=term, pricing_version=offer.pricing_version,
+                                        product_reference=offer.upya_product_reference, total=total, deposit=deposit, recurring=1,
+                                        every_days=30, status="verified", deal_number=number, deal_version=1)
+
+
 class OutboxTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user("ob_m", password="x")
         brand = DeviceBrand.objects.create(name="TECNO")
         self.deal = DeviceDeal.objects.create(brand=brand, model_name="POP 20", specs="4+128",
-                                              cash_price=Decimal("340000"), upya_deal_number="DL-SYN-1")
+                                              cash_price=Decimal("340000"))
         self.app = FinancingApplication.objects.create(
             created_by=user, status="approved", deal=self.deal,
             customer_name="Thoko Phiri", customer_phone="991000001",
@@ -69,8 +80,7 @@ class OutboxTests(TestCase):
         from core.commercial import pricing_from_application
 
         pricing = pricing_from_application(self.app)
-        UpyaDeal.objects.create(deal_number="DL-SYN-1", status="Active", total_cost=pricing["contract_total"],
-                                upfront=pricing["deposit_required"])
+        ready_deal(self.deal, pricing["contract_total"], pricing["deposit_required"], term=self.app.term_months or 12)
         self.fake = FakeUpya()
 
     def run_all(self, rounds=4):
@@ -111,8 +121,7 @@ class OutboxTests(TestCase):
 
     @override_settings(**CONNECTED_WRITES)
     def test_unmapped_deal_is_held_not_guessed(self):
-        self.deal.upya_deal_number = ""
-        self.deal.save()
+        UpyaOfferDeal.objects.all().delete()
         outbox.enqueue_onboarding(self.app)
         self.run_all()
         item = UpyaOutboxItem.objects.get(operation="create_contract")

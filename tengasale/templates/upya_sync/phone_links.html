@@ -1,26 +1,39 @@
 {% extends "base/base.html" %}
 {% load static humanize %}
 
-{% block page_title %}Phones and Upya deals · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.5.0">{% endblock %}
+{% block page_title %}Phones and deals · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
 
 {% block content %}
 <div class="tq" data-testid="upya-phone-links">
-  <header class="tq-head"><div><h1>Phones and Upya deals</h1><p class="tq-sub">Contracts are sent only when the total and deposit are the same in both</p></div>
-    <form method="post" data-single-submit>{% csrf_token %}<button class="tq-btn" name="do" value="refresh" {% if not check.ok %}disabled{% endif %}><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Get Upya deals</button></form></header>
+  <header class="tq-head"><div><h1>Phones and deals</h1><p class="tq-sub">Every plan needs an Upya deal with the same price before contracts can be sent</p></div>
+    <form method="post" data-single-submit>{% csrf_token %}<button class="tq-btn tq-btn--quiet" name="do" value="refresh" {% if not check.ok %}disabled{% endif %}><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Read Upya again</button></form></header>
   {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
-  {% if not check.ok %}<p class="tq-msg tq-msg--warning">Upya has not accepted Tenga's login yet, so its deals cannot be read. <a href="{% url 'upya_health' %}">See the connection</a></p>
-  {% elif not deals %}<p class="tq-msg">No Upya deals have been read yet.</p>{% endif %}
+  {% if not check.ok %}<p class="tq-msg tq-msg--warning">Upya has not accepted Tenga's login yet, so its phones cannot be read. <a href="{% url 'upya_health' %}">See the connection</a></p>
+  {% elif not products %}<p class="tq-msg">No Upya phones have been read yet.</p>
+  {% elif not can_create %}<p class="tq-msg">You can match phones now. Creating deals is switched off on the server (UPYA_DEALS_ENABLED).</p>{% endif %}
 
-  <div class="tq-list">
-    {% for row in rows %}
-    <form method="post" class="tq-row tq-match">{% csrf_token %}<input type="hidden" name="offer_id" value="{{ row.offer.pk }}">
-      <div class="tq-row__main"><strong>{{ row.offer }}</strong><span>MWK {{ row.total|floatformat:0|intcomma }} total · MWK {{ row.deposit|floatformat:0|intcomma }} deposit</span>
-        {% if row.problem %}<span class="tq-err">{{ row.problem }}</span>{% elif row.offer.upya_deal_number %}<span>Same total and deposit as Upya</span>{% endif %}</div>
-      <label><span class="visually-hidden">Upya deal for {{ row.offer }}</span><select name="deal_number" {% if not deals %}disabled{% endif %}><option value="">No Upya deal</option>
-        {% for d in deals %}<option value="{{ d.deal_number }}" {% if d.deal_number == row.offer.upya_deal_number %}selected{% endif %}>{{ d.name|default:d.deal_number }} · {{ d.total_cost|floatformat:0|intcomma }}</option>{% endfor %}</select></label>
-      <button class="tq-btn tq-btn--quiet" name="do" value="save" {% if not deals %}disabled{% endif %}>Save</button></form>
-    {% empty %}<p class="tq-row tq-muted">No phones on sale yet.</p>{% endfor %}
-  </div>
+  {% for row in rows %}
+  <section class="tq-phone" aria-labelledby="phone{{ row.offer.pk }}">
+    <form method="post" class="tq-phone__head">{% csrf_token %}<input type="hidden" name="offer_id" value="{{ row.offer.pk }}">
+      <h2 id="phone{{ row.offer.pk }}">{{ row.offer.display_name }} <span>{{ row.offer.spec_label }}</span></h2>
+      <label>Phone in Upya<select name="product_reference" {% if not products %}disabled{% endif %}><option value="">Choose</option>
+        {% for p in products %}<option value="{{ p.number }}" {% if p.number == row.offer.upya_product_reference %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
+      <button class="tq-btn tq-btn--quiet" name="do" value="phone" {% if not products %}disabled{% endif %}>Save</button></form>
+    <div class="tq-list">
+      {% for plan in row.plans %}
+      <div class="tq-row tq-plan"><div class="tq-row__main"><strong>{{ plan.quote.term_months }} months</strong>
+          <span>MWK {{ plan.terms.total|floatformat:0|intcomma }} total · MWK {{ plan.terms.deposit|floatformat:0|intcomma }} deposit · MWK {{ plan.terms.recurring|floatformat:0|intcomma }} every {{ plan.terms.every_days }} days</span>
+          {% if plan.deal.status == "verified" %}<span>Upya deal {{ plan.deal.deal_number }}, checked {{ plan.deal.verified_at|date:"j M Y, H:i" }}</span>
+          {% elif plan.deal.last_error %}<span class="tq-err">{{ plan.deal.last_error }}</span>
+          {% elif plan.problems %}<span>{{ plan.problems.0 }}</span>{% endif %}</div>
+        {% if plan.deal.status == "verified" %}<span class="tq-tag tq-tag--paid">Ready</span>
+        {% else %}<form method="post" data-single-submit>{% csrf_token %}<input type="hidden" name="offer_id" value="{{ row.offer.pk }}"><input type="hidden" name="term" value="{{ plan.quote.term_months }}">
+          {% if row.existing and not plan.problems %}<label><span class="visually-hidden">Existing Upya deal for {{ plan.quote.term_months }} months</span><select name="deal_number"><option value="">Existing deal</option>{% for d in row.existing %}<option value="{{ d.deal_number }}">{{ d.name|default:d.deal_number }} · {{ d.total_cost|floatformat:0|intcomma }}</option>{% endfor %}</select></label><button class="tq-btn tq-btn--quiet" name="do" value="adopt">Use it</button>{% endif %}
+          <button class="tq-btn" name="do" value="create" {% if plan.problems or not can_create %}disabled{% endif %}>{% if plan.deal %}Check{% else %}Create in Upya{% endif %}</button></form>{% endif %}</div>
+      {% endfor %}
+    </div>
+  </section>
+  {% empty %}<p class="tq-msg">No phones on sale yet.</p>{% endfor %}
 </div>
 {% endblock %}

@@ -33,6 +33,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
         if options["clear"] and not dry_run:
+            from core.demo_guard import refuse_on_live_server
+
+            refuse_on_live_server("--clear deletes every place name")
             # The pre-existing opt-in reset is never part of deployment.
             Region.objects.all().delete()
         aliases = {"Mzuzu City": "Mzuzu", "Nkhata Bay": "Nkhatabay"}

@@ -313,6 +313,42 @@ class UpyaDeal(models.Model):
         return f"{self.deal_number} {self.name}"
 
 
+class UpyaOfferDeal(models.Model):
+    """The fixed-price Upya deal for one phone, plan length and price version. Used only once VERIFIED."""
+
+    DRAFT, SENDING, CHECKING = "draft", "sending", "checking"
+    VERIFIED, DIFFERENT, FAILED = "verified", "different", "failed"
+    STATUS_CHOICES = [(DRAFT, "Not in Upya"), (SENDING, "Sending"), (CHECKING, "Needs checking"), (VERIFIED, "Ready"),
+                      (DIFFERENT, "Different in Upya"), (FAILED, "Refused by Upya")]
+
+    offer = models.ForeignKey("deals.DeviceDeal", on_delete=models.PROTECT, related_name="upya_deals")
+    term_months = models.PositiveIntegerField()
+    pricing_version = models.PositiveIntegerField()
+    product_reference = models.CharField(max_length=80)
+    total = models.DecimalField(max_digits=14, decimal_places=2)
+    deposit = models.DecimalField(max_digits=14, decimal_places=2)
+    recurring = models.DecimalField(max_digits=14, decimal_places=2)
+    every_days = models.PositiveIntegerField()
+    upfront_days = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=DRAFT, db_index=True)
+    deal_number = models.CharField(max_length=60, blank=True)
+    deal_version = models.IntegerField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True, help_text="Safe summary only")
+    last_request_id = models.CharField(max_length=80, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["offer", "term_months"]
+        constraints = [models.UniqueConstraint(fields=["offer", "term_months", "pricing_version", "product_reference"],
+                                               name="upya_offer_deal_once")]
+
+    def __str__(self):
+        return f"{self.offer_id}/{self.term_months}m v{self.pricing_version} [{self.status}]"
+
+
 class UpyaConnectionCheck(models.Model):
     """What Upya actually answered when Tenga asked it to count each kind of record.
 

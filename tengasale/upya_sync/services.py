@@ -282,6 +282,13 @@ def _copy_supporting(run, client, counts) -> None:
             logger.exception("upya_supporting_copy_failed collection=%s", name)
 
 
+def refresh_products() -> int:
+    """Read Upya's phone list now."""
+    client = UpyaManageClient()
+    _replace_all(client, "products", lambda r: _record("products", r), UpyaRecord, ["kind", "number"], {"kind": "products"})
+    return UpyaRecord.objects.filter(kind="products").count()
+
+
 def _mark_missing(model, run) -> int:
     """A complete read did not return these. They stop counting but are kept, with the date, for the record."""
     return model.objects.filter(synced_at__lt=run.started_at, missing_since__isnull=True).update(missing_since=timezone.now())

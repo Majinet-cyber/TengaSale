@@ -320,6 +320,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        from core.demo_guard import refuse_on_live_server
+
+        refuse_on_live_server()
         quiet = options["quiet"]
 
         if options["clear"]:

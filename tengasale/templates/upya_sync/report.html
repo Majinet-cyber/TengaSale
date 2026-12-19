@@ -1,0 +1,28 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}Portfolio report · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
+
+{% block content %}
+<div class="tq tq-report" data-testid="portfolio-report">
+  <header class="tq-head"><div><h1>Portfolio report</h1><p class="tq-sub">{% now "j F Y" %} · {% if fresh.last_success %}From Upya, {{ fresh.last_success.finished_at|naturaltime }}{% else %}Nothing has been copied from Upya yet{% endif %}</p></div>
+    <span class="tq-actions tq-noprint"><button type="button" class="tq-btn" onclick="print()">Print or save PDF</button></span></header>
+  {% if not cover.real %}<p class="tq-msg tq-msg--warning">No figures yet. HQ must first mark which Upya contracts are real.</p>{% else %}
+  {% if cover.waiting %}<p class="tq-msg tq-msg--warning">Partial: {{ cover.waiting }} contract{{ cover.waiting|pluralize }} not reviewed and not counted.</p>{% endif %}
+  <div class="tq-figs">
+    <div class="tq-fig tq-fig--accent"><span>Still owed by customers</span><strong>MWK {{ now.outstanding|floatformat:0|intcomma }}</strong>{% if growth.percent is not None and growth %}<span>{% if growth.difference >= 0 %}Up{% else %}Down{% endif %} {{ growth.percent }}% since {{ growth.day|date:"j M" }}</span>{% endif %}</div>
+    <div class="tq-fig"><span>Collected so far</span><strong>MWK {{ now.collected|floatformat:0|intcomma }}</strong></div>
+    <div class="tq-fig"><span>Contracts signed, full price</span><strong>MWK {{ now.originated|floatformat:0|intcomma }}</strong></div>
+    <div class="tq-fig"><span>Open contracts</span><strong>{{ now.open_contracts }}</strong></div></div>
+  <section class="tq-card"><h2>How customers are paying</h2>
+    <table class="tq-table"><thead><tr><th scope="col">Oldest missed payment</th><th scope="col">Contracts</th><th scope="col">Still owed</th><th scope="col">Share</th></tr></thead>
+      <tbody>{% for r in quality.rows %}<tr><th scope="row">{{ r.label }}</th><td>{{ r.contracts }}</td><td>MWK {{ r.debt|floatformat:0|intcomma }}</td><td>{% if r.share is not None %}{{ r.share }}%{% endif %}</td></tr>{% endfor %}</tbody></table></section>
+  <section class="tq-card"><h2>Collected each month</h2>
+    <ul class="tq-bars">{% for m in months %}<li><span>{{ m.month|date:"M Y" }}</span><span class="tq-bar" aria-hidden="true"><i style="width:{{ m.width }}%"></i></span><strong>MWK {{ m.total|floatformat:0|intcomma }}</strong></li>{% endfor %}</ul></section>
+  <section class="tq-card"><h2>What the figures mean</h2><dl class="tq-facts tq-facts--wide">
+    <div><dt>Still owed</dt><dd>{{ definitions.outstanding }}</dd></div><div><dt>Collected</dt><dd>{{ definitions.collected }}</dd></div><div><dt>Full price</dt><dd>{{ definitions.originated }}</dd></div>
+    {% if differences %}<div><dt>Being checked</dt><dd>{{ differences }} contract{{ differences|pluralize }} where Upya's total paid and its payment list do not agree.</dd></div>{% endif %}</dl></section>
+  {% endif %}
+</div>
+{% endblock %}

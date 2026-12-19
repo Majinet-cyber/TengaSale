@@ -1,0 +1,30 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}Devices · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="devices">
+  <header class="tq-head"><div><h1>Devices</h1><p class="tq-sub">{% if fresh.last_success %}From Upya, {{ fresh.last_success.finished_at|naturaltime }}{% else %}Nothing has been copied from Upya yet{% endif %}</p></div>
+    <span class="tq-actions"><a class="tq-btn tq-btn--quiet" href="?show={{ show }}&search={{ query|urlencode }}&export=csv">CSV</a><a class="tq-btn tq-btn--quiet" href="?show={{ show }}&search={{ query|urlencode }}&export=pdf">PDF</a></span></header>
+  {% if msg %}<p class="tq-msg tq-msg--{{ msg_type }}" role="status">{{ msg }}</p>{% endif %}
+  <div class="tq-figs">
+    <div class="tq-fig tq-fig--accent"><span>With customers</span><strong>{{ count.customer }}</strong></div>
+    <div class="tq-fig"><span>In stock</span><strong>{{ count.stock }}</strong></div>
+    <div class="tq-fig"><span>Locked</span><strong>{{ count.locked }}</strong></div>
+    <div class="tq-fig"><span>PayTrigger</span><strong class="tq-fig__text">{{ paytrigger.text }}</strong><a href="{% url 'hq_paytrigger' %}">Set up</a></div></div>
+  {% if count.test %}<p class="tq-muted">{{ count.test }} phone{{ count.test|pluralize }} on test contracts not counted.</p>{% endif %}
+  {% if waiting %}<p class="tq-msg"><a href="{% url 'upya_outbox' %}">{{ waiting }} contract{{ waiting|pluralize }} waiting to reach Upya</a></p>{% endif %}
+  <form method="get" class="tq-search" role="search"><input type="hidden" name="show" value="{{ show }}"><label class="visually-hidden" for="dq">Search phones</label>
+    <input id="dq" type="search" name="search" value="{{ query }}" placeholder="IMEI, phone, customer or contract"><button class="tq-btn">Search</button></form>
+  <nav class="tq-pills" aria-label="Filter">{% for key, label in filters %}<a href="?show={{ key }}" {% if key == show %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <div class="tq-list">
+    {% for a in rows %}{% if a.contract %}<a class="tq-row" href="{% url 'upya_contract' a.contract_number %}">{% else %}<div class="tq-row">{% endif %}
+      <span class="tq-row__main"><strong>{{ a.model }}</strong><span>IMEI {{ a.serial_number }}</span>{% if a.contract %}<span>{{ a.contract.client_name|default:a.contract_number }}</span>{% endif %}</span>
+      <span class="tq-row__side"><span class="tq-tag tq-tag--{{ a.tone }}">{{ a.state }}</span>{% if a.is_test %}<span class="tq-tag">Test</span>{% endif %}</span>
+    {% if a.contract %}</a>{% else %}</div>{% endif %}
+    {% empty %}<p class="tq-row tq-muted">{% if query or show %}No phone matches.{% else %}No phones have been copied from Upya yet.{% endif %}</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

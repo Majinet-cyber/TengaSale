@@ -18,7 +18,7 @@ from deals.models import DeviceBrand, DeviceDeal
 from upya_sync import linking, outbox
 from upya_sync.client import Page, UpyaUnavailable
 from upya_sync.models import UpyaAsset, UpyaContract, UpyaDeal, UpyaOutboxItem
-from upya_sync.test_outbox import CONNECTED_WRITES, FakeUpya
+from upya_sync.test_outbox import CONNECTED_WRITES, FakeUpya, ready_deal
 
 LOGIN = dict(UPYA_MANAGE_USERNAME="qa@example.invalid", UPYA_MANAGE_PASSWORD="synthetic")
 
@@ -66,13 +66,12 @@ class TermsTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user("link_m", password="x")
         self.offer = DeviceDeal.objects.create(brand=DeviceBrand.objects.create(name="TECNO"), model_name="POP 20", specs="4+128",
-                                               cash_price=Decimal("340000"), upya_deal_number="DL-SYN-1")
+                                               cash_price=Decimal("340000"))
         self.app = FinancingApplication.objects.create(
             created_by=user, status="approved", review_status="approved", deal=self.offer, customer_name="Thoko Phiri",
             customer_phone="991000001", calculated_total_loan=Decimal("850000"), calculated_deposit_amount=Decimal("110500"),
             selected_cash_price=Decimal("340000"), calculated_daily_payment=Decimal("2330"), calculated_monthly_payment=Decimal("70800"))
-        self.deal = UpyaDeal.objects.create(deal_number="DL-SYN-1", name="Pop 20", status="Active",
-                                            total_cost=Decimal("850000"), upfront=Decimal("110500"))
+        ready_deal(self.offer, Decimal("850000"), Decimal("110500"), term=self.app.term_months or 12)
 
     def test_same_money_may_be_sent(self):
         self.assertEqual(linking.terms_problem(self.app), "")
@@ -190,25 +189,3 @@ class HQPagesTests(TestCase):
         self.assertContains(r, "Not sending")
         self.assertContains(r, "Upya accepts Tenga&#x27;s login")
         self.assertContains(self.client.get(reverse("upya_phone_links")), "has not accepted")
-
-    def test_only_a_deal_read_from_upya_can_be_matched(self):
-        offer = DeviceDeal.objects.create(brand=DeviceBrand.objects.create(name="itel"), model_name="A1", specs="2+32",
-                                          cash_price=Decimal("100000"))
-        for number, expected in (("MADE-UP", ""), ("D-OK", "D-OK")):
-            UpyaDeal.objects.get_or_create(deal_number="D-OK")
-            self.client.post(reverse("upya_phone_links"), {"do": "save", "offer_id": offer.pk, "deal_number": number})
-            offer.refresh_from_db()
-            self.assertEqual(offer.upya_deal_number, expected)
-
-    def test_rows_say_whether_the_money_agrees(self):
-        from core.commercial import contract_total_from_cash, deposit_from_total
-
-        offer = DeviceDeal.objects.create(brand=DeviceBrand.objects.create(name="itel"), model_name="A1", specs="2+32",
-                                          cash_price=Decimal("100000"), upya_deal_number="D-1")
-        total = contract_total_from_cash(offer.cash_price, offer.loan_multiplier)
-        deal = UpyaDeal.objects.create(deal_number="D-1", name="itel A1", total_cost=total,
-                                       upfront=deposit_from_total(total, offer.deposit_percent))
-        self.assertContains(self.client.get(reverse("upya_phone_links")), "Same total and deposit as Upya")
-        deal.total_cost += 5000
-        deal.save()
-        self.assertContains(self.client.get(reverse("upya_phone_links")), "Differs: total MWK")

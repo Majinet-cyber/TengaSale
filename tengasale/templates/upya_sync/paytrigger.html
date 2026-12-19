@@ -1,0 +1,21 @@
+{% extends "base/base.html" %}
+{% load static humanize %}
+
+{% block page_title %}PayTrigger · Tenga HQ{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
+
+{% block content %}
+<div class="tq" data-testid="paytrigger">
+  <header class="tq-head"><div><h1>PayTrigger</h1><p class="tq-sub">Phone locking for Tecno, Infinix and itel</p></div><span class="tq-tag tq-tag--pending">{{ state.text }}</span></header>
+  <p class="tq-msg">Tenga cannot lock or unlock a phone yet. Upya keeps controlling customers' phones.</p>
+  <section class="tq-card"><h2>Callback address</h2>
+    <p class="tq-plain">In PayTrigger, open Developer Management, then Customize IP. Paste this after https:// and press <strong>Test callback URL</strong>.</p>
+    <div class="tq-copy"><code id="ptUrl">{{ callback }}</code><button type="button" class="tq-btn tq-btn--quiet" data-copy="ptUrl">Copy</button></div></section>
+  <ol class="tq-list tq-steps">
+    {% for s in steps %}<li class="tq-row"><span class="tq-row__main"><strong>{{ s.title }}</strong><span>{{ s.text }}</span></span><span class="tq-tag tq-tag--{% if s.done %}paid{% else %}pending{% endif %}">{% if s.done %}Done{% else %}Waiting{% endif %}</span></li>{% endfor %}</ol>
+  {% if state.heard %}<section class="tq-card"><h2>Last call received</h2><dl class="tq-facts"><div><dt>When</dt><dd>{{ state.heard.created_at|date:"j M Y, H:i" }}</dd></div>
+    <div><dt>Fields sent</dt><dd>{{ state.heard.detail.payload_keys|join:", "|default:"None" }}</dd></div><div><dt>Headers sent</dt><dd>{{ state.heard.detail.header_names|join:", " }}</dd></div></dl>
+    <p class="tq-muted">Names only. The sender is not proven, so nothing is changed by this call.</p></section>{% endif %}
+</div>
+<script>document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent).then(function(){b.textContent='Copied'})})});</script>
+{% endblock %}

@@ -99,14 +99,7 @@
     <label class="dm-label" for="device_serial_number">Serial number <span style="font-weight:400;color:#465970">(optional)</span></label>
     <input class="dm-input" style="font-family:inherit;letter-spacing:0;font-size:16px" id="device_serial_number" name="device_serial_number" autocomplete="off" maxlength="80">
 
-    <label class="dm-label" for="locking_provider">Locking provider</label>
-    <select class="dm-input" id="locking_provider" name="locking_provider">
-      <option value="">Choose</option>
-      <option value="TengaSale PayGo" {% if form_locking_provider == "TengaSale PayGo" or app.locking_provider == "TengaSale PayGo" %}selected{% endif %}>TengaSale PayGo</option>
-      <option value="M-KOPA" {% if form_locking_provider == "M-KOPA" or app.locking_provider == "M-KOPA" %}selected{% endif %}>M-KOPA</option>
-      <option value="Knox Guard" {% if form_locking_provider == "Knox Guard" or app.locking_provider == "Knox Guard" %}selected{% endif %}>Knox Guard</option>
-      <option value="Manual Lock" {% if form_locking_provider == "Manual Lock" or app.locking_provider == "Manual Lock" %}selected{% endif %}>Manual Lock</option>
-    </select>
+    <input type="hidden" name="locking_provider" value="PayTrigger">
 
     <label class="dm-label" for="locking_confirmation_status">Lock status</label>
     <select class="dm-input" id="locking_confirmation_status" name="locking_confirmation_status">

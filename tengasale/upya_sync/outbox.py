@@ -176,9 +176,13 @@ def _hold(item, reason, wait=timedelta(hours=1)) -> str:
 
 def _contract_payload(app, client_number) -> dict:
     payload = {"clientNumber": client_number, "externalId": external_id_for(app), "origin": "Tenga"}
-    deal_number = getattr(getattr(app, "deal", None), "upya_deal_number", "") or ""
-    if deal_number:
-        payload["dealNumber"] = deal_number
+    from .publishing import deal_for
+
+    ready = deal_for(app)
+    if ready:
+        payload["dealNumber"] = ready.deal_number
+        if ready.deal_version:
+            payload["dealVersion"] = ready.deal_version  # the exact terms that were checked
     return payload
 
 
@@ -231,8 +235,8 @@ def process(item, writer) -> str:
             return item.status
         payload = _contract_payload(app, client_item.remote_ref)
         if "dealNumber" not in payload:
-            # Upya requires a deal; we never guess one. HQ maps the deal, then it resumes.
-            return _hold(item, "This phone deal has no Upya deal number yet")
+            # Upya requires a deal; we never guess one. HQ prepares it, then this resumes.
+            return _hold(item, "This phone and plan has no checked Upya deal yet")
         ext = external_id_for(app)
         try:
             number = writer.find_contract_by_external_id(ext)

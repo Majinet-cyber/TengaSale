@@ -20,6 +20,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        from core.demo_guard import refuse_on_live_server
+
+        refuse_on_live_server()
         from django.conf import settings
         from device_lock.models import DeviceLockProfile, DeviceLockEvent
         from services.device_lock.service import (

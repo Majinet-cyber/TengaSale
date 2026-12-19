@@ -76,11 +76,6 @@ from financing.models import Device, DeviceCommand, FinancingContract, PaymentRe
 from merchants.models import Merchant
 from rewards.models import SpinWallet
 from .export_utils import dated_filename, export_pdf_response
-from .portfolio_services import (
-    calculate_portfolio_kpis,
-    portfolio_chart_data,
-    portfolio_rows,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -1711,7 +1706,8 @@ def hq_deals(request):
                 deal.is_active = "is_active" in request.POST
                 deal.is_featured = "is_featured" in request.POST
                 deal.stock_status = request.POST.get("stock_status", deal.stock_status)
-                deal.lock_provider = request.POST.get("lock_provider", deal.lock_provider)
+                # An older provider name is history: an empty choice does not erase it.
+                deal.lock_provider = request.POST.get("lock_provider") or deal.lock_provider
                 deal.country = request.POST.get("country", deal.country).strip() or "MW"
                 deal.notes = request.POST.get("notes", deal.notes).strip()
                 deal.full_clean()
@@ -3063,19 +3059,7 @@ def hq_devices(request):
         contract_id = request.POST.get("contract_id")
         try:
             contract = PaymentContract.objects.get(pk=contract_id)
-            if action == "enroll_device":
-                contract.device_enrollment_status = PaymentContract.ENROLLMENT_PENDING
-                contract.save(update_fields=["device_enrollment_status", "updated_at"])
-                AuditLog.objects.create(
-                    user=request.user,
-                    action="hq_device_enroll",
-                    object_type="PaymentContract",
-                    object_id=str(contract.pk),
-                    detail={"contract": contract.contract_number},
-                )
-                msg = f"Enrollment initiated for {contract.contract_number}."
-                msg_type = "success"
-            elif action == "lock_device":
+            if action == "lock_device":
                 AuditLog.objects.create(
                     user=request.user,
                     action="hq_device_lock_request_blocked",
@@ -3134,105 +3118,9 @@ def hq_devices(request):
             msg = "That action couldn't be completed. Check the device list and try again."
             msg_type = "error"
 
-    # Filters
-    enroll_filter = request.GET.get("enrollment", "")
-    lock_filter = request.GET.get("lock", "")
-    search = request.GET.get("search", "").strip()
-    provider_filter = request.GET.get("provider", "")
+    from upya_sync.registers import device_list
 
-    devices_qs = PaymentContract.objects.order_by("-created_at")
-    if enroll_filter:
-        devices_qs = devices_qs.filter(device_enrollment_status=enroll_filter)
-    if lock_filter:
-        devices_qs = devices_qs.filter(device_lock_status=lock_filter)
-    if provider_filter:
-        devices_qs = devices_qs.filter(device_lock_provider=provider_filter)
-    if search:
-        devices_qs = devices_qs.filter(
-            Q(contract_number__icontains=search)
-            | Q(payg_number__icontains=search)
-            | Q(customer_name__icontains=search)
-            | Q(customer_phone__icontains=search)
-            | Q(device_model__icontains=search)
-            | Q(imei_number__icontains=search)
-            | Q(source_application__contract__contract_number__icontains=search)
-        )
-
-    export = request.GET.get("export", "")
-    if export in {"csv", "pdf"}:
-        export_devices = list(devices_qs[:1000])
-        if export == "csv":
-            response = HttpResponse(content_type="text/csv")
-            response["Content-Disposition"] = f'attachment; filename="{dated_filename("devices", "csv")}"'
-            writer = csv.writer(response)
-            writer.writerow([
-                "Contract", "Customer", "Phone", "Device", "IMEI",
-                "Enrollment", "Lock Status", "Provider", "Last Sync", "Last Error",
-            ])
-            for device in export_devices:
-                writer.writerow([
-                    device.contract_number,
-                    device.customer_name,
-                    device.customer_phone,
-                    device.device_model,
-                    device.imei_number,
-                    device.device_enrollment_status,
-                    device.device_lock_status,
-                    device.device_lock_provider,
-                    device.last_lock_sync_at.isoformat() if device.last_lock_sync_at else "",
-                    device.last_lock_error,
-                ])
-            return response
-        rows = [
-            [
-                device.contract_number,
-                device.customer_name,
-                device.device_model,
-                device.imei_number,
-                device.device_enrollment_status,
-                device.device_lock_status,
-                device.device_lock_provider,
-                device.last_lock_sync_at.strftime("%Y-%m-%d %H:%M") if device.last_lock_sync_at else "Never",
-            ]
-            for device in export_devices
-        ]
-        return export_pdf_response(
-            "Devices and Locking Register",
-            ["Contract", "Customer", "Device", "IMEI", "Enrollment", "Lock", "Provider", "Last sync"],
-            rows,
-            filename=dated_filename("devices-locking", "pdf"),
-            filters=[("Enrollment", enroll_filter), ("Lock", lock_filter), ("Provider", provider_filter), ("Search", search)],
-            summary=[("Records", len(export_devices))],
-            landscape=True,
-        )
-
-    # Summary counts
-    total_enrolled = PaymentContract.objects.filter(
-        device_enrollment_status=PaymentContract.ENROLLMENT_ENROLLED
-    ).count()
-    total_pending = PaymentContract.objects.filter(
-        device_enrollment_status=PaymentContract.ENROLLMENT_PENDING
-    ).count()
-    total_failed = PaymentContract.objects.filter(
-        device_enrollment_status=PaymentContract.ENROLLMENT_FAILED
-    ).count()
-    total_locked = PaymentContract.objects.filter(
-        device_lock_status=PaymentContract.LOCK_STATUS_LOCKED
-    ).count()
-
-    return render(request, "dashboard/hq_devices.html", {
-        "devices": devices_qs[:100],
-        "enroll_filter": enroll_filter,
-        "lock_filter": lock_filter,
-        "search": search,
-        "provider_filter": provider_filter,
-        "total_enrolled": total_enrolled,
-        "total_pending": total_pending,
-        "total_failed": total_failed,
-        "total_locked": total_locked,
-        "msg": msg,
-        "msg_type": msg_type,
-    })
+    return device_list(request, msg, msg_type)
 
 
 @hq_required
@@ -3488,125 +3376,31 @@ def hq_repossession_resale(request):
 
 @hq_required
 def hq_portfolio(request):
-    from portal.models import PaymentContract
+    """Every contract, read from Upya."""
+    from upya_sync.registers import contract_list
 
-    contracts = PaymentContract.objects.select_related("source_application", "source_application__created_by")
-    query = request.GET.get("q", "").strip()
-    status = request.GET.get("status", "").strip()
-    risk_filter = request.GET.get("risk", "").strip()
-    par_filter = request.GET.get("par", "").strip()
-
-    if status:
-        contracts = contracts.filter(status=status)
-    if query:
-        contracts = contracts.filter(
-            Q(contract_number__icontains=query)
-            | Q(customer_name__icontains=query)
-            | Q(customer_phone__icontains=query)
-            | Q(imei_number__icontains=query)
-            | Q(source_application__created_by__username__icontains=query)
-            | Q(source_application__created_by__first_name__icontains=query)
-            | Q(source_application__created_by__last_name__icontains=query)
-        )
-
-    rows = portfolio_rows(contracts)
-    if risk_filter:
-        rows = [row for row in rows if row["risk"].lower() == risk_filter.lower()]
-    if par_filter:
-        rows = [row for row in rows if row["par"].lower().replace(" ", "_").replace("+", "plus") == par_filter]
-
-    page = Paginator(rows, 25).get_page(request.GET.get("page"))
-    return render(request, "dashboard/hq_portfolio.html", {
-        "kpis": calculate_portfolio_kpis(contracts),
-        "chart_data": portfolio_chart_data(contracts),
-        "rows": page,
-        "query": query,
-        "status": status,
-        "risk_filter": risk_filter,
-        "par_filter": par_filter,
-        "status_choices": PaymentContract.STATUS_CHOICES,
-    })
+    return contract_list(request)
 
 
 @hq_required
 def hq_portfolio_investor_report(request):
-    from portal.models import PaymentContract
+    from upya_sync.registers import report
 
-    contracts = PaymentContract.objects.select_related("source_application", "source_application__created_by")
-    rows = portfolio_rows(contracts)
-    risk_counts = {
-        "Low": sum(1 for row in rows if row["risk"] == "Low"),
-        "Watch": sum(1 for row in rows if row["risk"] == "Watch"),
-        "Medium": sum(1 for row in rows if row["risk"] == "Medium"),
-        "High": sum(1 for row in rows if row["risk"] == "High"),
-    }
-    par_counts = {
-        "current": sum(1 for row in rows if row["par"] == "Current"),
-        "par_1": sum(1 for row in rows if row["par"] == "PAR 1+"),
-        "par_7": sum(1 for row in rows if row["par"] == "PAR 7+"),
-        "par_30": sum(1 for row in rows if row["par"] == "PAR 30+"),
-    }
-    return render(request, "dashboard/hq_portfolio_investor_report.html", {
-        "as_of": timezone.localdate(),
-        "kpis": calculate_portfolio_kpis(contracts),
-        "chart_data": portfolio_chart_data(contracts),
-        "rows": rows[:20],
-        "risk_counts": risk_counts,
-        "par_counts": par_counts,
-        "export_mode": request.GET.get("export") == "pdf",
-    })
+    return report(request)
 
 
 @hq_required
 def hq_portfolio_export_csv(request):
-    rows = portfolio_rows()
-    response = HttpResponse(content_type="text/csv")
-    response["Content-Disposition"] = 'attachment; filename="tengasale-portfolio.csv"'
-    writer = csv.writer(response)
-    writer.writerow([
-        "Contract Number", "Customer Name", "Customer Phone", "Merchant Name",
-        "Underwriter", "Device Model", "IMEI", "Loan Amount", "Deposit",
-        "Total Paid", "Remaining Balance", "Status", "Risk Rating", "PAR",
-        "Recovery Status", "Created At", "Guarantor 1 Name", "Guarantor 1 Phone",
-        "Guarantor 2 Name", "Guarantor 2 Phone", "Guarantor 3 Name", "Guarantor 3 Phone",
-    ])
-    for row in rows:
-        contract = row["contract"]
-        writer.writerow([
-            contract.contract_number, row["customer"], row["phone"], row["merchant"],
-            row["underwriter"], row["device"], row["imei"], row["loan"], row["deposit"],
-            row["paid"], row["balance"], row["status"], row["risk"], row["par"],
-            row["recovery"], row["created"], row["guarantor_1_name"], row["guarantor_1_phone"],
-            row["guarantor_2_name"], row["guarantor_2_phone"], row["guarantor_3_name"],
-            row["guarantor_3_phone"],
-        ])
-    return response
+    from upya_sync.registers import contract_export
+
+    return contract_export(request)
 
 
 @hq_required
 def hq_portfolio_export_excel(request):
-    rows = portfolio_rows()
-    response = HttpResponse(content_type="application/vnd.ms-excel")
-    response["Content-Disposition"] = 'attachment; filename="tengasale-portfolio.xls"'
-    writer = csv.writer(response, delimiter="\t")
-    writer.writerow([
-        "Contract Number", "Customer Name", "Customer Phone", "Merchant Name",
-        "Underwriter", "Device Model", "IMEI", "Loan Amount", "Deposit",
-        "Total Paid", "Remaining Balance", "Status", "Risk Rating", "PAR",
-        "Recovery Status", "Created At", "Guarantor 1 Name", "Guarantor 1 Phone",
-        "Guarantor 2 Name", "Guarantor 2 Phone", "Guarantor 3 Name", "Guarantor 3 Phone",
-    ])
-    for row in rows:
-        contract = row["contract"]
-        writer.writerow([
-            contract.contract_number, row["customer"], row["phone"], row["merchant"],
-            row["underwriter"], row["device"], row["imei"], row["loan"], row["deposit"],
-            row["paid"], row["balance"], row["status"], row["risk"], row["par"],
-            row["recovery"], row["created"], row["guarantor_1_name"], row["guarantor_1_phone"],
-            row["guarantor_2_name"], row["guarantor_2_phone"], row["guarantor_3_name"],
-            row["guarantor_3_phone"],
-        ])
-    return response
+    from upya_sync.registers import contract_export
+
+    return contract_export(request, "xls")
 
 
 @hq_required

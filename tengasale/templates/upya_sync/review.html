@@ -2,13 +2,13 @@
 {% load static ts_filters humanize %}
 
 {% block page_title %}Review contracts · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.5.0">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
 
 {% block content %}
 <div class="tq" data-testid="upya-review">
   <header class="tq-head"><div><h1>Review Upya contracts</h1><p class="tq-sub">Only contracts marked Real count in Tenga's figures. Nothing changes in Upya.</p></div></header>
   {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
-  <nav class="tq-filters" aria-label="Filter">
+  <nav class="tq-pills" aria-label="Filter">
     <a href="?show=waiting" {% if show == "waiting" %}aria-current="page"{% endif %}>To review ({{ cover.waiting }})</a>
     <a href="?show=real" {% if show == "real" %}aria-current="page"{% endif %}>Real ({{ cover.real }})</a>
     <a href="?show=test" {% if show == "test" %}aria-current="page"{% endif %}>Test ({{ cover.test }})</a></nav>

@@ -13,6 +13,9 @@ class Command(BaseCommand):
     help = "Seed initial TengaSale data."
 
     def handle(self, *args, **options):
+        from core.demo_guard import refuse_on_live_server
+
+        refuse_on_live_server()
         self.seed_business_settings()
         self.seed_geography()
         self.seed_deals()

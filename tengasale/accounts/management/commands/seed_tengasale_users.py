@@ -84,6 +84,9 @@ class Command(BaseCommand):
     ]
 
     def handle(self, *args, **options):
+        from core.demo_guard import refuse_on_live_server
+
+        refuse_on_live_server()
         User = get_user_model()
 
         for user_data in self.USERS:

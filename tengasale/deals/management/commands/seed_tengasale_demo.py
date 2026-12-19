@@ -38,6 +38,9 @@ class Command(BaseCommand):
         parser.add_argument("--clear", action="store_true", help="Delete existing demo data before seeding.")
 
     def handle(self, *args, **options):
+        from core.demo_guard import refuse_on_live_server
+
+        refuse_on_live_server()
         if options["clear"]:
             self._clear()
 

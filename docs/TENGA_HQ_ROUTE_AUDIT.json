@@ -98,7 +98,8 @@
     "hq_search",
     "hq_commission_plans",
     "hq_commission_plan",
-    "hq_commission_entries"
+    "hq_commission_entries",
+    "hq_paytrigger"
   ],
   "hq_template_destinations": [
     "admin:index",

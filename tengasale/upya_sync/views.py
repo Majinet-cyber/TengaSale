@@ -276,11 +276,13 @@ def _go_live_steps(check) -> list[dict]:
     from deals.models import DeviceDeal
 
     offers = DeviceDeal.objects.filter(is_active=True, publication_status=DeviceDeal.STATUS_PUBLISHED)
-    total, matched = offers.count(), offers.exclude(upya_deal_number="").count()
+    from .publishing import is_ready
+
+    total, matched = offers.count(), sum(is_ready(o) for o in offers.select_related("brand"))
     return [
         {"done": bool(check and check.ok), "text": "Upya accepts Tenga's login"},
         {"done": freshness()["last_success"] is not None, "text": "Existing Upya contracts copied, so none is made twice"},
-        {"done": bool(total) and matched == total, "text": f"Phones matched to Upya deals ({matched} of {total})"},
+        {"done": bool(total) and matched == total, "text": f"Phones with checked Upya deals ({matched} of {total})"},
         {"done": is_connected(), "text": "Connected mode on (TENGA_OPERATING_MODE=connected on the server)"},
         {"done": bool(getattr(settings, "UPYA_WRITES_ENABLED", False)), "text": "Sending on (UPYA_WRITES_ENABLED=true on the server)"},
     ]
@@ -350,50 +352,97 @@ def outbox_worklist(request):
     })
 
 
-@hq_required(sensitive=True)
-def phone_links(request):
-    """Match each phone Tenga sells to the Upya deal that charges the same money."""
-    from core.commercial import contract_total_from_cash, deposit_from_total
+def _phone_action(request):
+    """One change from the phones page. Returns the sentence to show; raises ValueError when it cannot be done."""
     from deals.models import DeviceDeal
 
-    from .linking import DEPOSIT_TOLERANCE, refresh_deals
-    from .models import UpyaDeal
+    from . import publishing
+    from .linking import refresh_deals
+    from .models import UpyaDeal, UpyaOfferDeal, UpyaRecord
+    from .services import refresh_products
+
+    do = request.POST.get("do", "")
+    if do == "refresh":
+        return f"{refresh_products()} phones and {refresh_deals()} deals read from Upya."
+    offer = DeviceDeal.objects.select_related("brand").filter(pk=request.POST.get("offer_id")).first()
+    if offer is None:
+        raise ValueError("That phone is not on sale.")
+    if do == "phone":
+        reference = request.POST.get("product_reference", "").strip()
+        if reference and not UpyaRecord.objects.filter(kind="products", number=reference).exists():
+            raise ValueError("Choose a phone from the list.")
+        before = offer.upya_product_reference
+        DeviceDeal.objects.filter(pk=offer.pk).update(upya_product_reference=reference)
+        AuditLog.objects.create(user=request.user, action="upya_phone_matched", object_type="DeviceDeal",
+                                object_id=str(offer.pk), detail={"before": before, "after": reference})
+        return f"{offer.display_name} saved."
+    term = request.POST.get("term", "")
+    if not term.isdigit() or int(term) not in offer.offered_terms():
+        raise ValueError("That plan is not on sale for this phone.")
+    if do == "create":
+        row = publishing.publish(offer, int(term), user=request.user)
+    elif do == "adopt":
+        number = request.POST.get("deal_number", "")
+        if not UpyaDeal.objects.filter(deal_number=number, product_reference=offer.upya_product_reference).exists():
+            raise ValueError("Choose a deal for this phone from the list.")
+        row = publishing.adopt(offer, int(term), number, user=request.user)
+    else:
+        raise ValueError("Nothing was changed.")
+    AuditLog.objects.create(user=request.user, action=f"upya_deal_{do}", object_type="UpyaOfferDeal", object_id=str(row.pk),
+                            detail={"deal": row.deal_number, "status": row.status, "total": str(row.total)})
+    if row.status != UpyaOfferDeal.VERIFIED:
+        raise ValueError(row.last_error or "Upya is still being checked.")
+    return f"{offer.display_name}, {term} months: ready. Upya deal {row.deal_number} has the same price."
+
+
+@hq_required(sensitive=True)
+def phone_links(request):
+    """Give each phone and plan Tenga sells its own Upya deal with the same money."""
+    from deals.models import DeviceDeal
+
+    from . import publishing
+    from .models import UpyaDeal, UpyaRecord
 
     if request.method == "POST":
-        if request.POST.get("do") == "refresh":
-            try:
-                messages.success(request, f"{refresh_deals()} Upya deals read.")
-            except UpyaError as exc:
-                messages.error(request, str(exc))
-        else:
-            offer = DeviceDeal.objects.filter(pk=request.POST.get("offer_id")).first()
-            number = request.POST.get("deal_number", "").strip()
-            if offer and (not number or UpyaDeal.objects.filter(deal_number=number).exists()):
-                before = offer.upya_deal_number
-                DeviceDeal.objects.filter(pk=offer.pk).update(upya_deal_number=number)
-                AuditLog.objects.create(user=request.user, action="upya_deal_matched", object_type="DeviceDeal",
-                                        object_id=str(offer.pk), detail={"before": before, "after": number})
-                if number:
-                    from .outbox import resume_held
-
-                    resume_held(application__deal=offer)
-                messages.success(request, f"{offer} saved.")
+        try:
+            messages.success(request, _phone_action(request))
+        except (ValueError, UpyaError) as exc:
+            messages.error(request, str(exc))
         return redirect("upya_phone_links")
 
-    deals = list(UpyaDeal.objects.all())
-    by_number = {d.deal_number: d for d in deals}
-    out = []
-    offers = DeviceDeal.objects.filter(is_active=True).exclude(publication_status=DeviceDeal.STATUS_RETIRED)
-    for offer in offers.select_related("brand"):
-        total = contract_total_from_cash(offer.cash_price, offer.loan_multiplier)
-        deposit = deposit_from_total(total, offer.deposit_percent)
-        d, problem = by_number.get(offer.upya_deal_number), ""
-        if offer.upya_deal_number and d is None:
-            problem = f"{offer.upya_deal_number} was not found in Upya"
-        elif d:
-            wrong = [f"{w} MWK {theirs:,.0f} in Upya" if theirs is not None else f"no {w} in Upya"
-                     for w, ours, theirs in (("total", total, d.total_cost), ("deposit", deposit, d.upfront))
-                     if theirs is None or abs(ours - theirs) > DEPOSIT_TOLERANCE]
-            problem = ("Differs: " + ", ".join(wrong)) if wrong else ""
-        out.append({"offer": offer, "total": total, "deposit": deposit, "problem": problem})
-    return render(request, "upya_sync/phone_links.html", {"rows": out, "deals": deals, "check": latest_check()})
+    fixed = list(UpyaDeal.objects.filter(total_cost__isnull=False, status__iexact="Active").exclude(product_reference=""))
+    offers = DeviceDeal.objects.filter(is_active=True).exclude(publication_status=DeviceDeal.STATUS_RETIRED).select_related("brand")
+    rows = [{"offer": o, "plans": publishing.plans(o), "ready": publishing.is_ready(o),
+             "existing": [d for d in fixed if d.product_reference == o.upya_product_reference]} for o in offers]
+    return render(request, "upya_sync/phone_links.html", {
+        "page_heading": "Phones and deals", "rows": rows, "check": latest_check(),
+        "products": UpyaRecord.objects.filter(kind="products").order_by("name"),
+        "can_create": publishing.publishing_allowed()})
+
+
+# ── HQ: contract detail and PayTrigger set-up ────────────────────────────────
+
+@hq_required(sensitive=True)
+def contract_detail(request, number):
+    from .registers import contract_detail as page
+
+    return page(request, number)
+
+
+@hq_required
+def paytrigger_setup(request):
+    """What is still missing before PayTrigger can be connected. Reads only."""
+    from django.urls import reverse
+
+    from .registers import paytrigger_state
+
+    state = paytrigger_state()
+    return render(request, "upya_sync/paytrigger.html", {
+        "page_heading": "PayTrigger", "state": state, "callback": request.get_host() + reverse("webhook_paytrigger"),
+        "steps": [
+            {"done": state["heard"] is not None, "title": "Test call received", "text": "Shows Tenga how PayTrigger signs its calls"},
+            {"done": False, "title": "Upya agrees", "text": "Ask Upya if it uses this key. Two systems must not control one phone"},
+            {"done": state["key"], "title": "New key on the server", "text": "Render, Environment, PAYTRIGGER_API_KEY. The old key was seen in a picture, so it must be replaced"},
+            {"done": bool(getattr(settings, "PAYTRIGGER_BASE_URL", "")), "title": "API document", "text": "From PayTrigger: Help, or Developer Management, Api Debugging"},
+            {"done": False, "title": "One test phone", "text": "A phone with no customer that may be locked and unlocked"},
+        ]})

@@ -309,6 +309,8 @@ UPYA_ENABLED = os.environ.get("UPYA_ENABLED", "false").lower() in ("true", "1", 
 TENGA_OPERATING_MODE = os.environ.get("TENGA_OPERATING_MODE", "").strip().lower()
 # Outbound Upya writes start disabled; activation needs separately authorised setup.
 UPYA_WRITES_ENABLED = os.environ.get("UPYA_WRITES_ENABLED", "false").lower() in ("true", "1", "yes", "on")
+# Creating priced deals in Upya has its own switch, so prices can be prepared before any contract is sent.
+UPYA_DEALS_ENABLED = os.environ.get("UPYA_DEALS_ENABLED", "false").lower() in ("true", "1", "yes", "on")
 # Reviewer assignment: "claim_next" (default, demo path) or "fair_offer".
 REVIEW_ASSIGNMENT_STRATEGY = os.environ.get("REVIEW_ASSIGNMENT_STRATEGY", "claim_next").strip().lower()
 REVIEW_OFFER_SECONDS = int(os.environ.get("REVIEW_OFFER_SECONDS", "90"))

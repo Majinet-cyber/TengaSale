@@ -37,6 +37,10 @@ def get_lock_provider(provider_name=None):
 
 
 def _build_provider(name):
+    import os
+
+    if name == "mock" and os.environ.get("RENDER"):
+        name = "none"  # the live server never pretends a phone was locked
     if name == "mock":
         from services.device_lock.providers.mock import MockDeviceLockProvider
         return MockDeviceLockProvider()

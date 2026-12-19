@@ -101,6 +101,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        from core.demo_guard import refuse_on_live_server
+
+        refuse_on_live_server()
         if options["clear"]:
             demo_numbers = [c["contract_number"] for c in DEMO_CONTRACTS]
             deleted, _ = PaymentContract.objects.filter(contract_number__in=demo_numbers).delete()

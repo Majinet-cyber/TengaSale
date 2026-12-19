@@ -66,14 +66,19 @@ def terms_problem(application) -> str:
 
     The customer accepts Tenga's figures, so Upya must be about to charge the same ones.
     """
-    number = getattr(application.deal, "upya_deal_number", "") if application.deal_id else ""
-    if not number:
-        return "This phone has no Upya deal yet"
+    from .publishing import deal_for
+
+    ready = deal_for(application)
+    if ready is None:
+        return "This phone and plan has no checked Upya deal yet"
+    number = ready.deal_number
     deal = UpyaDeal.objects.filter(deal_number=number).first()
     if deal is None:
         return "The Upya deal has not been read yet"
     if deal.status and deal.status.lower() != "active":
         return f"Upya deal {number} is not active"
+    if ready.deal_version and deal.version and deal.version != ready.deal_version:
+        return f"Upya deal {number} was changed after it was checked"
     from core.commercial import pricing_from_application
 
     pricing = pricing_from_application(application)

@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.19.0",
+      "date": "2026-12-19",
+      "notes": [
+        "Contracts, phones and the report now come from Upya",
+        "Each phone and plan can have its own Upya deal",
+        "PayTrigger setup page"
+      ]
+    },
+    {
       "version": "1.18.0",
       "date": "2026-12-19",
       "notes": [

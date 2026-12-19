@@ -1,7 +1,7 @@
 {% extends "base/base.html" %}
 {% load static ts_filters %}
 {% block page_title %}Commission ledger · Tenga HQ{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.5.0">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tenga-hq-ui.css' %}?v=1.6.2">{% endblock %}
 {% block content %}
 <div class="tq" data-testid="hq-commission-entries">
   <header class="tq-head">
@@ -11,7 +11,7 @@
   {% for m in messages %}<p class="tq-msg tq-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
 
   <form method="get" class="tq-actions">
-    <nav class="tq-filters" aria-label="Filter by status">
+    <nav class="tq-pills" aria-label="Filter by status">
       <a href="?who={{ who }}" {% if not status %}aria-current="true"{% endif %}>All</a>
       {% for code, label in statuses %}<a href="?status={{ code }}&who={{ who }}" {% if status == code %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
     </nav>
