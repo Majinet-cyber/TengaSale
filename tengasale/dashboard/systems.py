@@ -17,8 +17,20 @@ def _upya():
 def _phone_locking():
     from risk.models import DeviceConnectivitySignal
 
+    from paytrigger.client import reads_enabled
+    from paytrigger.models import PayTriggerCallback, PayTriggerReconciliationRun
+
     if DeviceConnectivitySignal.objects.filter(provider__in=("paytrigger", "upya")).exists():
         return "ok", "Phones are reporting"
+    if reads_enabled():
+        run = PayTriggerReconciliationRun.objects.filter(finished_at__isnull=False).first()
+        if run and run.error:
+            return "bad", run.error
+        if run and run.issues_found:
+            return "warn", f"{run.issues_found} phone{'s' if run.issues_found != 1 else ''} differ from Upya"
+        if run or PayTriggerCallback.objects.filter(verified=True).exists():
+            return "ok", "Reading phone status"
+        return "warn", "Switched on, not tested"
     return "bad", "Not connected to Tenga yet"
 
 
